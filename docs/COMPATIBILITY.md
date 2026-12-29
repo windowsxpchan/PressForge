@@ -2,7 +2,7 @@
 
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
-It was tested on 22 real sample files from Apache POI. Changed files were read back and checked by PressForge. **No saved file has been opened in Microsoft Publisher yet**, so keep your originals.
+It was tested on 22 real sample files from Apache POI. Changed files were read back and checked by PressForge. Files made from every template were also opened in Microsoft Publisher 2010, and their first pages were compared with PressForge's own. About 250 changed copies of the real samples from Publisher 2002 and later (text edited or restyled, objects, tables and pages added or deleted) were opened there too. Changed copies of Publisher 98 and 2000 files were not. Other Publisher versions have not been tried, so keep your originals.
 
 ## Opening
 
@@ -14,7 +14,7 @@ It was tested on 22 real sample files from Apache POI. Changed files were read b
 
 Known differences:
 
-- WordArt is bent into Publisher's text shapes, but the curves are PressForge's own and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
+- Straight and arched WordArt was matched against Publisher 2010. Other text shapes use PressForge's own curves and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
 - TIFF and Mac PICT pictures are not shown.
 - Fonts that are not installed are replaced, so lines can break in other places. PressForge names the missing fonts.
 - Mail merge fields, forms, hyphenation settings and BorderArt are not supported.
@@ -25,7 +25,8 @@ Known differences:
 
 "Save as .pub" works for files from Publisher 2002 and later, and for designs started in PressForge. It writes real Publisher records and leaves everything you did not change as it was:
 
-- new, changed and deleted text boxes, shapes, lines, pictures, tables, groups and WordArt (with its shape, fill, outline and shadow)
+- new, changed and deleted text boxes, shapes, lines, pictures, tables (with their lines and cell colours), groups and WordArt (with its shape, fill, outline and shadow)
+- WordArt styles made of several layers, such as neon and glitch, as a group of plain WordArt
 - new, deleted and reordered pages, master pages and the page size
 - stacking order, linked text boxes, rotation, fills, gradients, lines, shadows and cropping
 - text styles, any font, bullets, numbering and line spacing
@@ -34,12 +35,17 @@ After writing, PressForge opens the new file again and compares every page, obje
 
 What a .pub does not get yet. The save window lists each case before you save:
 
-- table lines and cell colours
 - hyperlinks in new text (the words stay)
 - transparency of a whole object, soft shadow edges and picture effects
 - hidden layers (they become visible), highlighting, strikethrough and letter spacing
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
+
+Things Publisher itself does differently:
+
+- it may hyphenate words in new text boxes
+- it hides lines of text that do not fit their box
+- it draws nothing for a table whose columns are narrower than it allows (seen with 20 columns of about 11 pt)
 
 For files from Publisher 98 and 2000, only text and positions can be saved. Files from Publisher 97 can only be opened.
 

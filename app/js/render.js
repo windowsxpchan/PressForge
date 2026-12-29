@@ -1,7 +1,7 @@
 /* Draws pages as DOM with inline styles only, so screen, print, SVG and PNG share one renderer. SPDX-License-Identifier: AGPL-3.0-only */
 import { shapePath } from './shapes.js';
-import { warped } from './wordart.js';
-import { framesOf, clone, allPages, bounds } from './model.js';
+import { warped, fitted, artLayers } from './wordart.js';
+import { tableLines, framesOf, clone, allPages, bounds } from './model.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 let ids = 0;
@@ -202,16 +202,19 @@ function drawArt(o, svg, urls) {
   side(o.w, (p, z) => { put(1, p, 0, z, s); put(5, p, o.h - s, z, s); }); side(o.h, (p, z) => { put(3, o.w - s, p, s, z); put(7, 0, p, s, z); });
 }
 function drawWordArt(o, host, urls) {
+  // A see-through outline and fill of one strength are one see-through picture, so the overlap is not drawn twice.
+  if (o.veil === undefined && o.line?.alpha < 1 && Math.abs((o.fill?.alpha ?? 1) - o.line.alpha) < 0.01) o = { ...o, veil: o.line.alpha, fill: o.fill && { ...o.fill, alpha: 1 }, line: { ...o.line, alpha: 1 } };
+  if (o.wordArt.layers?.length) for (const l of artLayers(o)) drawWordArt(l, host, urls);
   const bent = warped(o, FALLBACK);
   if (bent) {
-    const svg = S('svg', { width: o.w, height: o.h }), p = bent.pad; svg.style.cssText = `position:absolute;left:0;top:0;overflow:visible;transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})`;
+    const svg = S('svg', { width: o.w, height: o.h }), p = bent.pad; svg.style.cssText = `position:absolute;left:${o.dx ?? 0}px;top:${o.dy ?? 0}px;overflow:visible;opacity:${o.veil ?? o.line?.alpha ?? 1};transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})`;
     S('image', { href: bent.url, x: -p, y: -p, width: o.w + 2 * p, height: o.h + 2 * p, preserveAspectRatio: 'none' }, svg);
     if (o.shadow) svg.style.filter = shadowOf(o.shadow); host.append(svg); return;
   }
   const w = o.wordArt, svg = S('svg', { width: o.w, height: o.h, viewBox: '0 0 1000 1000', preserveAspectRatio: 'none' });
-  svg.style.cssText = `position:absolute;left:0;top:0;overflow:visible;transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})`;
-  const lines = w.text.split(/\r\n?|\n/), lh = 1000 / lines.length, fill = !o.fill && o.line ? 'none' : paint(svg, o.fill ?? { type: 'solid', color: '#000000' }, 1000, 1000, urls);
-  lines.forEach((t, i) => { const e = S('text', { x: 0, y: lh * (i + 0.8), 'font-size': lh, textLength: 1000, lengthAdjust: 'spacingAndGlyphs', 'font-family': `"${w.font}"${FALLBACK}`, 'font-weight': w.bold ? 700 : 400, 'font-style': w.italic ? 'italic' : 'normal', fill, stroke: o.line?.color ?? null, 'stroke-width': o.line ? o.line.w : null, 'vector-effect': 'non-scaling-stroke' }, svg); e.textContent = t; });
+  svg.style.cssText = `position:absolute;left:${o.dx ?? 0}px;top:${o.dy ?? 0}px;overflow:visible;opacity:${o.veil ?? o.line?.alpha ?? 1};transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})`;
+  const fill = !o.fill && o.line ? 'none' : paint(svg, o.fill ?? { type: 'solid', color: '#000000' }, 1000, 1000, urls);
+  for (const l of fitted(w, 200, FALLBACK)) { const e = S('text', { transform: `translate(${l.x} ${l.y}) scale(${l.sx} ${l.sy})`, 'font-size': 200, 'xml:space': 'preserve', 'font-family': `"${w.font}"${FALLBACK}`, 'font-weight': w.bold ? 700 : 400, 'font-style': w.italic ? 'italic' : 'normal', fill, stroke: o.line?.color ?? null, 'stroke-width': o.line ? o.line.w : null, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, svg); e.textContent = l.t; }
   if (o.shadow) svg.style.filter = shadowOf(o.shadow);
   host.append(svg);
 }
@@ -225,12 +228,13 @@ export function textBox(o, geo) {
 }
 export const trackAt = (sizes, i) => sizes.slice(0, i).reduce((a, b) => a + b, 0);
 function drawTable(o, host) {
-  const g = o.grid ?? (o.pub ? null : { color: '#8a8c98', w: 0.75 });
+  const own = o.cells.some((c) => c.lines), g = own ? null : o.grid ?? (o.pub ? null : { color: '#8a8c98', w: 0.75 });
   for (const [i, c] of o.cells.entries()) {
     const d = document.createElement('div');
     css(d, { position: 'absolute', left: trackAt(o.cols, c.c) + 'px', top: trackAt(o.rows, c.r) + 'px', width: trackAt(o.cols, c.c + c.cs) - trackAt(o.cols, c.c) + 'px', height: trackAt(o.rows, c.r + c.rs) - trackAt(o.rows, c.r) + 'px', 'box-sizing': 'border-box', padding: '3px', overflow: 'hidden', background: c.fill ?? null, 'box-shadow': g?.w ? `0 0 0 ${g.w / 2}px ${g.color}, inset 0 0 0 ${g.w / 2}px ${g.color}` : null });
     d.dataset.cell = i; renderParas(c.paras, d); host.append(d);
   }
+  if (own) for (const l of tableLines(o)) { const x = trackAt(o.cols, l.c), y = trackAt(o.rows, l.r), k = l.w / 2, e = document.createElement('div'); css(e, { position: 'absolute', left: x - k + 'px', top: y - k + 'px', width: (l.v ? 0 : trackAt(o.cols, l.c2) - x) + l.w + 'px', height: (l.v ? trackAt(o.rows, l.r2) - y : 0) + l.w + 'px', background: l.color, 'pointer-events': 'none' }); host.append(e); }
 }
 
 export function renderObject(doc, o, urls, depth = 0) {

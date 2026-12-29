@@ -18,8 +18,8 @@
 
 - **Publisher files.** Opens `.pub`, and saves new and changed text, shapes, pictures, tables, groups and pages back to `.pub`.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
-- **69 templates.** Flyers, posters, invitations, business cards, calendars, greeting cards, menus, certificates, newsletters, tickets and more. Calendars fill in the right dates.
-- **WordArt.** 78 ready styles and 34 text shapes, from gold and chrome to arches, waves and badges.
+- **1,839 templates you can search.** Flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates.
+- **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **Free clipart.** Search Wikimedia Commons and Openverse, add pictures as PNG, and keep each maker and licence.
@@ -51,8 +51,8 @@ The program is not code-signed, so Windows may show a warning the first time.
 
 Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
 
-> [!WARNING]
-> Saved files are read back and checked by PressForge, but none has been opened in Microsoft Publisher yet. Keep your originals. If you have Publisher, [telling us how a saved file opens](https://github.com/windowsxpchan/PressForge/issues) would help a lot.
+> [!NOTE]
+> Saved files were tested in Microsoft Publisher 2010: all 1,839 templates open there, and so do about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
 
 | | Publisher 2002 to 2010 | 98 and 2000 | 97 |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Microsoft never published the `.pub` format. PressForge builds on [libmspub](htt
 | Save changes to text and positions | Yes | Yes | No |
 | Save new objects, pages and pictures | Yes | No | No |
 
-Table lines, cell colours and a few effects cannot be saved to `.pub` yet. PressForge lists what will be missing before it saves, and its own `.pforge` format keeps everything. The full list is in [What works](docs/COMPATIBILITY.md).
+Tables keep their lines and cell colours. A few effects cannot be saved to `.pub` yet. PressForge lists what will be missing before it saves, and its own `.pforge` format keeps everything. The full list is in [What works](docs/COMPATIBILITY.md).
 
 ## Build and test
 

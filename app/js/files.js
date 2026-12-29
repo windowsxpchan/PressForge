@@ -1,4 +1,5 @@
 /* Opening, saving, recovery copies and exports. SPDX-License-Identifier: AGPL-3.0-only */
+import { flattenArt } from './wordart.js';
 import { app, emit, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
 import { zip, unzip, isZip } from './zip.js';
 import { importPub } from './pub/import.js';
@@ -61,11 +62,11 @@ export async function save(as = false) {
 }
 /** The design as .pub bytes. One that did not start as a .pub is written into a blank publication. */
 export async function makePub(doc = app.doc, original = app.original) {
-  if (original) return exportPub(original, doc);
+  if (original) return exportPub(original, flattenArt(doc));
   const blank = new Uint8Array(await (await fetch(new URL('../blank.pub', import.meta.url))).arrayBuffer()), { doc: base } = await importPub(blank);
   const { images, revisions, ...rest } = doc, copy = { ...JSON.parse(JSON.stringify(rest)), images }; for (const s of Object.values(copy.stories)) { delete s.pub; stripPub(s.paras); }
   for (const p of allPages(copy)) { delete p.pub; for (const o of walk(p.objects)) { delete o.pub; o.cells?.forEach((c) => stripPub(c.paras)); } }
-  if (!copy.masters.length) copy.masters = base.masters; else copy.masters[0].pub = base.masters[0]?.pub; copy.pages[0].pub = base.pages[0].pub; return exportPub(blank, copy);
+  if (!copy.masters.length) copy.masters = base.masters; else copy.masters[0].pub = base.masters[0]?.pub; copy.pages[0].pub = base.pages[0].pub; return exportPub(blank, flattenArt(copy));
 }
 
 // ---- pictures of pages -------------------------------------------------------------------------

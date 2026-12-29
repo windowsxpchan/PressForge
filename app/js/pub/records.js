@@ -78,11 +78,11 @@ export class Contents {
 // ---- Office drawing records --------------------------------------------------------------------
 const isBox = (r) => (r.ver & 15) === 15;
 function readList(u8, from, to, top) {
-  const v = dv(u8), out = [];
+  const v = dv(u8), out = []; let mark = null;
   for (let o = from; o + 8 <= to;) {
     const r = { ver: v.getUint16(o, true), type: v.getUint16(o + 2, true) }, end = o + 8 + v.getUint32(o + 4, true); if (end > to) throw new Error('The drawing is cut off.');
     if (isBox(r)) r.kids = readList(u8, o + 8, end); else r.data = u8.slice(o + 8, end);
-    o = end; if (top) { r.tail = u8.slice(o, Math.min(o + 4, to)); o += 4; } out.push(r);
+    o = end; if (top) { r.mark = mark; r.tail = u8.slice(o, Math.min(o + 4, to)); mark = r.tail.length === 4 ? dv(r.tail).getUint32(0, true) : null; o += 4; } out.push(r);
   }
   return out;
 }
@@ -100,26 +100,46 @@ export class Drawing {
   constructor(stm, delay) {
     this.top = readList(stm, 0, stm.length, true); this.delay = [delay ?? new Uint8Array(0)]; this.delayLen = this.delay[0].length;
     this.group = this.top.find((r) => r.type === 0xf000); 
-    // The pages share one drawing: the one with the lowest number.
-    this.dg = this.top.filter((r) => r.type === 0xf002).find((r) => kid(r, 0xf008).ver >> 4 === 1); if (!this.group || !this.dg) throw new Error('The drawing has an unknown layout.');
-    this.root = kid(this.dg, 0xf003); this.map = new Map(); this.scan(this.root);
+    // A number before each drawing says what it is for: 0 the pages, 1 their backgrounds, 2 the lines and colours of tables.
+    // The drawings' own numbers differ from file to file.
+    const use = (n) => this.top.find((r) => r.type === 0xf002 && r.mark === n); this.dg = use(0); if (!this.group || !this.dg) throw new Error('The drawing has an unknown layout.');
+    this.looks = use(2); this.root = kid(this.dg, 0xf003); this.map = new Map(); this.scan(this.root);
     this.pair = kid([...this.map.values()][0] ?? { kids: [] }, 0xf011)?.ver ?? 0x15a; this.store = kid(this.group, 0xf001);
   }
   seqOf(r) { return pairOf(kid(r.type === 0xf003 ? kid(r, 0xf004) ?? {} : r, 0xf011), 0x6801); }
   scan(g) { for (const r of g.kids) if (r.type === 0xf003 || r.type === 0xf004) { const s = this.seqOf(r); if (s !== undefined) this.map.set(s, r.type === 0xf003 ? kid(r, 0xf004) : r); if (r.type === 0xf003) { if (s !== undefined) (this.boxes ??= new Map()).set(s, r); this.scan(r); } } }
   /** A fresh shape number, claimed in the file-wide table of number blocks. */
-  spid() {
-    const fdgg = kid(this.group, 0xf006), fdg = kid(this.dg, 0xf008); let v = dv(fdgg.data); const n = v.getUint32(4, true) - 1; let c = -1;
-    for (let i = 0; i < n; i++) if (v.getUint32(16 + i * 8, true) === 1 && v.getUint32(20 + i * 8, true) < 1024) c = i;
-    if (c < 0) { fdgg.data = concat([fdgg.data, u32(1), u32(0)]); v = dv(fdgg.data); v.setUint32(4, n + 2, true); c = n; }
+  spid(dg = this.dg) {
+    const fdgg = kid(this.group, 0xf006), fdg = kid(dg, 0xf008), own = fdg.ver >> 4; let v = dv(fdgg.data); const n = v.getUint32(4, true) - 1; let c = -1;
+    for (let i = 0; i < n; i++) if (v.getUint32(16 + i * 8, true) === own && v.getUint32(20 + i * 8, true) < 1024) c = i;
+    if (c < 0) { fdgg.data = concat([fdgg.data, u32(own), u32(0)]); v = dv(fdgg.data); v.setUint32(4, n + 2, true); c = n; }
     const cur = v.getUint32(20 + c * 8, true), id = (c + 1) * 1024 + cur; v.setUint32(20 + c * 8, cur + 1, true);
     v.setUint32(0, Math.max(v.getUint32(0, true), id + 1), true); dv(fdg.data).setUint32(4, id, true); return id;
   }
   /** Shape totals, counted from what is really there. */
   count() {
-    const n = (r) => (r.type === 0xf004 ? 1 : (r.kids ?? []).reduce((a, k) => a + n(k), 0)), fdg = kid(this.dg, 0xf008), was = dv(fdg.data).getUint32(0, true), now = n(this.root) + this.dg.kids.filter((k) => k.type === 0xf004).length, f = dv(kid(this.group, 0xf006).data);
-    dv(fdg.data).setUint32(0, now, true); f.setUint32(8, f.getUint32(8, true) + now - was, true);
+    const n = (r) => (r.type === 0xf004 ? 1 : (r.kids ?? []).reduce((a, k) => a + n(k), 0)), f = dv(kid(this.group, 0xf006).data);
+    for (const dg of [this.dg, this.looks]) if (dg) {
+      const fdg = dv(kid(dg, 0xf008).data), was = fdg.getUint32(0, true), now = n(kid(dg, 0xf003)) + dg.kids.filter((k) => k.type === 0xf004).length;
+      if (dg === this.looks && !this.lookChanged) continue;
+      fdg.setUint32(0, now, true); f.setUint32(8, f.getUint32(8, true) + now - was, true);
+    }
   }
+  /**
+   * Table lines and cell colours live in a drawing of their own, one hidden shape for each:
+   * a coloured cell names the table and the cell's place in the cell list; a line names the table, its direction and the grid points it joins.
+   */
+  setLook(seq, fills, lines) {
+    this.clearLook(seq); if (!fills.length && !lines.length) return true; if (!this.looks) return false;
+    const root = kid(this.looks, 0xf003), props = (type, l) => propsNode(type, new Map(l.map(([id, v]) => [id, { id, v }]))), margins = [[0x81, 0x8ee0], [0x82, 0x8ee0], [0x83, 0x8ee0], [0x84, 0x8ee0]], place = (l) => pairs(this.pair, 0xf010, l.filter(([id, v]) => v || id === 0x6802));
+    const add = (p, t, at) => root.kids.push(node(0x0f, 0xf004, [node(0x12, 0xf00a, concat([u32(this.spid(this.looks)), u32(0xa00)])), props(0xf00b, p), props(0xf122, t), place(at)]));
+    for (const f of fills) add([[0x181, f.color], [0x183, 0], [0x1bf, 0x1f001c], [0x1ff, 0x80000]], [[0x1bf, 0x600000], [0x1ff, 0x400040]], [[0x6802, seq], [0x2003, f.cell]]);
+    for (const l of lines) add([...margins, [0x181, l.color], [0x183, 0xffffffff], [0x1bf, 0x1f001c], [0x1cb, l.w], [0x1d6, 2], [0x1ff, 0x1f0006], [0x201, 0x8000004], [0x384, 0x8ee0], [0x385, 0x8ee0], [0x386, 0x8ee0], [0x387, 0x8ee0]],
+      [[0x1bf, 0x600000], [0x1ff, 0x3e00020], ...[0x540, 0x580, 0x5c0, 0x600].flatMap((i) => [[i, 0x8000000], [i + 2, 0x8000007], [i + 0x3f, 0x80000]]), [0x640, 0x8000000], [0x642, 0x8000007]],
+      [[0x2001, l.v ? 2 : 1], [0x6802, seq], [0x2004, l.r], [0x2005, l.c], [0x2006, l.r2], [0x2007, l.c2]]);
+    this.lookChanged = true; return true;
+  }
+  clearLook(seq) { if (!this.looks) return 0; const root = kid(this.looks, 0xf003), n = root.kids.length; root.kids = root.kids.filter((k) => !(k.type === 0xf004 && pairOf(kid(k, 0xf010), 0x6802) === seq)); if (root.kids.length !== n) this.lookChanged = true; return n - root.kids.length; }
   /** Adds a PNG or JPEG and returns its 1-based number. The same picture is stored once. */
   addPicture(data, png) {
     const uid = md4(data);

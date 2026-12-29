@@ -4,7 +4,7 @@
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { EMU } from './import.js';
 import { Contents, Drawing, B, L, S, put, putList, get, val, open, parse, bytesOf, kid, node, pairs, readProps, propsNode, concat, u16, u32 } from './records.js';
-import { framesOf, walk } from '../model.js';
+import { framesOf, walk, tableLines, tableLook } from '../model.js';
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const near = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) <= 0.02;
@@ -80,14 +80,14 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
       const radial = f.kind === 'radial', st = radial ? f.stops.map((s) => ({ ...s, p: 100 - s.p })).reverse() : f.stops, a = st[0], z = st.at(-1);
       set(0x180, radial ? 6 : 7); set(0x181, rgb(a.color)); set(0x183, rgb(z.color)); alpha(0x182, a.alpha); alpha(0x184, z.alpha); set(0x18c, 0);
       if (radial) { set(0x18d, fix(f.cx ?? 0.5)); set(0x18f, fix(f.cx ?? 0.5)); set(0x18e, fix(f.cy ?? 0.5)); set(0x190, fix(f.cy ?? 0.5)); }
-      else { let g = Math.round(f.angle ?? 0) % 360; g = g === -45 ? -135 : g === 225 ? -45 : g; set(0x18b, g << 16); }
+      else set(0x18b, ((((Math.round(f.angle ?? 0) + 180) % 360) + 360) % 360) << 16);
       if (st.length > 2 || st[0].p > 0 || z.p < 100) set(0xc197, 0, concat([u16(st.length), u16(st.length), u16(8), ...st.flatMap((s) => [u32(rgb(s.color)), u32(fix(s.p / 100))])]));
     } else { const n = await picture(f.img, o); if (n) { set(0x180, f.tile ? 2 : 3); set(0x4186, n); } else { set(0x1bf, bits | 0x100000); miss(label, 'its picture fill'); } }
   };
   const setLine = (p, t, o, type) => {
     const l = o.line, bits = (p.get(0x1ff)?.v ?? 0) & ~0x180018, set = (id, v) => p.set(id, { id, v }), tset = (id, v) => t.set(id, { id, v }); [0x1ce, 0x1d0, 0x1d1, 0x1d2, 0x1d3, 0x1d4, 0x1d5].forEach((i) => p.delete(i));
     if (l) {
-      const heads = (l.start || l.end) && LINES.has(type); set(0x1c0, rgb(l.color)); set(0x1cb, emu(l.w)); set(0x1ff, bits | 0x80008 | (heads ? 0x100010 : 0));
+      const heads = (l.start || l.end) && LINES.has(type); set(0x1c0, rgb(l.color)); set(0x1cb, emu(l.w)); p.delete(0x1c1); if ((l.alpha ?? 1) < 1) set(0x1c1, fix(l.alpha)); set(0x1ff, bits | 0x80008 | (heads ? 0x100010 : 0));
       if (l.dash) { const d = Object.keys(DASH).find((k) => same(DASH[k], l.dash)); set(0x1ce, +(d ?? (l.dash[0] > 2 ? 6 : 2))); }
       for (const [e, ids] of [[l.start, [0x1d0, 0x1d2, 0x1d3]], [l.end, [0x1d1, 0x1d4, 0x1d5]]]) if (e) { set(ids[0], Math.max(1, ARROW.indexOf(e.type))); set(ids[1], e.w ?? 1); set(ids[2], e.l ?? 1); }
     } else if (o.sides?.some(Boolean)) {
@@ -131,7 +131,16 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     const sys = kid(n, 0xf009); if (sys) sys.data = concat(real.map(u32));
     const a = kid(n, 0xf00a), v = new DataView(a.data.buffer, a.data.byteOffset); v.setUint32(4, (v.getUint32(4, true) & ~2) | (inGroup ? 2 : 0), true);
   };
-  const cellsRecord = (o) => o.cells.map((c) => L(0, 0x88, [c.r && B(1, 0x20, c.r), c.r + c.rs - 1 && B(2, 0x20, c.r + c.rs - 1), c.c && B(3, 0x20, c.c), c.c + c.cs - 1 && B(4, 0x20, c.c + c.cs - 1), !c.c && B(9, 0x20, emu(o.rows[c.r])), ...[0x0a, 0x0b, 0x0c, 0x0d].map((i) => B(i, 0x20, 0x8ee0)), B(0x0e, 0x20, 0x1be7c)].filter(Boolean)));
+  /** Publisher needs 9 pt inside each cell besides its margins, so the usual 2.88 pt margins shrink where a cell is tight. */
+  const cellMargins = (o, c) => {
+    const sum = (l, a, n) => l.slice(a, a + n).reduce((s, v) => s + v, 0), fit = (room, need) => Math.min(0x8ee0, Math.max(0, Math.floor(emu((room - Math.max(9, need)) / 2)))), tall = c.paras.reduce((s, p) => s + Math.max(0, ...p.runs.map((r) => r.size ?? 10)) * 1.2, 0);
+    const x = fit(sum(o.cols, c.c, c.cs), 0), y = fit(sum(o.rows, c.r, c.rs), tall); return [x, y, x, y].map((v, i) => v && B(0x0a + i, 0x20, v));
+  };
+  const cellsRecord = (o) => o.cells.map((c) => L(0, 0x88, [c.r && B(1, 0x20, c.r), c.r + c.rs - 1 && B(2, 0x20, c.r + c.rs - 1), c.c && B(3, 0x20, c.c), c.c + c.cs - 1 && B(4, 0x20, c.c + c.cs - 1), !c.c && B(9, 0x20, emu(o.rows[c.r])), ...cellMargins(o, c), B(0x0e, 0x20, 0x1be7c)].filter(Boolean)));
+  const setLook = (o, seq, label) => {
+    const fills = o.cells.flatMap((c, cell) => (c.fill ? [{ cell, color: rgb(c.fill) }] : [])), lines = tableLines(o).map((l) => ({ ...l, color: rgb(l.color), w: Math.max(1, emu(l.w)) }));
+    if (D.setLook(seq, fills, lines)) saved.add('table lines and cell colours'); else miss(label, 'its table lines and cell colours');
+  };
   const tracks = (o) => [o.cols, o.rows].flatMap((l) => { let n = 0; return l.map((v) => L(0, 0x88, [B(1, 0x20, (n += emu(v))), B(2, 0x20, emu(v))])); });
 
   const create = async (o, home, at, inGroup, label) => {
@@ -147,7 +156,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
       text = nextText++; plan.tables.push({ id: text, object: o });
       seq = C.add(0x10, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 3), ...zero, B(0x27, 0x20, text), B(0x2a, 0x08), B(0x66, 0x20, o.rows.length), B(0x67, 0x20, o.cols.length), B(0x68, 0x20, o.cols.reduce((a, v) => a + emu(v), 0)), B(0x69, 0x20, o.rows.reduce((a, v) => a + emu(v), 0)), L(0x6d, 0x90, tracks(o)), B(0x70, 0x20, 0xfffffffe)]);
       const cells = C.add(0x63, seq, [B(1, 0x18, o.cells.length), L(2, 0xa0, cellsRecord(o))], 2, true); put(C.list(seq), B(0x6b, 0x70, cells)); saved.add('new tables');
-      if (o.grid?.w || o.cells.some((c) => c.fill)) miss(label, 'its table lines and cell colours');
+      setLook(o, seq, label);
     } else if (LINES.has(type)) seq = C.add(0x20, home, [B(1, 0x08), B(4, 0x10, 0x3000), ...zero]);
     else if (o.type === 'wordart') seq = C.add(0x20, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 0x3003), ...zero]);
     else if (text !== undefined) { seq = C.add(1, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 3), ...zero, B(0x27, 0x20, text), B(0x2b, 0x08), B(0x2c, 0x08), ...area], 3); freshFrames.add(o.story); }
@@ -174,7 +183,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
       const words = { rot: 'rotation', fill: 'fills', line: 'outlines', sides: 'outlines', img: 'replaced pictures', wordArt: 'WordArt' }; keys.forEach((k) => saved.add(words[k] ?? 'styling'));
     }
     if (o.type === 'table') {
-      if (!same(o.cells.map((c) => c.fill), b.cells.map((c) => c.fill)) || !same(o.grid, b.grid)) miss(label, 'its table lines and cell colours');
+      if (tableLook(o) && tableLook(o) !== tableLook(b)) setLook(o, seq, label);
       if (![...o.cols, ...o.rows].every((v, i) => near(v, [...b.cols, ...b.rows][i]))) { const l = C.list(seq); l.find((x) => x.id === 0x6d).kids = tracks(o); put(l, B(0x68, 0x20, o.cols.reduce((s, v) => s + emu(v), 0))); put(l, B(0x69, 0x20, o.rows.reduce((s, v) => s + emu(v), 0))); saved.add('table sizes'); }
     }
     if (o.story && o.story !== b.story) { const id = textIdOf(o.story), l = C.list(seq), p = readProps(kid(n, 0xf00b)); put(l, B(0x27, 0x20, id)); p.set(0x80, { id: 0x80, v: id }); swapProps(n, 0xf00b, p); swap(n, 0xf00d, pairs(D.pair, 0xf00d, [[0x2001, id]])); freshFrames.add(o.story); }
@@ -222,7 +231,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
 
   // ---- removals
   const gone = C.remove([...goneObjs, ...gonePages]); if (goneObjs.some((s) => !gonePages.includes(raw.pageOf.get(s)))) saved.add('deleted objects'); if (gonePages.length) saved.add('deleted pages');
-  gone.forEach((s) => { const n = outer(s); if (n) detach(n); });
+  gone.forEach((s) => { D.clearLook(s); const n = outer(s); if (n) detach(n); });
 
   // ---- page list and numbers
   const now = doc.pages.map((p) => pageSeq.get(p.id)), was = base.pages.map((p) => p.pub?.seq), masters = doc.masters.map((p) => pageSeq.get(p.id));
@@ -246,12 +255,14 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     fr.forEach((s, i) => { const l = C.list(s); put(l, i ? B(0x28, 0x20, i) : null, 0x28); put(l, i ? B(0x36, 0x68, fr[i - 1]) : null, 0x36); put(l, i < fr.length - 1 ? B(0x37, 0x68, fr[i + 1]) : null, 0x37); entries.push(L(0, 0x88, [B(1, 0x20, id), ...(i ? [B(2, 0x20, i)] : []), B(3, 0x68, s)])); });
   }
   if (touched) { if (!frames61) throw new Error('This file has no register of text boxes, so new text cannot be added to it.'); const num = (e, i) => val(get(open(e), i)); entries.sort((a, b) => num(a, 1) - num(b, 1) || num(a, 2) - num(b, 2)); putList(list, 2, entries); }
-  const fresh = [...[...plan.ids.values()].filter((id) => !shown.has(id)).map((id) => [id, false]), ...plan.tables.map((t) => [t.id, true])];
+  const fresh = [...[...plan.ids.values()].filter((id) => !shown.has(id)).map((id) => [id, false]), ...plan.tables.map((t) => [t.id, true])].sort((a, b) => a[0] - b[0]);
   if (texts65 && (fresh.length || plan.gone.size)) {
     const l = C.list(texts65.seq), e = (get(l, 2) ? open(get(l, 2)) : []).filter((x) => !plan.gone.has(val(get(open(x), 1)))), hash = e.map((x) => get(open(x), 8)).find(Boolean), h = hash ? val(hash) : 0xcb18967c; let n = Math.max(0, ...e.map((x) => val(get(open(x), 7))));
     for (const [id, table] of fresh) e.push(L(0, 0x88, [B(1, 0x20, id), ...(table ? [B(3, 0x10, 0)] : []), B(7, 0x20, ++n), B(8, 0x58, h), B(9, 0x58, h)])); putList(l, 2, e);
   }
 
+  plan.layout = new Map(texts65 && get(C.list(texts65.seq), 2) ? open(get(C.list(texts65.seq), 2)).map((x) => [val(get(open(x), 1)), val(get(open(x), 7))]) : []);
+  plan.listed = new Set([...live, ...(texts65 ? (get(C.list(texts65.seq), 2) ? open(get(C.list(texts65.seq), 2)) : []).map((x) => val(get(open(x), 1))) : (raw.quill?.stories ?? []).map((s) => s.id))]);
   D.count(); cfb.streams.set('Contents', C.bytes()); cfb.streams.set('Escher/EscherStm', D.bytes()); cfb.streams.set('Escher/EscherDelayStm', D.delayBytes());
   return plan;
 }

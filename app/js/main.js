@@ -9,7 +9,7 @@ import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
 import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, packDoc, exportArea, pagePng } from './files.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let store = {}; try { store = { unit: localStorage.getItem('pf-unit'), theme: localStorage.getItem('pf-theme'), rulers: localStorage.getItem('pf-rulers') }; } catch { /* private mode */ }

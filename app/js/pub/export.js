@@ -5,7 +5,7 @@
 import { importPub, EMU } from './import.js';
 import { writeCfb, readCfb } from './cfb.js';
 import { buildStructure } from './build.js';
-import { framesOf } from '../model.js';
+import { framesOf, tableLook } from '../model.js';
 import { writeQuill, patchBlob, u32le } from './quill.js';
 
 const near = (a, b, t = 0.02) => Math.abs((a ?? 0) - (b ?? 0)) <= t;
@@ -64,7 +64,7 @@ export async function exportPub(original, doc) {
           c && w ? saved.add('outlines') : miss(label, 'its outline');
         }
         for (const [k, t] of [['img', 'the replaced picture'], ['crop', 'its crop'], ['flipH', 'its flip'], ['flipV', 'its flip'], ['shape', 'its shape'], ['adj', 'its shape handles'], ['sides', 'its borders'], ['shadow', 'its shadow'], ['bright', 'its brightness'], ['contrast', 'its contrast'], ['recolor', 'its recolouring'], ['opacity', 'its transparency'], ['valign', 'its text alignment'], ['inset', 'its text margins'], ['columns', 'its columns'], ['hidden', 'being hidden'], ['wordArt', 'its WordArt text'], ['gray', 'its picture effect'], ['saturate', 'its picture effect'], ['blur', 'its picture effect'], ['story', 'its text link']]) if (!same(o[k] || null, b[k] || null)) miss(label, t);
-        if (b.type === 'table') { if (o.cells.length !== b.cells.length || o.cols.length !== b.cols.length) { miss(label, 'added or removed rows, columns or merged cells'); o.pub.skip = true; } else { delete o.pub.skip; tracks(s, o, b, label); if (!same(o.cells.map((c) => c.fill), b.cells.map((c) => c.fill))) miss(label, 'its cell colours'); } }
+        if (b.type === 'table') { if (o.cells.length !== b.cells.length || o.cols.length !== b.cols.length) { miss(label, 'added or removed rows, columns or merged cells'); o.pub.skip = true; } else { delete o.pub.skip; tracks(s, o, b, label); if (tableLook(o) && tableLook(o) !== tableLook(b)) miss(label, 'its table lines and cell colours'); } }
         if (b.children) visit(b.children, absB, abs, s?.anchor ? { o, b } : null);
       }
     };
@@ -114,9 +114,9 @@ export async function exportPub(original, doc) {
       const on = (id, id2, v) => { const d = v ? [id, 0x0a] : [id, 0x02]; set[id] = d; if (id2) set[id2] = [id2, d[1]]; };
       if (!!r.b !== !!b.b) on(0x02, 0x37, r.b); if (!!r.i !== !!b.i) on(0x03, 0x38, r.i);
       if (!near(r.size, b.size)) { const v = Math.round(r.size * EMU); set[0x0c] = [0x0c, 0x22, ...u32le(v)]; set[0x39] = [0x39, 0x22, ...u32le(v)]; }
-      if (!!r.u !== !!b.u) set[0x1e] = [0x1e, 0x10, r.u ? 1 : 0, 0];
-      if ((r.sup || 0) !== (b.sup || 0)) set[0x0f] = [0x0f, 0x10, r.sup ? (r.sup > 0 ? 1 : 2) : 0, 0];
-      if (r.color !== b.color) { if (modern) { set[0x2e] = [0x2e, 0x22, ...u32le(colour(r.color))]; set[0x44] = null; } else say.add('a text colour'); }
+      if (!!r.u !== !!b.u) set[0x1e] = [0x1e, 0x12, ...(r.u ? [1, 8] : [0, 0])];
+      if ((r.sup || 0) !== (b.sup || 0)) set[0x0f] = [0x0f, 0x12, ...(r.sup ? [r.sup > 0 ? 1 : 2, 1] : [0, 0])];
+      if (r.color !== b.color) { if (modern) { const n = u32le(colour(r.color)); set[0x2e] = [0x2e, 0x22, ...n]; set[0x44] = [0x44, 0x8a, ...u32le(10), 0, 0x22, ...n]; } else say.add('a text colour'); }
       if (r.font !== b.font) { const f = modern ? fontRef(r.font) : fontBlock(r.font); if (f) set[0x24] = f; else say.add(`the font "${r.font}" (only fonts already used in the file can be kept)`); }
       for (const [key, t] of [['highlight', 'text highlighting'], ['strike', 'strikethrough'], ['spacing', 'letter spacing']]) if (r[key]) say.add(t);
       return Object.keys(set).length ? patchBlob(blob, set) : blob;
@@ -141,19 +141,19 @@ export async function exportPub(original, doc) {
       if (k < 0 && (p.tabs?.length || p.dropLines)) say.add('tab stops or drop capitals in new text');
       return Object.keys(set).length ? patchBlob(blob, set) : blob;
     };
-    jobs.forEach(({ st, id, list, cells, frames }) => {
-      const start = text.length, own = { id, frames, src: st?.index };
+    jobs.forEach(({ st, id, layout, list, cells, frames }) => {
+      const start = text.length, own = { id, layout, frames, src: st?.index };
       if (!list) {
         text += q.text.slice(st.start, st.start + st.len);
         for (const [src, dst] of [[q.chars, chars], [q.paras, paras]]) { let prev = 0; for (const e of src) { if (e.end > st.start && prev < st.start + st.len) dst.push({ end: Math.min(e.end, st.start + st.len) - st.start + start, blob: e.blob }); prev = e.end; } }
-        stories.push({ ...own, len: st.len, cellEnds: st.cellEnds, linkStarts: st.links?.map((l) => l.start) }); return;
+        stories.push({ ...own, len: st.len, cellEnds: st.cellEnds }); return;
       }
       const fc = st ? Math.max(0, q.chars.findIndex((e) => e.end > st.start)) : -1, fp = st ? Math.max(0, q.paras.findIndex((e) => e.end > st.start)) : -1, tail = !st || /[\r\n\x0c]$/.test(q.text.slice(st.start, st.start + st.len)), links = [];
       const cellAt = cells && new Set(); if (cells) { let n = 0; for (const c of cells) cellAt.add((n += c.length) - 1); }
       const cellEnds = [];
       list.forEach((p, i) => {
         const pb = paraBlob(p, fp), last = i === list.length - 1; let lastBlob = null;
-        for (const r of p.runs) { if (r.link && links.at(-1)?.url !== r.link) links.push({ url: r.link, start: text.length - start }); lastBlob = runBlob(r, fc, (q.paras[p.k] ?? q.paras[fp])?.props.style); const t = r.t.replace(/[\r\f]/g, ''); if (!t) continue; text += t; push(chars, text.length, lastBlob); }
+        for (const r of p.runs) { lastBlob = runBlob(r, fc, (q.paras[p.k] ?? q.paras[fp])?.props.style); const t = r.t.replace(/[\r\f]/g, ''); if (!t) continue; const at = text.length - start; if (r.link) { const l = links.at(-1); if (l?.url === r.link && at - l.end <= 1) l.end = at + t.length; else links.push({ url: r.link, start: at, end: at + t.length }); } text += t; push(chars, text.length, lastBlob); }
         if (!last || tail) { text += '\r'; push(chars, text.length, lastBlob); }
         if (cellAt?.has(i)) cellEnds.push(last ? text.length - start : text.length - start - 1);
         if (text.length > (paras.at(-1)?.end ?? 0)) paras.push({ end: text.length, blob: pb });
@@ -163,9 +163,20 @@ export async function exportPub(original, doc) {
       const oldT = q.text.slice(st.start, st.start + st.len), newT = text.slice(start); let pre = 0, suf = 0;
       while (pre < oldT.length && oldT[pre] === newT[pre]) pre++;
       while (suf < oldT.length - pre && suf < newT.length - pre && oldT.at(-1 - suf) === newT.at(-1 - suf)) suf++;
-      const linkStarts = st.links?.map((l) => { if (l.start <= pre) return l.start; if (l.start >= oldT.length - suf) return l.start + newT.length - oldT.length; say.add('the exact position of a hyperlink or field'); return Math.min(pre, newT.length - 1); });
-      if (links.some((l) => !st.links?.some((k) => k.url === l.url))) say.add('new or changed hyperlinks');
-      stories.push({ ...own, len: text.length - start, cellEnds: cells ? cellEnds : st.cellEnds, linkStarts });
+      const endOld = oldT.length - suf, shift = newT.length - oldT.length;
+      const spare = [...links];
+      // A link goes where its words are now, or away with them. Other fields (page numbers and the like) keep their place in the text.
+      const moved = st.links?.map((l) => {
+        if (l.len === undefined) throw new Error('A link table in this file has an unknown layout.');
+        if (l.url) { const k = spare.findIndex((s) => s.url === l.url); if (k < 0) return null; const [s] = spare.splice(k, 1); return { start: s.start, len: s.end - s.start }; }
+        if (!l.start && l.len === oldT.length - 1) return { start: 0, len: Math.max(1, newT.length - 1) };
+        const to = l.start + l.len; if (to <= pre) return { start: l.start, len: l.len }; if (l.start >= endOld) return { start: l.start + shift, len: l.len };
+        if (l.start <= pre && to >= endOld && l.len + shift > 0) return { start: l.start, len: l.len + shift };
+        const words = oldT.slice(l.start, to), at = newT.indexOf(words); if (words.trim() && at >= 0 && newT.indexOf(words, at + 1) < 0) return { start: at, len: l.len };
+        say.add('a field whose words were changed (the words are kept)'); return null;
+      });
+      if (spare.length) say.add('new or changed hyperlinks');
+      stories.push({ ...own, len: text.length - start, cellEnds: cells ? cellEnds : st.cellEnds, links: moved });
     });
     // Whatever follows the last story is copied as it was.
     const doneAt = q.stories.reduce((n, s) => Math.max(n, s.start + s.len), 0), shift = text.length - doneAt; text += q.text.slice(doneAt);
@@ -187,11 +198,15 @@ export async function exportPub(original, doc) {
       if (job.list) edited = true; jobs.push(job);
     }
     for (const [id, list] of now) if (!byId.has(id)) { jobs.push({ id, list, frames: plan.frames.get(id) }); reshape = true; }
-    for (const { id, object } of plan.tables) { const cells = object.cells.map((c) => c.paras); jobs.push({ id, cells, list: cells.flat() }); reshape = true; }
+    for (const { id, object } of plan.tables) { const cells = object.cells.map((c) => c.paras); jobs.push({ id, cells, list: cells.flat(), frames: cells.length }); reshape = true; }
+    // A stored story nothing refers to is dropped by Publisher on opening, which would shift the cell lists of later tables.
+    if (jobs.length > 1) { const kept = jobs.filter((j) => !(j.st && j.st.len <= 1 && !j.list && !plan.listed.has(j.id))); if (kept.length && kept.length < jobs.length) { jobs.splice(0, jobs.length, ...kept); reshape = true; } }
     // The text section always holds at least one story; an emptied file keeps one blank, unused one.
     if (!jobs.length) jobs.push({ st: q.stories[0], id: q.stories[0].id, list: [{ align: 'left', runs: [{ ...raw.styleOf(0, 0), t: '' }] }] });
+    // Publisher refuses files whose story numbers are not in ascending order.
+    if (reshape) jobs.sort((a, b) => a.id - b.id); jobs.forEach((j) => { j.layout = plan.layout.get(j.id); });
     if (edited) saved.add('text'); if (edited || reshape) cfb.streams.set('Quill/QuillSub/CONTENTS', rebuildText(jobs, reshape));
-    const bytes = writeCfb(cfb); await verifyModern(bytes, doc); return { bytes, saved: [...saved], lost: [...new Set(lost)] };
+    const bytes = writeCfb(cfb); await verifyModern(bytes, doc, lost); return { bytes, saved: [...saved], lost: [...new Set(lost)] };
   }
 
   cfb.streams.set('Contents', contents); if (escher) cfb.streams.set('Escher/EscherStm', escher); if (quill) cfb.streams.set('Quill/QuillSub/CONTENTS', quill);
@@ -213,13 +228,13 @@ async function verify(bytes, doc, base, wanted, tables) {
 }
 
 /** Opens the rebuilt file again and checks every page, object, position and word against the design. */
-async function verifyModern(bytes, doc) {
+async function verifyModern(bytes, doc, lost = []) {
   const { doc: back } = await importPub(bytes), fail = (m) => { throw new Error(`The .pub copy failed its self-check (${m}), so it was not saved. Your design is unchanged.`); };
   if (back.pages.length !== doc.pages.length) fail(`${back.pages.length} pages instead of ${doc.pages.length}`);
   const flat = (d, list, ox = 0, oy = 0, out = []) => { for (const o of list) { if (!o.children && !o.w && !o.h) continue; out.push({ o, d, x: o.x + ox, y: o.y + oy }); if (o.children) flat(d, o.children, o.x + ox, o.y + oy, out); } return out; };
   const kind = (o) => (o.type === 'text' ? 'text' : o.type), words = ({ o, d }) => (o.story ? textOf(d.stories[o.story].paras) : o.type === 'table' ? o.cells.map((c) => textOf(c.paras)).join('\t') : '').replace(/[\r\f]/g, '');
   [...doc.masters, ...doc.pages].forEach((p, i) => {
     const q = [...back.masters, ...back.pages][i], a = flat(doc, p.objects), b = q ? flat(back, q.objects) : [], extra = b.length - a.length; if (!q || extra < 0 || extra > (p.bg ? 1 : 0)) fail(`page ${i + 1} has ${b.length} objects instead of ${a.length}`);
-    a.forEach((m, k) => { const n = b[k + extra], name = m.o.name ?? m.o.type; if (kind(m.o) !== kind(n.o) && m.o.type !== 'image') fail(`"${name}" came back as ${n.o.type}`); if ([m.x - n.x, m.y - n.y, m.o.w - n.o.w, m.o.h - n.o.h].some((v) => Math.abs(v) > 0.6)) fail(`the position of "${name}"`); if (words(m) !== words(n)) fail(`the text of "${name}"`); });
+    a.forEach((m, k) => { const n = b[k + extra], name = m.o.name ?? m.o.type; if (kind(m.o) !== kind(n.o) && m.o.type !== 'image') fail(`"${name}" came back as ${n.o.type}`); if ([m.x - n.x, m.y - n.y, m.o.w - n.o.w, m.o.h - n.o.h].some((v) => Math.abs(v) > 0.6)) fail(`the position of "${name}"`); if (words(m) !== words(n)) fail(`the text of "${name}"`); if (m.o.type === 'table' && tableLook(m.o) && tableLook(m.o) !== tableLook(n.o)) lost.push(`${name}: some of its table lines or cell colours`); });
   });
 }

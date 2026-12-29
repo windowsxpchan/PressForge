@@ -8,12 +8,25 @@ export const blend = (angle, ...c) => ({ type: 'gradient', kind: 'linear', angle
 const fillOf = (c) => (typeof c === 'string' ? solid(c) : c);
 const INK = '#17181f';
 
+let pen;
+/** Line heights measured in Publisher 2010, for fonts that report less here. */
+const TALL = { Gabriola: 1.7, Bahnschrift: 1.2, 'Segoe Print': 1.77 };
+/** Fits text to a box the way Publisher measures it: whole lines at the font's own height, or the last one is hidden. Returns the size and the lines. */
+function roomy(text, pt, w, h, { font = 'Segoe UI', b, i, sp = 1 }) {
+  pen ??= document.createElement('canvas').getContext('2d'); const out = [];
+  for (let z = pt; ; z *= 0.96) {
+    pen.font = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px "${font}", "Segoe UI"`; out.length = 0; const wide = (t) => (pen.measureText(t).width * z) / 100, one = pen.measureText('x'), high = Math.max((one.fontBoundingBoxAscent + one.fontBoundingBoxDescent) / 100, TALL[font] ?? 0) * z * sp; let long = false;
+    for (const row of text.split('\n')) { let now = ''; const list = []; for (const word of row.split(' ')) { const next = now ? now + ' ' + word : word; if (now && wide(next) > w * 0.98) { list.push(now); now = word; } else now = next; if (wide(word) > w) long = true; } list.push(now); out.push(list); }
+    if ((!long && out.flat().length * high * 1.05 <= h) || z < pt * 0.5) return [z, out];
+  }
+}
+
 export function kit(d, w, h, u) {
   const m = Math.min(w, h), out = [], add = (o) => { out.push(o); return o; }, box = (x, y, bw, bh) => ({ x: x * w, y: y * h, w: bw * w, h: bh * h });
   const k = {
     out, w, h, u, m,
     /** Text: size in percent of the shorter side; s holds run styles, plus align, valign and after. */
-    t(text, size, x, y, bw, bh, { align = 'left', valign = 'top', after, sp, ...s } = {}) { return add(newText(d, text.split('\n').map((t) => para(t, { size: Math.max(3, Math.round(size * u * 10) / 10), color: INK, ...s }, { align, ...(after && { after: after * u }), ...(sp && { leading: { sp } }) })), box(x, y, bw, bh), { auto: false, inset: [0, 0, 0, 0], valign })); },
+    t(text, size, x, y, bw, bh, { align = 'left', valign = 'top', after, sp, ...s } = {}) { const [pt, rows] = roomy(text, size * u, bw * w, bh * h, { ...s, sp }), list = size >= 9 ? rows.flat() : text.split('\n'); return add(newText(d, list.map((t) => para(t, { size: Math.max(3, Math.floor(pt * 10) / 10), color: INK, ...s }, { align, ...(after && { after: after * u }), ...(sp && { leading: { sp } }) })), box(x, y, bw, bh), { auto: false, inset: [0, 0, 0, 0], valign })); },
     c(text, size, y, bh, s = {}) { return k.t(text, size, 0.06, y, 0.88, bh, { align: 'center', ...s }); },
     r(color, x, y, bw, bh, o = {}) { return add(newShape(1, box(x, y, bw, bh), { fill: color && fillOf(color), ...o })); },
     s(n, color, x, y, bw, bh, o = {}) { return add(newShape(n, box(x, y, bw, bh), { fill: color && fillOf(color), ...o })); },

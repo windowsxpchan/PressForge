@@ -36,7 +36,7 @@ for (const f of GOOD) T(`${f}: opens and draws every page`, async () => {
 });
 for (const f of GOOD.filter((x) => x !== 'fdo59355-1')) T(`${f}: text stream rebuild keeps all meaning`, async () => {
   const q = readQuill(readCfb(await load(f)).streams.get('Quill/QuillSub/CONTENTS'));
-  const out = readQuill(writeQuill(q, { text: q.text, stories: q.stories.map((s) => ({ len: s.len, cellEnds: s.cellEnds, linkStarts: s.links?.map((l) => l.start) })), chars: q.chars, paras: q.paras }));
+  const out = readQuill(writeQuill(q, { text: q.text, stories: q.stories.map((s) => ({ len: s.len, cellEnds: s.cellEnds, links: s.links?.map((l) => ({ start: l.start, len: l.len })) })), chars: q.chars, paras: q.paras }));
   for (const k of ['text', 'stories', 'fonts', 'colors', 'charDefaults', 'paraDefaults']) eq(out[k], q[k], k);
   for (const k of ['chars', 'paras']) eq(out[k].map((e) => [e.end, [...e.blob]]), q[k].map((e) => [e.end, [...e.blob]]), k);
   // Every chunk that is not a page table must be byte-identical.

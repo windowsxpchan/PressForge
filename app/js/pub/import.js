@@ -5,6 +5,7 @@ import { readCfb, isCfb } from './cfb.js';
 import { Bin, block, blocks, kids, record, CONTAINER } from './blocks.js';
 import { readQuill } from './quill.js';
 import { metafileToSvg } from './metafile.js';
+import { setTableLines } from '../model.js';
 
 export const EMU = 12700; // per point
 const T = { SHAPE: 0x01, ALTSHAPE: 0x20, DOCUMENT: 0x44, PAGE: 0x43, PALETTE: 0x5c, BORDER_ART: 0x46, GROUP: 0x30, LOGO: 0x31, TABLE: 0x10, CELLS: 0x63 };
@@ -196,7 +197,7 @@ const pairs = (bin, r) => { const m = new Map(), at = new Map(); for (let o = r.
 
 function readEscher(ctx) {
   const bin = (ctx.escher = new Bin(ctx.cfb.streams.get('Escher/EscherStm')));
-  ctx.delay = [];
+  ctx.delay = []; ctx.looks = new Map();
   for (const r of children(bin, 0, bin.length)) {
     if (r.type === 0xf000) {
       for (const k of children(bin, r.at, r.end)) if (k.type === 0xf001) {
@@ -225,6 +226,14 @@ function readGroup(ctx, bin, g, cs, abs, into, owner, depth) {
   }
 }
 
+/** Table lines and cell colours are hidden shapes that name their table instead of being objects themselves. */
+function readLook(ctx, bin, rec) {
+  const p = pairs(bin, rec[0xf010]), table = p.get(0x6802); if (table === undefined || !rec[0xf00b]) return;
+  const f = fopt(bin, rec[0xf00b]), flags = f.get(0x1bf) ?? 0x10, color = f.get(0x181) ?? 0xffffff; if (flags & 0x100000 && !(flags & 0x10)) return;
+  const look = ctx.looks.get(table) ?? { fills: new Map(), lines: [] }, way = p.get(0x2001), n = (id) => p.get(id) ?? 0; ctx.looks.set(table, look);
+  if (!way) look.fills.set(n(0x2003), color); else look.lines.push({ v: way === 2, r: n(0x2004), c: n(0x2005), r2: n(0x2006), c2: n(0x2007), color, w: (f.get(0x1cb) ?? 9525) / EMU });
+}
+
 function readShape(ctx, bin, sp, cs, abs) {
   const rec = {}; for (const r of children(bin, sp.at, sp.end)) rec[r.type] ??= r;
   const parentCs = { ...cs };
@@ -235,7 +244,7 @@ function readShape(ctx, bin, sp, cs, abs) {
   let type = 1, flags = 0;
   if (rec[0xf00a]) { type = rec[0xf00a].initial >> 4; flags = bin.u32(rec[0xf00a].at + 4); }
   const seq = rec[0xf011] && pairs(bin, rec[0xf011]).get(0x6801);
-  if (seq === undefined) return null;
+  if (seq === undefined) { if (rec[0xf010]) readLook(ctx, bin, rec); return null; }
   const s = ctx.shape(seq); s.leader = !!(flags & 1); s.type = type; s.flipV = !!(flags & 0x80); s.flipH = !!(flags & 0x40);
   const f = rec[0xf00b] ? fopt(bin, rec[0xf00b]) : fopt(bin, { initial: 0, at: 0, end: 0 });
   const t = rec[0xf122] ? fopt(bin, rec[0xf122]) : null;
@@ -277,7 +286,7 @@ function readStyle(ctx, s, f, t) {
   if (f.has(0x4104)) { s.bright = f.int(0x109, 0) / 32768; s.contrast = f.has(0x108) ? f.get(0x108) / 65536 : 1; s.cropBox = [0x100, 0x101, 0x102, 0x103].map((k) => fixed(f.get(k) ?? 0)); } // top, bottom, left, right
   if (t?.has(0x11a)) s.recolor = color(t.get(0x11a));
   if (lineOn(f.get(0x1ff), f.get(0x17f))) {
-    if (f.has(0x1c0)) s.line = { color: color(f.get(0x1c0)), w: (f.get(0x1cb) ?? 9525) / EMU };
+    if (f.has(0x1c0)) s.line = { color: color(f.get(0x1c0)), w: (f.get(0x1cb) ?? 9525) / EMU, ...(f.has(0x1c1) && f.get(0x1c1) < 0xffff && { alpha: Math.round(fixed(f.get(0x1c1)) * 1000) / 1000 }) };
     else if (t && lineOn(t.get(0x1ff))) {
       const side = (c, w, fl) => (t.has(c) && lineOn(t.get(fl)) ? { color: color(t.get(c)), w: (t.get(w) ?? 9525) / EMU } : null);
       s.sides = [side(0x580, 0x58b, 0x5bf), side(0x5c0, 0x5cb, 0x5ff), side(0x600, 0x60b, 0x63f), side(0x540, 0x54b, 0x57f)];
@@ -329,26 +338,17 @@ function readFill(ctx, s, f, color) {
     return f.has(0x181) && !hidden ? { type: 'solid', color: color(f.get(0x181)), alpha } : null;
   }
   if (type >= 4 && type <= 7) {
+    // Checked against Publisher 2010: the first colour sits where the angle points (0 = bottom, 90 = right, 180 = top), the last one opposite.
+    // The focus folds the run of colours: from 0 on, the last colour moves in from its end; below 0, the first one does. Angles below 0 turn that round.
     const fg = f.get(0x181) ?? 0xffffff, bg = f.get(0x183) ?? 0xffffff, alpha2 = f.has(0x184) ? Math.min(1, f.get(0x184) / 0xffff) : 1;
-    const focus = f.has(0x18c) ? (f.get(0x18c) << 16) >> 16 : 0;
-    let angle = f.int(0x18b, 0) >> 16;
-    if (angle === -135) angle = -45; else if (angle === -45) angle = 225;
-    const first = { color: color(fg, fg), alpha }, second = { color: color(bg, fg), alpha: alpha2 };
-    let stops;
+    let focus = f.has(0x18c) ? (f.get(0x18c) << 16) >> 16 : 0, turn = f.int(0x18b, 0) >> 16; if (turn < 0) { turn += 360; focus = focus > 0 ? focus - 100 : focus + 100; }
+    let run = [{ color: color(fg, fg), alpha, p: 0 }, { color: color(bg, fg), alpha: alpha2, p: 1 }];
     const cx = f.complex.get(0xc197);
-    if (cx?.length > 6) {
-      const b = new Bin(cx), n = Math.min(b.u16(0), Math.floor((cx.length - 6) / 8)); stops = [];
-      for (let i = 0; i < n; i++) { const c = b.u32(6 + i * 8); stops.push({ color: color(c, c), alpha, p: fixed(b.u32(10 + i * 8)) * 100 }); }
-      const rev = () => stops.map((x) => ({ ...x, p: 100 - x.p })).reverse();
-      if (focus === 100) stops = rev();
-      else if (focus > 0) { const a = stops.map((x) => ({ ...x, p: x.p / 2 })); stops = [...a, ...a.map((x) => ({ ...x, p: 100 - x.p })).reverse()]; }
-      else if (focus < 0) { const a = rev().map((x) => ({ ...x, p: x.p / 2 })); stops = [...a, ...a.map((x) => ({ ...x, p: 100 - x.p })).reverse()]; }
-    } else if (focus === 0) stops = [{ ...first, p: 0 }, { ...second, p: 100 }];
-    else if (focus === 100) stops = [{ ...second, p: 0 }, { ...first, p: 100 }];
-    else if (focus > 0) stops = [{ ...second, p: 0 }, { ...first, p: focus }, { ...second, p: 100 }];
-    else stops = [{ ...first, p: 0 }, { ...second, p: 100 + focus }, { ...first, p: 100 }];
+    if (cx?.length > 6) { const b = new Bin(cx), n = Math.min(b.u16(0), Math.floor((cx.length - 6) / 8)); run = []; for (let i = 0; i < n; i++) { const c = b.u32(6 + i * 8); run.push({ color: color(c, c), alpha, p: fixed(b.u32(10 + i * 8)) }); } }
+    const g = Math.min(1, Math.abs(focus) / 100), ahead = (from, to) => run.map((x) => ({ ...x, p: Math.round((from + (to - from) * x.p) * 1e4) / 100 })), back = (from, to) => ahead(to, from).reverse();
+    const stops = focus >= 0 ? [...(g < 1 ? ahead(0, 1 - g) : []), ...(g > 0 ? back(1 - g, 1) : [])] : [...back(0, g), ...(g < 1 ? ahead(g, 1) : [])];
     if (type === 5 || type === 6) return { type: 'gradient', kind: 'radial', cx: fixed(f.get(0x18d) ?? 0), cy: fixed(f.get(0x18e) ?? 0), stops: stops.map((x) => ({ ...x, p: 100 - x.p })).reverse() };
-    return { type: 'gradient', kind: 'linear', angle, stops };
+    return { type: 'gradient', kind: 'linear', angle: (turn + 180) % 360, stops };
   }
   if (type >= 1 && type <= 3) {
     const id = f.get(0x4186);
@@ -396,7 +396,7 @@ async function buildDoc(ctx) {
     });
     return img && { type: 'image', img, tile: true, pattern: true };
   };
-  const line = (l) => l && { color: col(l.color), w: l.w, ...(l.dash && { dash: l.dash }), ...(l.start && { start: l.start }), ...(l.end && { end: l.end }) };
+  const line = (l) => l && { color: col(l.color), w: l.w, ...(l.alpha !== undefined && { alpha: l.alpha }), ...(l.dash && { dash: l.dash }), ...(l.start && { start: l.start }), ...(l.end && { end: l.end }) };
 
   const stories = buildStories(ctx, col);
   const usedStories = new Set();
@@ -443,6 +443,8 @@ async function buildDoc(ctx) {
       obj.cols = s.table.cols.map((v) => v / EMU); obj.rows = s.table.rows.map((v) => v / EMU);
       const cells = s.table.cells.length ? s.table.cells : obj.rows.flatMap((_, r) => obj.cols.map((_, c) => ({ r, r2: r, c, c2: c })));
       obj.cells = cells.map((c, i) => ({ r: c.r, c: c.c, rs: Math.max(1, c.r2 - c.r + 1), cs: Math.max(1, c.c2 - c.c + 1), paras: st?.cells?.[i] ?? [emptyPara()] }));
+      const look = ctx.looks?.get(s.seq), shade = (ref) => col({ ref }); look?.fills.forEach((ref, i) => { if (obj.cells[i]) obj.cells[i].fill = shade(ref); });
+      setTableLines(obj, (look?.lines ?? []).map((l) => ({ ...l, color: shade(l.color) })));
       obj.pub.text = s.textId;
     } else if (st && obj.type !== 'image') {
       if (obj.type !== 'wordart') obj.type = 'text';
@@ -509,15 +511,16 @@ function buildStories(ctx, col) {
       const cdef = q.charDefaults[pp.style ?? 0] ?? {}, pdef = q.paraDefaults[pp.style ?? 0] ?? {}, m = { ...pdef, ...pp };
       const para = { align: m.align ?? 'left', k: pi, runs: [] };
       for (const k of ['leading', 'before', 'after', 'first', 'left', 'right', 'tabs', 'list', 'dropLines', 'dropLetters']) if (m[k]) para[k] = m[k];
-      const pstart = pos; let linked = null;
+      const pstart = pos;
       while (pos < pe) {
         while (ci < q.chars.length && q.chars[ci].end <= pos) ci++;
         const ce = Math.min(q.chars[ci]?.end ?? pe, pe), text = q.text.slice(pos, ce).replace(/[\r\n\x0c]+$/, (x) => (ce === pe ? '' : x));
-        const link = st.links?.find((l) => l.start + st.start >= pos && l.start + st.start < ce && l.url);
         const style = { ...runStyle(q.chars[ci]?.props, cdef), k: ci };
-        if (link && link.start + st.start > pos) para.runs.push({ t: q.text.slice(pos, link.start + st.start), ...style });
-        if (text || !para.runs.length) para.runs.push({ t: link ? q.text.slice(link.start + st.start, pos + text.length) : text, ...style, ...(link && { link: link.url }) });
-        if (linked && !link && style.u) para.runs.at(-1).link = linked; else linked = link?.url ?? null;
+        // Split the run wherever a hyperlink starts or ends.
+        const inside = (st.links ?? []).filter((l) => l.url && l.len).map((l) => ({ from: l.start + st.start, to: l.start + l.len + st.start, url: l.url })).filter((l) => l.from < pos + text.length && l.to > pos);
+        const cuts = [...new Set([pos, ...inside.flatMap((l) => [l.from, l.to]).filter((c) => c > pos && c < pos + text.length), pos + text.length])].sort((a, b) => a - b);
+        for (let n = 0; n + 1 < cuts.length; n++) { const link = inside.find((l) => l.from <= cuts[n] && l.to > cuts[n]); para.runs.push({ t: q.text.slice(cuts[n], cuts[n + 1]), ...style, ...(link && { link: link.url }) }); }
+        if (!para.runs.length) para.runs.push({ t: '', ...style });
         pos = ce;
       }
       paras.push(para); bounds.push([pstart - st.start, pe - st.start]);

@@ -65,6 +65,7 @@ export function scaleContent(doc, o, kx, ky, opts = {}) {
   o.w *= kx; o.h *= ky;
   if (o.line) o.line.w *= k;
   if (o.grid) o.grid.w *= k;
+  o.cells?.forEach((c) => c.lines && Object.values(c.lines).forEach((l) => l && (l.w *= k)));
   o.sides?.forEach((s) => s && (s.w *= k));
   if (o.art) o.art.w *= k;
   if (o.shadow) { o.shadow.x *= k; o.shadow.y *= k; if (o.shadow.blur) o.shadow.blur *= k; }
@@ -121,3 +122,28 @@ export function nameOf(doc, o) {
   if (o.story) { const t = plain(doc.stories[o.story]?.paras ?? []).replace(/\s+/g, ' ').trim(); if (t) return t.slice(0, 40); }
   return { text: 'Text box', image: 'Picture', table: 'Table', group: `Group of ${o.children?.length}`, wordart: o.wordArt?.text ?? 'WordArt' }[o.type] ?? ([20, 32].includes(o.shape) ? 'Line' : 'Shape');
 }
+
+// ---- table lines ---------------------------------------------------------------------------------
+/** The line on one side ('t', 'l', 'b' or 'r') of a cell. Cells may carry their own `lines`; otherwise the table's grid counts. */
+export function lineOf(o, c, side) { const l = c.lines ? c.lines[side] : o.grid ?? (o.pub ? null : { color: '#8a8c98', w: 0.75 }); return l?.w ? l : null; }
+/** Every visible line once, as pieces between grid points: {v: upright?, r, c, r2, c2, color, w}. */
+export function tableLines(o) {
+  const rails = new Map(), add = (v, pos, a, b, line) => { const k = (v ? 'v' : 'h') + pos, x = rails.get(k) ?? { v, pos, cuts: new Set(), spans: [] }; rails.set(k, x); x.cuts.add(a).add(b); if (line) x.spans.push({ a, b, line }); };
+  for (const c of o.cells) { add(0, c.r, c.c, c.c + c.cs, lineOf(o, c, 't')); add(0, c.r + c.rs, c.c, c.c + c.cs, lineOf(o, c, 'b')); add(1, c.c, c.r, c.r + c.rs, lineOf(o, c, 'l')); add(1, c.c + c.cs, c.r, c.r + c.rs, lineOf(o, c, 'r')); }
+  const out = [];
+  for (const { v, pos, cuts, spans } of rails.values()) [...cuts].sort((a, b) => a - b).forEach((a, i, l) => {
+    const b = l[i + 1], line = b !== undefined && spans.filter((s) => s.a <= a && s.b >= b).reduce((m, s) => (!m || s.line.w > m.w ? s.line : m), null); if (!line) return;
+    out.push({ v: !!v, r: v ? a : pos, c: v ? pos : a, r2: v ? b : pos, c2: v ? pos : b, color: line.color, w: line.w });
+  });
+  return out;
+}
+/** Gives a table the lines found in a file: one grid when they are all alike, otherwise lines per cell. */
+export function setTableLines(o, lines) {
+  // A long side takes the thinnest of its pieces (none if there is a gap); the cells across from it bring the thicker ones.
+  const on = (v, pos, a, b) => { const l = lines.filter((x) => x.v === v && (v ? x.c : x.r) === pos && (v ? x.r : x.c) < b && (v ? x.r2 : x.c2) > a), long = l.reduce((n, x) => n + Math.min(b, v ? x.r2 : x.c2) - Math.max(a, v ? x.r : x.c), 0), thin = l.reduce((m, x) => (!m || x.w < m.w ? x : m), null); return thin && long >= b - a ? { color: thin.color, w: thin.w } : null; };
+  const all = o.cells.map((c) => ({ t: on(false, c.r, c.c, c.c + c.cs), l: on(true, c.c, c.r, c.r + c.rs), b: on(false, c.r + c.rs, c.c, c.c + c.cs), r: on(true, c.c + c.cs, c.r, c.r + c.rs) })), first = all[0]?.t, flat = all.flatMap((x) => Object.values(x));
+  if (first && flat.every((x) => x && x.color === first.color && x.w === first.w)) o.grid = first;
+  else { o.grid = { color: '#8a8c98', w: 0 }; if (flat.some(Boolean)) o.cells.forEach((c, i) => { c.lines = all[i]; }); }
+}
+/** Lines and cell colours in a form that can be compared. Null for tables saved before PressForge could read them. */
+export const tableLook = (o) => (o.pub && !o.grid && !o.cells.some((c) => c.lines) ? null : JSON.stringify([o.cells.map((c) => c.fill?.toLowerCase() ?? null), tableLines(o).map((l) => [l.v, l.r, l.c, l.r2, l.c2, l.color.toLowerCase(), Math.round(l.w * 20)]).sort()]));

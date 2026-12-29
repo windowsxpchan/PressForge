@@ -21,7 +21,7 @@ export function charProps(bin, list) {
       case 0x04: s.outline = flag(b); break;
       case 0x05: s.shadow = flag(b); break;
       case 0x0c: s.size = b.value / PT; break;
-      case 0x0f: s.sup = b.value === 1 ? 1 : b.value === 2 ? -1 : 0; break;
+      case 0x0f: s.sup = [0, 1, -1][b.value & 0xff] ?? 0; break;
       case 0x12: s.lang = b.value; break;
       case 0x13: s.smallCaps = flag(b); break;
       case 0x14: s.caps = flag(b); break;
@@ -138,20 +138,43 @@ export function readQuill(u8) {
   return q;
 }
 
+/**
+ * A link or field table: count, a constant, a mark, the start of each token and the end of the story, then a span and an
+ * address number for each token. Spans leave out whatever repeats the span before them.
+ */
+function tokenTable(bin, at) {
+  const n = bin.u32(at), starts = Array.from({ length: n }, (_, i) => bin.u32(at + 12 + i * 4)); let o = at + 16 + n * 4;
+  const read = () => {
+    const was = {};
+    return starts.map(() => { const l = bin.u32(o); if (l < 4 || o + l > bin.length) throw new Error('A link table in this file has an unknown layout.'); for (let p = o + 4; p + 6 <= o + l; p += 6) was[bin.u16(p)] = bin.u32(p + 2); o += l; return { ...was }; });
+  };
+  const spans = read(), refs = read();
+  return { starts, spans, refs, end: o };
+}
+const TYPE = 0x2200, LEN = 0x2201;
+
+/** Writes a link table again for edited text. moved: a {start, len} for each token, or null where its words are gone. */
+function retoken(bin, bytes, at, moved, storyLen) {
+  const t = tokenTable(bin, at), keep = moved.flatMap((m, i) => (m ? [i] : [])).sort((a, b) => moved[a].start - moved[b].start).filter((i, n, all) => !n || moved[i].start >= moved[all[n - 1]].start + moved[all[n - 1]].len); if (!keep.length) return null;
+  const write = (list) => { let was = {}; return list.map((e) => { const set = Object.keys(e).filter((k) => e[k] !== was[k]).map(Number).sort((a, b) => a - b); was = e; return concat([u32le(4 + set.length * 6), ...set.map((k) => concat([new Uint8Array([k & 255, k >> 8]), u32le(e[k])]))]); }); };
+  return concat([u32le(keep.length), bytes.slice(4, 12), ...keep.map((i) => u32le(moved[i].start)), u32le(storyLen), ...write(keep.map((i) => ({ ...t.spans[i], [LEN]: moved[i].len }))), ...write(keep.map((i) => t.refs[i])), bytes.slice(t.end - at)]);
+}
+
 /** Hyperlink tokens: positions in the story plus the target strings. */
 function readTokens(bin, c) {
   const n = bin.u32(c.at);
   if (!n || n > 4096 || c.at + 12 + n * 4 > bin.length) return [];
   const starts = Array.from({ length: n }, (_, i) => bin.u32(c.at + 12 + i * 4));
-  // Targets are length-prefixed UTF-16 strings near the end of the chunk; collect those that look like addresses.
-  const urls = [], end = c.at + c.len + 20;
-  for (let o = c.at + 16 + n * 4; o + 4 < end; o += 2) {
-    const l = bin.u16(o);
-    if (l < 4 || l > 2048 || o + 2 + l * 2 > bin.length) continue;
-    const s = utf16(bin.u8.subarray(o + 2, o + 2 + l * 2));
-    if (/^(https?:|mailto:|ftp:|file:|\\\\|[A-Za-z]:\\)[\x20-\uffff]*$/.test(s)) { urls.push(s); o += l * 2; }
-  }
-  return starts.map((start, i) => ({ start, url: urls.length === n ? urls[i] : n === 1 ? urls[0] : undefined }));
+  // The addresses follow the spans: a header of 20 bytes, a table of offsets, then length-prefixed UTF-16 strings.
+  let t; try { t = tokenTable(bin, c.at); } catch { return starts.map((start) => ({ start })); }
+  const base = t.end + 20, count = bin.u32(t.end + 4);
+  const address = (k) => {
+    if (k === undefined || k >= count || base + k * 4 + 4 > bin.length) return undefined;
+    const o = base + bin.u32(base + k * 4); if (o + 2 > bin.length) return undefined;
+    const l = bin.u16(o); if (l < 4 || l > 2048 || o + 2 + l * 2 > bin.length) return undefined;
+    const s = utf16(bin.u8.subarray(o + 2, o + 2 + l * 2)); return /^(https?:|mailto:|ftp:|file:|\\\\|[A-Za-z]:\\)[\x20-\uffff]*$/.test(s) ? s : undefined;
+  };
+  return starts.map((start, i) => ({ start, len: t.spans[i][LEN], kind: t.spans[i][TYPE], url: address(t.refs[i][TYPE]) }));
 }
 
 // ---- writing ---------------------------------------------------------------------------------
@@ -195,12 +218,15 @@ function reshape(q, c, stories) {
     while (o + 4 <= end && notes.length < old) { const l = Math.max(4, bin.u32(o)); notes.push(u8.slice(o, o + l)); o += l; }
     return concat([u32le(n), u8.slice(c.at + 4, q.strsAt), ...stories.map((s) => u32le(s.len)), gap, ...stories.map((s, i) => (i ? (s.src ? notes[s.src] : null) ?? u32le(4) : notes[0] ?? u32le(4))), u8.slice(o, end)]);
   }
-  // MCLD: a header record per story, then one note per text frame.
-  const count = bin.u32(c.at), list = []; let o = c.at + 8 + count * 4;
+  // MCLD: the highest layout number, the number of stories, their layout numbers (the page records name the same ones), a header per story, then one note per text frame.
+  const count = bin.u32(c.at + 4), list = []; let o = c.at + 8 + count * 4;
   for (let i = 0; i < count; i++) { const hl = bin.u32(o), head = u8.slice(o, o + hl); o += hl; const k = bin.u32(o), notes = []; o += 4; for (let j = 0; j < k; j++) { const l = Math.max(4, bin.u32(o)); notes.push(u8.slice(o, o + l)); o += l; } list.push({ head, notes }); }
   const model = list.find((x) => x.notes.length) ?? list[0]; if (!model) throw new Error('The text stream has no story to model new text on.');
-  return concat([u32le(n), u32le(n), ...stories.map((_, i) => u32le(i + 1)), ...stories.map((s) => {
-    const m = list[s.src] ?? { head: model.head, notes: model.notes.slice(0, 1) }, want = s.frames ?? m.notes.length, notes = Array.from({ length: want }, (_, i) => m.notes[i] ?? m.notes.at(-1) ?? model.notes[0]);
+  const was = Array.from({ length: count }, (_, i) => bin.u32(c.at + 8 + i * 4)); let top = Math.max(bin.u32(c.at), ...stories.map((s) => s.layout ?? 0));
+  // Publisher looks numbers up in rising order, which need not be the order of the stories.
+  const rows = stories.map((s) => { const num = s.layout ?? was[s.src] ?? ++top; return { s, num, m: list[was.indexOf(num)] }; }).sort((a, b) => a.num - b.num);
+  return concat([u32le(rows.at(-1).num), u32le(n), ...rows.map((r) => u32le(r.num)), ...rows.map(({ s, m }) => {
+    m ??= { head: model.head, notes: model.notes.slice(0, 1) }; const want = s.frames ?? m.notes.length, notes = Array.from({ length: want }, (_, i) => m.notes[i] ?? m.notes.at(-1) ?? model.notes[0]);
     return concat([m.head, u32le(notes.length), ...notes]);
   }), u8.slice(o, c.at + c.len)]);
 }
@@ -215,7 +241,7 @@ function addFonts(bytes, names) {
 
 /**
  * Rebuilds the stream.
- * edits: { text, reshape?, stories:[{len, id, src?, frames?, cellEnds?, linkStarts?}], extraFonts:[name], chars:[{end, blob}], paras:[{end, blob}], extraColors:[rgb] }
+ * edits: { text, reshape?, stories:[{len, id, layout?, src?, frames?, cellEnds?, links?:[{start,len}|null]}], extraFonts:[name], chars:[{end, blob}], paras:[{end, blob}], extraColors:[rgb] }
  * Every chunk we do not understand is copied unchanged.
  */
 export function writeQuill(q, edits) {
@@ -248,10 +274,10 @@ export function writeQuill(q, edits) {
     if (edits.reshape && (c.name === 'TCD ' || c.name === 'TOKN')) { const to = edits.stories.findIndex((s) => s.src === c.id); if (to < 0) return; id = to; }
     if (c.name === 'FONT' && edits.extraFonts?.length) bytes = addFonts(bytes, edits.extraFonts);
     if (c.name === 'TCD ') edits.stories[id]?.cellEnds?.forEach((e, k) => v.setUint32(12 + k * 4, e, true));
-    if (c.name === 'TOKN') edits.stories[id]?.linkStarts?.forEach((e, k) => v.setUint32(12 + k * 4, e, true));
+    if (c.name === 'TOKN' && edits.stories[id]?.links) { bytes = retoken(bin, bytes, c.at, edits.stories[id].links, edits.stories[id].len); if (!bytes) return; }
     if (c.name === 'PL  ' && edits.extraColors?.length) {
       v.setUint32(0, v.getUint32(0, true) + edits.extraColors.length, true);
-      bytes = concat([bytes, ...edits.extraColors.map((rgb) => concat([u32le(10), new Uint8Array([1, 0x22]), u32le(rgb)]))]);
+      bytes = concat([bytes, ...edits.extraColors.map((rgb) => concat([u32le(18), new Uint8Array([1, 0x22]), u32le(rgb), new Uint8Array([6, 0x82]), u32le(6), new Uint8Array(2)]))]);
     }
     // Trailing bytes up to the next chunk (for example the 20-byte tail of link tables).
     const next = order[i + 1]?.at ?? Infinity, stop = Math.min(next, ...dirAts.filter((d) => d >= c.at + c.len), u8.length);
@@ -259,7 +285,7 @@ export function writeQuill(q, edits) {
     const tail = !nextIsPage && stop === next && next - (c.at + c.len) < 512 ? u8.slice(c.at + c.len, next) : new Uint8Array(0);
     items.push({ name: c.name, id, raw: c.raw, bytes, tail, chunk: c });
     // New tables need their own list of cell ends.
-    if (c.name === 'STRS' && edits.reshape) edits.stories.forEach((s, k) => { if (s.src === undefined && s.cellEnds) items.push({ name: 'TCD ', id: k, raw: tcdEntry(c.raw), bytes: concat([u32le(s.cellEnds.length - 1), u32le(0), u32le(0xff), ...s.cellEnds.map(u32le)]) }); });
+    if (c.name === 'STRS' && edits.reshape) edits.stories.forEach((s, k) => { if (s.src === undefined && s.cellEnds) items.push({ name: 'TCD ', id: k, raw: tcdEntry(c.raw), bytes: concat([u32le(s.cellEnds.length - 1), u32le(0), u32le(0xff00), ...s.cellEnds.map(u32le)]) }); });
   });
   for (const it of items) {
     if (it.page) streamPos = Math.ceil(streamPos / 512) * 512;
@@ -283,9 +309,12 @@ export function writeQuill(q, edits) {
   const rank = new Map(); q.chunks.forEach((c, i) => { if (!rank.has(c.name)) rank.set(c.name, i); });
   const strsRank = rank.get('STRS') ?? 0, rankOf = (x) => rank.get(x.name) ?? strsRank - 0.5, listed = [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.id - b.id);
   const caps = q.dirs.map((d) => d.n);
+  // Publisher keeps 19 entries in the first directory page and 20 in the others; a 20th in the first makes it refuse the file.
   let spare = listed.length - caps.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < caps.length && spare > 0; i++) { const add = Math.min(spare, (i ? 20 : 20) - caps[i]); if (add > 0) { caps[i] += add; spare -= add; } }
+  for (let i = 0; i < caps.length && spare > 0; i++) { const add = Math.min(spare, (i ? 20 : 19) - caps[i]); if (add > 0) { caps[i] += add; spare -= add; } }
   while (spare > 0) { caps.push(Math.min(20, spare)); spare -= 20; }
+  // Nor does it open a file with an empty directory page, which deleting could leave at the end.
+  let left = listed.length; for (let i = 0; i < caps.length; i++) { caps[i] = Math.min(caps[i], left); left -= caps[i]; } while (caps.length > 1 && !caps.at(-1)) caps.pop();
   streamPos = Math.ceil(streamPos / 512) * 512;
   const total = streamPos + (caps.length - 1) * 512;
   const out = new Uint8Array(total), v = new DataView(out.buffer);
