@@ -5,11 +5,14 @@
   <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=2563eb&label=release"></a>
   <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0e7c9b"></a>
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
-  <img alt="Reads .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
+  <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
+  <img alt="Opens Illustrator .ai files" src="https://img.shields.io/badge/opens-.ai-10b981">
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-1b3a57?logo=electron&logoColor=white">
 </p>
 
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
+Make flyers, cards, calendars and posters, with free tools that run on your own PC.<br><br>
+<a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br><br>
 <a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
 
 ![The editor with the Layers panel open](docs/images/editor.png)
@@ -30,6 +33,10 @@
 - **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Updates.** PressForge looks for new versions once a day and asks before it installs one. You can turn that off in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
+
+| Pictures from words | Background effects |
+|---|---|
+| ![The Create panel with three pictures it drew, one of them on the page](docs/images/create.png) | ![The background window with a new background colour and an outline around a robot](docs/images/effects.png) |
 
 | Templates | WordArt |
 |---|---|
@@ -59,6 +66,17 @@ To use it without installing, download the ZIP instead, unpack it and open `Pres
 To remove it, use Windows Settings, Apps. Your designs stay where you saved them, and downloaded picture models are deleted.
 
 The program is not code-signed, so Windows may show a warning the first time.
+
+### Making pictures from words
+
+Open the **Create** panel, pick a quality and choose **Download** once. After that it works offline.
+
+| | Fast | Best quality |
+|---|---|---|
+| Download | 1.8 GB | 5.1 GB |
+| Time for a square picture on a laptop with Intel Iris Xe graphics | About 30 seconds | About 2 minutes |
+| Good at | Scenes and backgrounds | Following your words and the style you pick |
+| Licence | [CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license), with some uses not allowed | Apache 2.0 |
 
 ## Publisher files
 
