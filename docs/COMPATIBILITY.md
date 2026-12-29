@@ -66,6 +66,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - pictures in the media gallery that are not on any page
 - transparency of a whole object, soft shadow edges and picture effects
 - hidden layers (they become visible), highlighting and strikethrough
+- outlines with more than 65,535 points lose their finest detail
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
 - slide changes, animations, timing and notes of a slideshow. The slides themselves are saved as pages
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size

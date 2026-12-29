@@ -5,7 +5,7 @@
 import { trackingOf } from './tracking.js';
 import { importPub, EMU } from './import.js';
 import { writeCfb, readCfb } from './cfb.js';
-import { buildStructure } from './build.js';
+import { buildStructure, turnOf } from './build.js';
 import { framesOf, tableLook } from '../model.js';
 import { writeQuill, patchBlob, u32le } from './quill.js';
 
@@ -55,7 +55,7 @@ export async function exportPub(original, doc) {
         const moved = g ? !near(o.x, b.x * kx) || !near(o.y, b.y * ky) : !near(abs.x - doc.page.w / 2, absB.x - cx) || !near(abs.y - doc.page.h / 2, absB.y - cy);
         const boxless = b.type === 'group' && !s?.anchor;
         if (!boxless && (moved || !near(o.w, b.w * kx) || !near(o.h, b.h * ky))) place(s, o, abs, g && { kx, ky, off, offNow }) ? saved.add('positions and sizes') : miss(label, 'its new position or size');
-        if (!near(o.rot, b.rot)) patchFopt(s, 0x4, Math.round((((o.rot % 360) + 360) % 360) * 65536)) ? saved.add('rotation') : miss(label, 'its rotation');
+        if (!near(o.rot, b.rot)) patchFopt(s, 0x4, Math.round(turnOf({ ...b, rot: o.rot }) * 65536)) ? saved.add('rotation') : miss(label, 'its rotation');
         if (!same(o.fill, b.fill)) {
           if (o.fill?.type === 'solid' && b.fill?.type === 'solid' && modern && near(o.fill.alpha ?? 1, b.fill.alpha ?? 1) && patchFopt(s, 0x181, rgbOf(o.fill.color))) saved.add('fill colours'); else miss(label, 'its fill');
         }

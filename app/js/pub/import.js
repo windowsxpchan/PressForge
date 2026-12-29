@@ -252,7 +252,7 @@ function readShape(ctx, bin, sp, cs, abs) {
   s.fopt = f; s.tert = t;
   let rot90 = false;
   if (rec[0xf00b]) {
-    if (f.has(0x4)) { s.rot = ((fixed(f.get(0x4)) % 360) + 360) % 360; rot90 = (s.rot >= 45 && s.rot < 135) || (s.rot >= 225 && s.rot < 315); }
+    if (f.has(0x4)) { s.rot = ((fixed(f.get(0x4)) % 360) + 360) % 360; rot90 = (s.rot >= 45 && s.rot < 135) || (s.rot >= 225 && s.rot < 315); if (s.flipH !== s.flipV) s.rot = (360 - s.rot) % 360; } // Publisher turns a mirrored shape the other way round.
     readStyle(ctx, s, f, t);
   }
   const anchor = rec[0xf010] ?? rec[0xf00f];
@@ -326,7 +326,7 @@ function readVerts(d) {
   for (let i = 0, o = 6; i < n && o + size <= d.length; i++, o += size) {
     if (size === 2) out.push([d[o], d[o + 1]]);
     else if (size === 4) out.push([b.u16(o), b.u16(o + 2)]);
-    else if (size === 8) out.push([b.u32(o), b.u32(o + 4)]);
+    else if (size === 8) out.push([b.u32(o), b.u32(o + 4)].map((v) => (v > 0x8000007f ? v - 2 ** 32 : v))); // Points can lie left of or above the box; the first values past 2^31 name formulas.
     else return null;
   }
   return out;

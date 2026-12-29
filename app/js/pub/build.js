@@ -6,12 +6,16 @@ import { EMU } from './import.js';
 import { hasShow } from '../slides.js';
 import { Contents, Drawing, B, L, S, put, putList, get, val, open, parse, bytesOf, kid, node, pairs, readProps, propsNode, concat, u16, u32 } from './records.js';
 import { framesOf, walk, tableLines, tableLook } from '../model.js';
+import { shapePath } from '../shapes.js';
+import { parsePath, toLines, toPath, simplify, custom as asCustom } from '../curves.js';
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const near = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) <= 0.02;
 const rgb = (h) => parseInt(h.slice(1, 3), 16) | (parseInt(h.slice(3, 5), 16) << 8) | (parseInt(h.slice(5, 7), 16) << 16);
 const emu = (v) => Math.round(v * EMU);
 const fix = (v) => Math.round(v * 65536);
+/** Publisher turns an object that is mirrored one way in the opposite direction. */
+export const turnOf = (o) => ((((!!o.flipH !== !!o.flipV ? -1 : 1) * (o.rot ?? 0)) % 360) + 360) % 360;
 const LINES = new Set([20, 32, 33, 34]);
 const DASH = { 1: [3, 1], 2: [1, 1], 3: [3, 1, 1, 1], 4: [3, 1, 1, 1, 1, 1], 5: [1, 3], 6: [4, 3], 7: [8, 3], 8: [4, 3, 1, 3], 9: [8, 3, 1, 3], 10: [8, 3, 1, 3, 1, 3] };
 const ARROW = ['', 'triangle', 'stealth', 'diamond', 'oval', 'open'];
@@ -99,12 +103,15 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   /** Writes the property groups named in `keys` ('*' = all) of object o into its two property tables. */
   const setProps = async (p, t, o, type, keys, label) => {
     const want = (...k) => keys === '*' || k.some((x) => keys.has(x)), set = (id, v, cx) => p.set(id & 0x3fff, { id, v, cx }), tset = (id, v) => t.set(id & 0x3fff, { id, v });
-    if (want('rot')) { const r = (((o.rot ?? 0) % 360) + 360) % 360; if (r) set(4, fix(r)); else p.delete(4); }
+    if (want('rot', 'flipH', 'flipV')) { const r = turnOf(o); if (r) set(4, fix(r)); else p.delete(4); }
     if (want('fill')) await setFill(p, o, o.fill, label);
     if (want('line', 'sides')) setLine(p, t, o, type);
     if (want('shadow')) { const s = o.shadow, bits = (p.get(0x23f)?.v ?? 0) & ~0x20002; [0x204, 0x205, 0x206].forEach((i) => p.delete(i)); if (s) { set(0x201, rgb(s.color)); if ((s.alpha ?? 1) < 1) set(0x204, fix(s.alpha)); set(0x205, emu(s.x)); set(0x206, emu(s.y)); set(0x23f, bits | 0x20002); if (s.blur) miss(label, 'the soft edge of its shadow'); } else if (keys !== '*') set(0x23f, bits | 0x20000); }
     if (want('adj', 'shape')) for (let i = 0; i < 8; i++) { const v = o.adj?.[i]; if (v === null || v === undefined) p.delete(0x147 + i); else set(0x147 + i, Math.round(v)); }
-    if (want('custom') && o.custom?.v) { const c = o.custom, n = c.v.length; set(0x142, c.w); set(0x143, c.h); set(0xc145, 0, concat([u16(n), u16(n), u16(8), ...c.v.flatMap(([x, y]) => [u32(x), u32(y)])])); if (c.s) set(0xc146, 0, concat([u16(c.s.length), u16(c.s.length), u16(2), ...c.s.map((s) => u16(s))])); }
+    if (want('custom') && o.custom?.v) {
+      let c = o.custom; const over = () => Math.max(c.v.length, c.s?.length ?? 0) > 0xffff; // The file counts points in 16 bits.
+      if (over()) { const l = toLines(parsePath(shapePath(o.shape ?? 0, o.adj, c, o.w, o.h).d)); for (let k = 10; k <= 100 && over(); k += 15) c = asCustom(toPath(simplify(l, k)), { x: 0, y: 0, w: o.w, h: o.h }); if (over()) throw new Error('An outline has too many points for a .pub file. Simplify it first.'); miss(label, 'the finest detail of its outline'); }
+      const n = c.v.length; set(0x142, c.w); set(0x143, c.h); set(0xc145, 0, concat([u16(n), u16(n), u16(8), ...c.v.flatMap(([x, y]) => [u32(x), u32(y)])])); if (c.s) set(0xc146, 0, concat([u16(c.s.length), u16(c.s.length), u16(2), ...c.s.map((s) => u16(s))])); }
     if (o.type === 'image') {
       if (want('img')) { const n = await picture(o.img, o); if (n) set(0x4104, n); else miss(label, 'its picture (this kind cannot be converted)'); p.delete(0x105); p.delete(0x106); }
       if (want('crop')) for (let i = 0; i < 4; i++) { const v = o.crop?.[i]; if (v) set(0x100 + i, fix(v)); else p.delete(0x100 + i); }
@@ -124,7 +131,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   const typeOf = (o) => (o.type === 'table' ? 201 : o.type === 'wordart' ? (o.shape >= 136 && o.shape <= 175 ? o.shape : 136) : o.type === 'image' && (!o.shape || o.shape === 1) ? 1 : o.story && (o.shape ?? 1) === 1 ? 202 : o.shape ?? 1);
   const flags = (o, inGroup) => 0xa00 | (inGroup ? 2 : 0) | (o.flipH ? 0x40 : 0) | (o.flipV ? 0x80 : 0);
   /** Object box in the page-centred units the file uses, together with the form stored for shapes turned on their side. */
-  const boxOf = (o, at) => { const x = emu(at.x - W / 2), y = emu(at.y - H / 2), w = emu(o.w), h = emu(o.h), r = (((o.rot ?? 0) % 360) + 360) % 360, t = [x, y, x + w, y + h]; if (!((r >= 45 && r < 135) || (r >= 225 && r < 315))) return { real: t, kept: t }; const cx = x + w / 2, cy = y + h / 2, q = [cx - h / 2, cy - w / 2, cx + h / 2, cy + w / 2].map(Math.round); return { real: t, kept: q }; };
+  const boxOf = (o, at) => { const x = emu(at.x - W / 2), y = emu(at.y - H / 2), w = emu(o.w), h = emu(o.h), r = turnOf(o), t = [x, y, x + w, y + h]; if (!((r >= 45 && r < 135) || (r >= 225 && r < 315))) return { real: t, kept: t }; const cx = x + w / 2, cy = y + h / 2, q = [cx - h / 2, cy - w / 2, cx + h / 2, cy + w / 2].map(Math.round); return { real: t, kept: q }; };
   const swap = (n, type, fresh) => { const i = n.kids.findIndex((k) => k.type === type); if (i >= 0) n.kids[i] = fresh; else { const at = n.kids.findIndex((k) => k.type === 0xf011); n.kids.splice(at < 0 ? n.kids.length : at, 0, fresh); } };
   const setAnchor = (n, o, at, inGroup) => {
     const { real, kept } = boxOf(o, at); n.kids = n.kids.filter((k) => k.type !== (inGroup ? 0xf010 : 0xf00f));
@@ -148,7 +155,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     const type = typeOf(o), zero = [B(0x0c, 0x28), B(0x0d, 0x28)], area = [B(0xaa, 0x20, emu(o.w)), B(0xab, 0x20, emu(o.h))]; let seq;
     if (o.type === 'group') {
       seq = C.add(0x30, home, [B(1, 0x08), B(4, 0x10, 0x3000), ...zero]);
-      const { real } = boxOf(o, at), p = new Map(); if (o.rot) p.set(4, { id: 4, v: fix((((o.rot % 360) + 360) % 360)) });
+      const { real } = boxOf(o, at), p = new Map(); if (turnOf(o)) p.set(4, { id: 4, v: fix(turnOf(o)) });
       const lead = node(0x0f, 0xf004, [node(1, 0xf009, concat(real.map(u32))), node(2, 0xf00a, concat([u32(D.spid()), u32((flags(o, inGroup) & ~0x800) | 1)])), ...(p.size ? [propsNode(0xf00b, p)] : []), pairs(D.pair, 0xf011, [[0x6801, seq]])]);
       setAnchor(lead, o, at, inGroup); (D.boxes ??= new Map()).set(seq, node(0x0f, 0xf003, [lead])); D.map.set(seq, lead); saved.add('groups'); return seq;
     }
@@ -192,7 +199,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   };
   const swapProps = (n, type, m) => { const i = n.kids.findIndex((k) => k.type === type), f = propsNode(type, m); if (i >= 0) n.kids[i] = f; else n.kids.splice(n.kids.findIndex((k) => k.type === (type === 0xf122 ? 0xf00b : 0xf00a)) + 1, 0, f); };
   const reusable = (o) => { const s = o.pub?.seq, b = baseObj.get(s); return b && !used.has(s) && D.map.has(s) && C.has(s) && b.type === o.type && !!b.story === !!o.story && (o.type !== 'table' || (o.cells.length === b.cells.length && o.cols.length === b.cols.length && o.rows.length === b.rows.length && same(o.cells.map((c) => [c.r, c.c, c.rs, c.cs]), b.cells.map((c) => [c.r, c.c, c.rs, c.cs])))) ? b : null; };
-  const geometry = (o) => JSON.stringify([o.pub?.seq, o.x, o.y, o.w, o.h, o.rot ?? 0].map((v) => (typeof v === 'number' ? Math.round(v * 100) : v)).concat((o.children ?? []).map(geometry)));
+  const geometry = (o) => JSON.stringify([o.pub?.seq, o.x, o.y, o.w, o.h, o.rot ?? 0, !!o.flipH !== !!o.flipV].map((v) => (typeof v === 'number' ? Math.round(v * 100) : v)).concat((o.children ?? []).map(geometry)));
 
   const containers = []; // {seq, kids:[seq], group}
   if (hasShow(doc)) miss('Slideshow', 'slide changes, animations, timing and notes');
