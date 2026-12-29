@@ -24,7 +24,7 @@ function roomy(text, pt, w, h, { font = 'Segoe UI', b, i, sp = 1 }) {
 export function kit(d, w, h, u) {
   const m = Math.min(w, h), out = [], add = (o) => { out.push(o); return o; }, box = (x, y, bw, bh) => ({ x: x * w, y: y * h, w: bw * w, h: bh * h });
   const k = {
-    out, w, h, u, m,
+    out, w, h, u, m, doc: d,
     /** Text: size in percent of the shorter side; s holds run styles, plus align, valign and after. */
     t(text, size, x, y, bw, bh, { align = 'left', valign = 'top', after, sp, ...s } = {}) { const [pt, rows] = roomy(text, size * u, bw * w, bh * h, { ...s, sp }), list = size >= 9 ? rows.flat() : text.split('\n'); return add(newText(d, list.map((t) => para(t, { size: Math.max(3, Math.floor(pt * 10) / 10), color: INK, ...s }, { align, ...(after && { after: after * u }), ...(sp && { leading: { sp } }) })), box(x, y, bw, bh), { auto: false, inset: [0, 0, 0, 0], valign })); },
     c(text, size, y, bh, s = {}) { return k.t(text, size, 0.06, y, 0.88, bh, { align: 'center', ...s }); },

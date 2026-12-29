@@ -5,6 +5,7 @@ import { prefs, setPref, moves } from './settings.js';
 import { renderPage, renderObject, textHeight } from './render.js';
 import { TEMPLATES, GROUPS, search, buildTemplate, buildPages } from './templates.js';
 import { insert, insertImage, viewCentre, baseSize, elOf, edit, fit } from './canvas.js';
+import { slidesPanel } from './slides-panel.js';
 import { newShape, newText, newTable, para, uid, nameOf, newPage, newDoc, resizePage, SIZES, UNITS, PALETTE } from './model.js';
 import { shapePath } from './shapes.js';
 import { STYLES, WARPS, styled, styleBox, warpIcon } from './wordart.js';
@@ -16,7 +17,7 @@ import { createPanel } from './create.js';
 import { brandPanel } from './brand.js';
 import { mediaPanel, importMedia, isPicture, replaceDialog } from './media.js';
 
-export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['create', 'Create', 'wand'], ['media', 'Media', 'picture'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
+export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['create', 'Create', 'wand'], ['media', 'Media', 'picture'], ['brand', 'Brand', 'brand'], ['slides', 'Slides', 'slides'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
 let side, cur = 'elements'; const kept = {};
 /** Group and ungroup, right where the layers are. */
 function layerBar() { const s = selected(), one = s.length === 1 && s[0]; return h('div', { class: 'laybar' }, h('button', { type: 'button', class: 'plain', disabled: s.length < 2, onclick: () => groupSel() }, icon('shape-group'), s.length > 1 ? `Group ${s.length}` : 'Group'), h('button', { type: 'button', class: 'plain', disabled: !s.some((o) => o.type === 'group'), onclick: ungroupSel }, icon('shape-ungroup'), 'Ungroup'), one && find(one.id).path.length > 0 && h('button', { type: 'button', class: 'plain', onclick: () => takeOut() }, 'Take out')); }
@@ -24,7 +25,7 @@ export function initPanels() {
   side = $('#side');
   // Files dropped on the panel only join the gallery; on the canvas they also land on the page.
   side.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; side.classList.add('drop'); }); side.addEventListener('dragleave', (e) => { if (!side.contains(e.relatedTarget)) side.classList.remove('drop'); }); side.addEventListener('drop', (e) => { side.classList.remove('drop'); const f = [...e.dataTransfer.files]; if (!f.length) return; e.preventDefault(); if (cur !== 'media') show('media'); importMedia(f); }); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
-  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; delete kept.media; show(cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || (n !== 'select' && ['design', 'media'].includes(cur))) queueMicrotask(redrawPanel); }); on('revisions', () => cur === 'history' && redrawPanel());
+  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; delete kept.media; show(cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || cur === 'slides' || (n !== 'select' && ['design', 'media'].includes(cur))) queueMicrotask(redrawPanel); }); on('revisions', () => cur === 'history' && redrawPanel());
 }
 export function show(id) { side.hidden = !id; if (id) cur = id; for (const b of $('#rail').children) b.classList.toggle('on', !!id && b.dataset.p === id); const on = $('#rail .on'), blob = $('#blob').style; blob.opacity = on ? 1 : 0; if (on) { blob.translate = `0 ${on.offsetTop}px`; blob.height = on.offsetHeight + 'px'; }
   document.body.style.setProperty('--left', id ? '432px' : '100px'); if (id) redrawPanel(); emit('layout'); }
@@ -53,6 +54,7 @@ const P = {
   clipart() { return kept.clipart ??= clipartPanel(); },
   create() { return kept.create ??= createPanel(title); },
   media() { return (kept.media ??= mediaPanel(credits)).parts; },
+  slides() { return slidesPanel({ redraw: redrawPanel, thumb, title }); },
   brand() { return brandPanel({ redraw: redrawPanel, fontList, pickFile, insertImage }); },
   layers() {
     const list = page().objects, out = [], row = (o, sibs, depth) => {
@@ -91,7 +93,7 @@ export function gallery(pick, width, sizeOf, slide = false, bare = false, turn =
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Kind of template' }), body = h('div', { class: 'tplist' }), see = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { see.unobserve(e.target); soon(e.target); } }, { rootMargin: '300px' });
   // Pictures are drawn a few at a time, so scrolling stays smooth.
   const line = []; let busy = false; const work = () => { const end = performance.now() + 6; do line.shift()?.paint(); while (line.length && performance.now() < end); if (line.length) requestAnimationFrame(work); else busy = false; }, soon = (e) => { line.push(e); if (!busy) { busy = true; requestAnimationFrame(work); } };
-  const tile = (t) => { const [w, hh] = sizeOf(t), k = Math.min(1, (hh / w) * 1.0 > 1.45 ? 1.45 / (hh / w) : 1), tw = Math.round(width * k), hold = h('div', { class: 'thold', style: `width:${tw}px;height:${Math.round((tw * hh) / w)}px` }), b = h('button', { type: 'button', class: 'tile', 'data-t': t.name, onclick: (e) => pick(t, e) }, hold, h('span', {}, t.name, t.pages > 1 && h('small', {}, ` ${t.pages} pages`))); b.paint = () => { const d = newDoc({ w, h: hh }); hold.replaceChildren(thumb(d, buildTemplate(t, d, w, hh), tw)); }; see.observe(b); return b; };
+  const tile = (t) => { const [w, hh] = sizeOf(t), k = Math.min(1, (hh / w) * 1.0 > 1.45 ? 1.45 / (hh / w) : 1), tw = Math.round(width * k), hold = h('div', { class: 'thold', style: `width:${tw}px;height:${Math.round((tw * hh) / w)}px` }), b = h('button', { type: 'button', class: 'tile', 'data-t': t.name, onclick: (e) => pick(t, e) }, hold, h('span', {}, t.name, t.pages > 1 && h('small', {}, ` ${t.pages} ${t.slides ? 'slides' : 'pages'}`))); b.paint = () => { const d = newDoc({ w, h: hh }); hold.replaceChildren(thumb(d, buildTemplate(t, d, w, hh), tw)); }; see.observe(b); return b; };
   const find = h('input', { type: 'search', class: 'wide tpfind', placeholder: `Search ${TEMPLATES.length.toLocaleString()} templates`, 'aria-label': 'Search templates', oninput: () => { clearTimeout(find.wait); find.wait = setTimeout(() => (find.value.trim() ? found(find.value) : fill(now)), 160); } }); let now = 'All';
   const press = (g) => { for (const c of chips.children) c.setAttribute('aria-pressed', c.dataset.g === g); };
   /** A run of tiles, longer ones a screenful at a time. */
@@ -102,11 +104,12 @@ export function gallery(pick, width, sizeOf, slide = false, bare = false, turn =
 }
 function useTemplate(t) {
   app.editor?.stop(); if (app.doc.page.infinite) { const [w, hh] = t.size, all = buildPages(t, app.doc, w, hh).map((p, i) => { p.objects.unshift(newShape(1, { x: 0, y: 0, w, h: hh }, { fill: p.bg ?? { type: 'solid', color: '#ffffff', alpha: 1 } })); const a = at(w, hh); return { id: uid(), type: 'group', clip: true, name: t.name + (i ? ` ${i + 1}` : ''), rot: 0, ...a, x: a.x + (i % 4) * w * 1.08, y: a.y + Math.floor(i / 4) * hh * 1.08, children: p.objects }; }); insert(all); return fit(); }
-  const blank = isBlank(); if (blank) { resizePage(app.doc, ...t.size); const m = Math.min(36, Math.min(...t.size) * 0.06); app.doc.margin = { l: m, t: m, r: m, b: m }; if (/^Untitled/.test(app.doc.title)) { app.doc.title = t.name; } }
-  const { w, h: hh } = app.doc.page, [p, ...more] = buildPages(t, app.doc, w, hh); Object.assign(page(), { objects: p.objects, bg: p.bg }); if (more.length && !app.masterId) app.doc.pages.splice(app.pageIdx + 1, 0, ...more); app.sel.clear(); delete kept.templates; commit(); emit('select'); emit('page'); emit('title'); if (blank) fit(); queueMicrotask(redrawPanel);
+  const blank = isBlank(); if (blank) { resizePage(app.doc, ...t.size); const m = Math.min(36, Math.min(...t.size) * 0.06); app.doc.margin = { l: m, t: m, r: m, b: m }; if (/^Untitled/.test(app.doc.title)) { app.doc.title = t.name; } if (t.slides) app.doc.slides = true; }
+  if (t.look) app.doc.look = t.look;
+  const { w, h: hh } = app.doc.page, [p, ...more] = buildPages(t, app.doc, w, hh); Object.assign(page(), { objects: p.objects, bg: p.bg, ...(p.trans && { trans: p.trans, notes: p.notes }) }); if (more.length && !app.masterId) app.doc.pages.splice(app.pageIdx + 1, 0, ...more); app.sel.clear(); delete kept.templates; commit(); emit('select'); emit('page'); emit('title'); if (blank) fit(); queueMicrotask(redrawPanel);
 }
 /** Starts a new design from a template. */
-export function templateDoc(t) { const d = newDoc({ w: t.size[0], h: t.size[1], title: t.name }); d.pages = buildPages(t, d, ...t.size); return d; }
+export function templateDoc(t) { const d = newDoc({ w: t.size[0], h: t.size[1], title: t.name, slides: t.slides }); if (t.look) d.look = t.look; d.pages = buildPages(t, d, ...t.size); return d; }
 function artPreview(s, text, w, hh) {
   const u = hh / 62, half = [148, 149].includes(s.shape); if ([144, 145].includes(s.shape)) text = 'Your text here'; // letters on an arch stand outside its box
   const [sw, sh] = { 144: [w * 0.72, 50 * u], 145: [w * 0.72, 50 * u], 146: [w * 0.56, 19 * u], 148: [w * 0.8, 104 * u], 149: [w * 0.8, 104 * u], 150: [w * 0.7, hh * 0.92] }[s.shape] ?? [w * (s.layers ? 0.78 : 0.86), hh * (s.layers ? 0.56 : 0.72)], y = s.shape === 144 ? 26 * u : s.shape === 145 ? hh - 76 * u : half ? (s.shape === 148 ? 5 * u : hh - sh - 5 * u) : (hh - sh) / 2;

@@ -2,6 +2,7 @@
 export const UNITS = { mm: 72 / 25.4, cm: 72 / 2.54, in: 72, pt: 1, px: 0.75 };
 const mm = (v) => v * UNITS.mm;
 export const SIZES = [
+  ['Slideshows', [['Slideshow', 960, 540, 'Widescreen, 16:9', { slides: true }], ['Slideshow 4:3', 720, 540, 'Older projectors', { slides: true }]]],
   ['Print', [['A4', mm(210), mm(297), '210 × 297 mm'], ['A3', mm(297), mm(420), '297 × 420 mm'], ['A5', mm(148), mm(210), '148 × 210 mm'], ['Letter', 612, 792, '8.5 × 11 in'], ['Legal', 612, 1008, '8.5 × 14 in'], ['Tabloid', 792, 1224, '11 × 17 in']]],
   ['Publications', [['Tri-fold brochure', mm(297), mm(210), '297 × 210 mm'], ['Business card', 252, 144, '3.5 × 2 in'], ['Postcard', 432, 288, '6 × 4 in'], ['Invitation', 360, 504, '5 × 7 in'], ['Poster', 1296, 1728, '18 × 24 in'], ['Banner', 1728, 576, '24 × 8 in']]],
   ['Screen', [['Presentation', 1440, 810, '1920 × 1080 px'], ['Social post', 810, 810, '1080 × 1080 px'], ['Story', 810, 1440, '1080 × 1920 px'], ['Web banner', 900, 300, '1200 × 400 px']]],
@@ -12,9 +13,9 @@ let n = 0;
 export const uid = (p = 'o') => p + Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 5);
 export const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
-export function newDoc({ w, h, infinite = false, title = 'Untitled design' }) {
+export function newDoc({ w, h, infinite = false, slides = false, title = 'Untitled design' }) {
   const m = infinite ? 0 : Math.min(36, Math.min(w, h) * 0.06);
-  return { app: 'pressforge', version: 1, id: uid('d'), title, page: { w, h, ...(infinite && { infinite: true }) }, margin: { l: m, t: m, r: m, b: m }, palette: [...PALETTE], pages: [newPage()], masters: [], stories: {}, images: {}, guides: { h: [], v: [] }, revisions: [] };
+  return { app: 'pressforge', version: 1, id: uid('d'), title, page: { w, h, ...(infinite && { infinite: true }) }, margin: { l: m, t: m, r: m, b: m }, palette: [...PALETTE], pages: [newPage()], masters: [], stories: {}, images: {}, guides: { h: [], v: [] }, revisions: [], ...(slides && { slides: true }) };
 }
 export const newPage = (master = null) => ({ id: uid('pg'), master, bg: null, objects: [] });
 export const run = (t, s = {}) => ({ t, font: 'Segoe UI', size: 14, color: '#1b2b3a', ...s });

@@ -3,6 +3,7 @@
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { EMU } from './import.js';
+import { hasShow } from '../slides.js';
 import { Contents, Drawing, B, L, S, put, putList, get, val, open, parse, bytesOf, kid, node, pairs, readProps, propsNode, concat, u16, u32 } from './records.js';
 import { framesOf, walk, tableLines, tableLook } from '../model.js';
 
@@ -194,6 +195,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   const geometry = (o) => JSON.stringify([o.pub?.seq, o.x, o.y, o.w, o.h, o.rot ?? 0].map((v) => (typeof v === 'number' ? Math.round(v * 100) : v)).concat((o.children ?? []).map(geometry)));
 
   const containers = []; // {seq, kids:[seq], group}
+  if (hasShow(doc)) miss('Slideshow', 'slide changes, animations, timing and notes');
   const visit = async (list, home, origin, inGroup, forced) => {
     const seqs = [];
     for (const o of list) {

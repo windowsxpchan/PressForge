@@ -1,0 +1,35 @@
+/* The Slides panel: play the show, how slides change, how things appear, notes and new slides. SPDX-License-Identifier: AGPL-3.0-only */
+import { app, page, commit, selected, select, emit } from './state.js';
+import { h, icon, toast } from './dom.js';
+import { nameOf, newDoc } from './model.js';
+import { TRANS, ANIMS, transOf, animated, animMs, number } from './slides.js';
+import { present } from './show.js';
+import { LAYOUTS, makeSlide } from './template-slides.js';
+import { buildWith } from './templates.js';
+import { elOf } from './canvas.js';
+import { moves } from './settings.js';
+
+const field = (t, e) => h('label', { class: 'field' }, h('span', {}, t), e), pick = (list, now, run) => h('select', { onchange: (e) => { const v = e.target.value; e.target.blur(); run(v); } }, Object.entries(list).map(([v, t]) => h('option', { value: v, selected: v === now }, t)));
+const SPEED = { 300: 'Quick', 600: 'Normal', 1200: 'Slow', 2000: 'Very slow' }, near = (ms) => Object.keys(SPEED).reduce((a, b) => (Math.abs(b - ms) < Math.abs(a - ms) ? b : a));
+/** Shows an animation once on the page. */
+const taste = (o) => { const e = elOf(o.id); if (!e || !moves()) return; e.animate({ fade: [{ opacity: 0 }, {}], rise: [{ opacity: 0, translate: '0 60px' }, { translate: '0 0' }], fly: [{ translate: `${-o.x - o.w}px 0` }, { translate: '0 0' }], zoom: [{ opacity: 0, scale: 0.01 }, { scale: 1 }], wipe: [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }] }[o.anim.type], { duration: animMs(o), easing: 'cubic-bezier(.3,.05,.2,1)' }); };
+
+export function slidesPanel({ redraw, thumb, title }) {
+  const d = app.doc, p = page(); if (d.page.infinite) return [title('Slides'), h('p', { class: 'note' }, 'An infinite canvas has no slides. Start a slideshow or any design with pages to present it.')];
+  if (app.masterId) return [title('Slides'), h('p', { class: 'note' }, 'Leave the master page to work on slides.')];
+  const done = () => { commit(); redraw(); }, t = transOf(p), all = d.pages, one = selected(), top = one.filter((o) => p.objects.includes(o)), list = animated(p);
+  const setTrans = (v) => { p.trans = { type: t.type, ms: t.ms, ...v }; done(); }, order = (o, by) => { const l = [...list], i = l.indexOf(o), j = i + by; if (j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); number(l); done(); };
+  const setAnim = (v) => { for (const o of top) { if (v.type === 'none') delete o.anim; else o.anim = { type: 'fade', on: 'click', ms: 500, n: list.length + 1, ...o.anim, ...v }; } number(animated(p)); done(); if (v.type && v.type !== 'none') for (const o of top) taste(o); };
+  const now = top[0]?.anim, notes = h('textarea', { class: 'wide notes', rows: '5', placeholder: 'What do you want to say here?', 'aria-label': 'Notes for this slide', spellcheck: 'true', onchange: () => { if (notes.value.trim()) p.notes = notes.value; else delete p.notes; commit(); } }, p.notes ?? '');
+  const add = (line) => { const s = makeSlide(line, d.look, (make) => buildWith(make, d, d.page.w, d.page.h), app.pageIdx + 1); d.pages.splice(app.pageIdx + 1, 0, s); app.pageIdx++; app.sel.clear(); commit(); emit('page'); emit('select'); };
+  const samples = h('div', { class: 'tiles lay' }, LAYOUTS.map(([n, line]) => { const b = h('button', { type: 'button', class: 'tile', 'data-l': n, onclick: () => add(line) }, h('div', { class: 'thold', style: `width:150px;height:${Math.round((150 * d.page.h) / d.page.w)}px` }), h('span', {}, n)); const see = new IntersectionObserver((l) => { if (!l.some((e) => e.isIntersecting)) return; see.disconnect(); const q = newDoc({ w: d.page.w, h: d.page.h }); q.pages = [makeSlide(line, d.look, (make) => buildWith(make, q, q.page.w, q.page.h), 1)]; b.firstChild.replaceChildren(thumb(q, q.pages[0], 150)); }, { rootMargin: '200px' }); see.observe(b); return b; }));
+  return [title('Slides'),
+    h('div', { class: 'rowbtns showbtns' }, h('button', { type: 'button', class: 'primary', title: 'From the first slide (F5)', onclick: () => present(0) }, icon('play', 18), h('span', {}, 'Present')), h('button', { type: 'button', class: 'plain', title: 'From this slide (Shift+F5)', onclick: () => present(app.pageIdx) }, 'From here'), h('button', { type: 'button', class: 'plain', title: 'See your notes and the next slide while you practise', onclick: () => present(app.pageIdx, { notes: true }) }, 'Practise')),
+    h('h3', {}, `Slide ${app.pageIdx + 1}`), h('div', { class: 'grid2' }, field('Change', pick(TRANS, t.type, (v) => setTrans({ type: v }))), field('Speed', pick(SPEED, near(t.ms), (v) => setTrans({ ms: +v })))),
+    h('div', { class: 'grid2' }, field('Go on by itself', pick({ 0: 'On a click', 3: 'After 3 seconds', 5: 'After 5 seconds', 10: 'After 10 seconds', 20: 'After 20 seconds', 60: 'After a minute' }, String(p.auto ?? 0), (v) => { if (+v) p.auto = +v; else delete p.auto; done(); })), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!p.skip, onchange: (e) => { if (e.target.checked) p.skip = true; else delete p.skip; e.target.blur(); done(); } }), 'Leave out of the show')),
+    all.length > 1 && h('button', { type: 'button', class: 'plain wide', onclick: () => { for (const q of all) { q.trans = { type: t.type, ms: t.ms }; if (p.auto) q.auto = p.auto; else delete q.auto; } done(); toast('Every slide now changes like this one.', 2500); } }, 'Use this for every slide'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!d.loop, onchange: (e) => { if (e.target.checked) d.loop = true; else delete d.loop; e.target.blur(); done(); } }), 'Start again after the last slide'),
+    h('h3', {}, 'Animation'), top.length ? [h('div', { class: 'grid2' }, field(top.length > 1 ? `${top.length} items` : 'This item', pick({ none: 'None', ...ANIMS }, now?.type ?? 'none', (v) => setAnim({ type: v }))), now && field('Appears', pick({ click: 'On a click', auto: 'By itself' }, now.on ?? 'click', (v) => setAnim({ on: v })))), now && field('Speed', pick(SPEED, near(animMs(top[0])), (v) => setAnim({ ms: +v })))] : h('p', { class: 'note' }, one.length ? 'Items inside a group appear together with the group.' : 'Select something on the slide to choose how it appears.'),
+    list.length > 0 && h('div', { class: 'animlist' }, list.map((o, i) => h('div', { class: 'animrow' + (app.sel.has(o.id) ? ' on' : '') }, h('button', { type: 'button', class: 'nm', onclick: () => select(o.id) }, h('b', {}, String(i + 1)), h('span', {}, nameOf(d, o)), h('small', {}, o.anim.on === 'click' ? 'click' : 'by itself')), h('button', { type: 'button', class: 'tb', disabled: !i, title: 'Earlier', 'aria-label': 'Earlier', onclick: () => order(o, -1) }, '↑'), h('button', { type: 'button', class: 'tb', disabled: i === list.length - 1, title: 'Later', 'aria-label': 'Later', onclick: () => order(o, 1) }, '↓')))),
+    h('h3', {}, 'Notes'), notes, h('p', { class: 'note' }, 'Only you see these: on your own screen while a second one shows the slides, or with Practise.'),
+    h('h3', {}, 'Add a slide'), samples].flat().filter(Boolean);
+}

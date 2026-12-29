@@ -247,7 +247,10 @@ export function renderObject(doc, o, urls, depth = 0) {
   if (o.type === 'wordart') { drawWordArt(o, e, urls); return e; }
   const geo = drawShape(o, e, urls);
   if (o.type === 'table') drawTable(o, e);
-  else if (o.story) { const { box, body } = textBox(o, geo); addHoles(body, holesFor(doc, o), inner(o).w, inner(o).h); renderParas(partOf(doc, o), body); e.append(box); }
+  else if (o.story) { const { box, body } = textBox(o, geo); addHoles(body, holesFor(doc, o), inner(o).w, inner(o).h); const paras = partOf(doc, o); renderParas(paras, body);
+    // Letters such as g reach below a tightly spaced line. Show their tails, but not the next line of text.
+    if (!o.auto) { const tail = 0.2 * Math.max(0, ...(paras.at(-1)?.runs ?? []).map((r) => r.size ?? 0)); if (tail) css(box, { overflow: 'clip', 'overflow-clip-margin': tail.toFixed(1) + 'px' }); }
+    e.append(box); }
   return e;
 }
 

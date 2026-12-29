@@ -14,7 +14,7 @@ const FACES = { serif: ['Georgia', 'Segoe UI'], book: ['Palatino Linotype', 'Seg
 
 // ---- parts -------------------------------------------------------------------------------------
 /** A still life in the tones of the design. It stands where a photo goes. */
-function photo(k, p, x, y, w, h, v = 0) {
+export function photo(k, p, x, y, w, h, v = 0) {
   const from = k.out.length, W = w * k.w, H = h * k.h, m = Math.min(W, H), [a, b, c] = p.ph, R = (f, fx, fy, fw, fh) => k.r(f, x + w * fx, y + h * fy, w * fw, h * fh), ball = (f, cx, cy, z) => k.s(3, f, x + (cx * W - z * m / 2) / k.w, y + (cy * H - z * m / 2) / k.h, z * m / k.w, z * m / k.h), arch = (f, cx, top, wide, foot) => { const z = wide * m; k.s(3, f, x + (cx * W - z / 2) / k.w, y + (top * H) / k.h, z / k.w, z / k.h); k.r(f, x + (cx * W - z / 2) / k.w, y + (top * H + z / 2) / k.h, z / k.w, Math.max(0, foot * H - top * H - z / 2) / k.h); };
   if (v < 6) R(blend(v % 2 ? 60 : 120, a, b), 0, 0, 1, 1);
   if (v === 0) { R(blend(90, b, c), 0, 0.74, 1, 0.26); arch(c, 0.62, 0.16, 0.5, 0.74); arch(b, 0.62, 0.23, 0.37, 0.74); ball(blend(135, a, c), 0.34, 0.74 - (0.13 * m) / H, 0.32); }

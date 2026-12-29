@@ -13,10 +13,11 @@ import { cloudReady, cloudPage } from './cloud.js';
 const still = () => document.body.classList.contains('still'), kids = (l) => l.flat().filter(Boolean);
 /** Icon, colour and a line for each kind of template. */
 const KINDS = {
+  Slideshows: ['slides', 1, 'Whole decks to talk over, for work, school and family'],
   'Life events': ['cake', 5, 'Birthdays, weddings, new babies and every other big day'], Holidays: ['gift', 7, 'Christmas, Hanukkah, Eid, Diwali, Holi and more'], Seasons: ['leaf', 2, 'Winter, spring, summer and autumn'], Flyers: ['megaphone', 0, 'Get the word out about an event, a sale or a service'], Posters: ['poster', 3, 'Big words and bold pictures for the wall'], Invitations: ['envelope', 6, 'Ask people along in style'], 'Business cards': ['idcard', 4, 'A good first impression, ready to print'], Calendars: ['calendar', 1, 'The right dates are filled in for you'], 'Greeting cards': ['heart', 5, 'Say thank you, well done or happy birthday'], Menus: ['cutlery', 7, 'Menus and price lists people want to read'], Certificates: ['medal', 3, 'For stars, winners and graduates'], Newsletters: ['news', 0, 'Columns, headlines and pictures already in place'], 'Tickets and labels': ['ticket', 6, 'Tickets, vouchers, tags and labels'], 'Social and screen': ['screen', 1, 'Posts, stories, slides and banners'],
 };
 const FEATURED = ['Birthday party', 'Art exhibition', 'Elegant wedding', 'Event flyer', 'Concert poster', 'Monthly calendar'];
-const WORDS = ['a birthday invite', 'a concert poster', 'a wedding card', 'a photo calendar', 'a shop flyer', 'a menu'];
+const WORDS = ['a slideshow', 'a birthday invite', 'a concert poster', 'a wedding card', 'a photo calendar', 'a shop flyer', 'a menu'];
 const picture = (t, big) => { const [w, hh] = t.size, d = templateDoc(t); return thumb(d, d.pages[0], w > hh ? big : big * 0.7); };
 /** Little drawings that drift about and shy away from the pointer. */
 const bits = (names) => h('div', { class: 'bits', 'aria-hidden': 'true' }, [[4, 62, 30], [15, 8, 22], [31, 80, 26], [44, 10, 34], [53, 70, 20], [63, 14, 24], [78, 84, 30], [90, 8, 26], [95, 58, 20]].map(([x, y, s], i) => h('i', { style: `left:${x}%;top:${y}%;--i:${i};--far:${(i % 3) + 1}` }, icon(names[i % names.length], s))));
