@@ -1,4 +1,4 @@
-/* Runs the test page and drives the real program window. Usage: electron desktop/test.cjs <engine|ui|cloud|fonts|together> <output folder>. The two parts are independent and can run at the same time. SPDX-License-Identifier: AGPL-3.0-only */
+/* Runs the test page and drives the real program window. Usage: electron desktop/test.cjs <engine|ui|cloud|fonts|together|show> <output folder>. The two parts are independent and can run at the same time. SPDX-License-Identifier: AGPL-3.0-only */
 const { app, BrowserWindow, Menu } = require('electron'), path = require('path'), fs = require('fs');
 const { serve } = require('./serve.cjs'), files = require('./files.cjs'), part = process.argv.at(-2), out = path.resolve(process.argv.at(-1)), ROOT = path.join(__dirname, '..');
 app.setPath('userData', path.join(out, 'profile'));

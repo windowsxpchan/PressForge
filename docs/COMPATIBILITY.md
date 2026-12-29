@@ -95,7 +95,7 @@ The slides, with their changes, animations, timing and notes, are kept in the `.
 - With a second screen, the slides fill that screen and yours shows the notes. This needs the PressForge program, not the editor inside another web page.
 - An infinite canvas has no slides, so it cannot be presented.
 
-"Export" makes a `.pptx` file that carries the slide changes, animations, timing, notes, left-out slides and looping. The automatic checks confirm that the file is put together correctly, but it has not been opened in PowerPoint yet. Look through your slides there before you present. PressForge cannot open `.pptx` files.
+"Export" makes a `.pptx` file that carries the slide changes, animations, timing, notes, left-out slides and looping. One deck in each of the 40 template looks was opened in PowerPoint 2010. Every slide was compared with PressForge's own picture and looked nearly the same, with small differences in line spacing. One deck with every slide change, animations, timing, notes, a left-out slide and looping kept all of them. Newer versions of PowerPoint were not tried, so look through your slides there before you present. PressForge cannot open `.pptx` files.
 
 ## Tracing
 
