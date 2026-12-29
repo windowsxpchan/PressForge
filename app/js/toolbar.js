@@ -36,7 +36,7 @@ function refresh() {
   if (st) out.push(out.length && sep(), ...textTools(st, objs));
   if (table) out.push(sep(), btn('rows-and-columns', 'Rows and columns', (e) => pop(e.currentTarget, menu(tableMenu(o)))), colorBtn('Cell colour', cellOf(o)?.fill ? { type: 'solid', color: cellOf(o).fill } : null, (f) => { for (const c of cellsOf(o)) c.fill = f?.color ?? null; commit(); emit('redraw'); }, { none: true }), btn('border-all', 'Table lines', (e) => pop(e.currentTarget, h('div', { class: 'grid2' }, num('Thickness', o.grid?.w ?? 0, (v) => { setGrid(o, { color: o.grid?.color ?? '#8a8c98', w: v ?? 0 }); commit(); }, { min: 0, max: 20, step: 0.25 }), swatches(o.grid?.color, (c) => { setGrid(o, { w: o.grid?.w || 0.75, color: c }); commit(); }))))); 
   out.push(sep(), btn(null, 'Position', (e) => pop(e.currentTarget, positionPanel(objs)), { text: 'Position', class: 'txt' }), btn(null, 'Effects', (e) => pop(e.currentTarget, effectsPanel(objs)), { text: 'Effects', class: 'txt' }));
-  if (objs.length > 1) out.push(btn('shape-group', 'Group (Ctrl+G)', groupSel, { text: 'Group', class: 'txt' })); else if (o.type === 'group') out.push(btn('shape-ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSel, { text: 'Ungroup', class: 'txt' }));
+  if (objs.length > 1) out.unshift(btn('shape-group', 'Group (Ctrl+G)', groupSel, { text: 'Group', class: 'txt' })); else if (o.type === 'group') out.push(btn('shape-ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSel, { text: 'Ungroup', class: 'txt' }));
   bar.replaceChildren(...out.filter(Boolean));
 }
 

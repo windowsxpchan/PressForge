@@ -7,11 +7,12 @@
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
   <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
   <img alt="Opens Illustrator .ai files" src="https://img.shields.io/badge/opens-.ai-10b981">
+  <img alt="Opens PDF files" src="https://img.shields.io/badge/opens-.pdf-10b981">
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-1b3a57?logo=electron&logoColor=white">
 </p>
 
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
-Make flyers, cards, calendars and posters, with free tools that run on your own PC.<br><br>
+Make flyers, cards, calendars, posters and slideshows, with free tools that run on your own PC.<br><br>
 <a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br><br>
 <a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
 
@@ -21,12 +22,15 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 
 - **Publisher files.** Opens `.pub`, and saves new and changed text, shapes, pictures, tables, groups and pages back to `.pub`.
 - **Illustrator files.** Opens `.ai` files as shapes, words and pictures you can change, with one page for each artboard. See [what works](docs/COMPATIBILITY.md#illustrator-files).
+- **PDF files.** Opens a PDF as a design with words, shapes and pictures you can change. If it is locked, you type its password. If it is long, you choose the pages. Your PDF stays as it is: save the design as `.pforge`, or export a new PDF. See [what works](docs/COMPATIBILITY.md#pdf-files).
+- **Slideshows.** Make widescreen slides, choose how they change and how things appear, and present them full screen. With a second screen, the audience sees the slides while you see your notes, the next slide and a clock. See [how to present](#presenting-a-slideshow).
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
-- **1,939 templates you can search.** Search them right from the start screen: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos.
+- **2,111 templates you can search.** Search them right from the start screen: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos. 172 slideshows cover 49 topics, from a sales pitch to a wedding, in modern, classic and fun looks.
 - **WordArt.** 198 ready styles and 34 text shapes, from gold and chrome to neon, candy, game, sport and holiday looks.
 - **Google Fonts.** Pick from nearly 2,000 more fonts. The ones you use are kept on your computer and inside the design, so they work offline and for the people you share it with.
 - **Things that belong together.** Move a box and the words, icon or picture on it come along. Make text longer and what is below makes room. Hold Ctrl to move something on its own.
+- **Easy grouping.** Hold Ctrl and click the things you want, then choose **Group**. In the Layers panel you can also drop one thing on another to group them, or take something out of its group.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **A media gallery for each design.** Import your own pictures or a whole folder, and use them when you like. They are kept in the `.pforge` file, even before they are on a page.
@@ -37,9 +41,11 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
 - **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
 - **Background remover and effects.** Cut the subject out of a picture, or blur, darken or recolour what is behind it. Add an outline or a shadow. It all runs on your own computer, brushes fix what it misses, and the original can always come back.
+- **Pictures into outlines.** Trace turns a logo or drawing into shapes with smooth edges. Pick the parts you want, keep the holes or only the outer edge, and make one shape or several. You can also cut the picture to its outline. Save outlines as SVG or DXF for other programs.
+- **Points you can move.** Change any shape point by point, with handles for the curves. The **Simplify** slider takes points away and calms the line, and sliding back brings them back.
 - **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Updates.** PressForge looks for new versions once a day and asks before it installs one. You can turn that off in Settings.
-- **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
+- **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint. Slideshows take their slide changes, animations, timing and notes along to PowerPoint.
 
 | Pictures from words | Background effects |
 |---|---|
@@ -89,12 +95,31 @@ Open the **Create** panel, pick a quality and choose **Download** once. After th
 | Good at | Scenes and backgrounds | Following your words and the style you pick |
 | Licence | [CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license), with some uses not allowed | Apache 2.0 |
 
+### Presenting a slideshow
+
+Start with a slideshow template or the **Slideshow** page size, then open the **Slides** panel. There you add slides from 13 layouts, write notes and choose how each slide changes. Fade, push, cover, wipe, split, zoom and circle are there, or no change at all. Things on a slide can fade in, rise up, fly in, zoom in or wipe in, on a click or by themselves. Slides can move on after a set time, start again after the last one, or be left out of the show.
+
+Press F5 to present. If a second screen is connected, the slides go there and your own screen shows the notes, the next slide and a clock. With one screen, **Practise** shows the same view.
+
+| Key | What it does |
+|---|---|
+| F5, or Shift+F5 | Present from the first slide, or from this one |
+| Space, Enter, N, Right, Down or Page Down | Go on. A click does the same |
+| Backspace, P, Left, Up or Page Up | Go back. A right-click does the same |
+| Home or End | First or last slide |
+| A number, then Enter | Go to that slide |
+| G | Show all slides |
+| S | Show or hide the notes |
+| L | Laser pointer |
+| B or full stop, W or comma | Black or white screen |
+| Esc | End the show |
+
 ## Publisher files
 
 Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
 
 > [!NOTE]
-> Saved files were tested in Microsoft Publisher 2010: all 1,939 templates open there, and so do about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
+> Saved files were tested in Microsoft Publisher 2010: the 1,939 templates that are not slideshows all open there, and so do about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
 
 | | Publisher 2002 to 2010 | 98 and 2000 | 97 |
 |---|---|---|---|
@@ -122,13 +147,14 @@ electron desktop\test.cjs ui out\ui
 electron desktop\test.cjs cloud out\cloud
 electron desktop\test.cjs together out\together
 electron desktop\test.cjs fonts out\fonts
+electron desktop\test.cjs show out\show
 ```
 
 | Folder | What is in it |
 |---|---|
 | `app/` | The editor: plain JavaScript modules, no build step |
 | `app/js/pub/` | The `.pub` reader and writer |
-| `app/js/ai/` | The Illustrator file reader |
+| `app/js/ai/` | The Illustrator and PDF file reader |
 | `app/api.js` | Embedding in other web pages, with calls in the style of the ONLYOFFICE DocsAPI |
 | `desktop/` | The program window, file access, printing, updates, picture models and tests |
 | `tests/` | File checks and sample files |

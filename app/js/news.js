@@ -4,9 +4,13 @@ import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.10';
-const KEY = 'pf-news', desk = () => !!window.pressforgeDesktop?.create;
+export const EDITION = '0.11';
+const KEY = 'pf-news';
 const CARDS = [
+  ['slides', 'Make a slideshow', 'Start from 172 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
+  ['open', 'Open a PDF and change it', 'Words, shapes and pictures become things you can edit. Locked files ask for their password.', 'Open a file', { open: true }],
+  ['trace', 'Turn a picture into outlines', 'Trace a logo or drawing, then move its points, fill it or cut the picture to shape.', 'Add a picture', { panel: 'media' }],
+  ['shape-group', 'Easier grouping', 'Hold Ctrl and click the things you want, then choose Group.', 'See the layers', { panel: 'layers' }],
   ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
   ['template', '100 new social designs', 'Calm, polished posts, stories and banners, ready for your own photos.', 'Browse them', { panel: 'templates' }],
   ['type', 'Google Fonts', 'Pick from nearly 2,000 more fonts. The ones you use work offline.', 'See the text tools', { panel: 'text' }],
@@ -14,11 +18,6 @@ const CARDS = [
   ['save', 'Saves by itself', 'Your design is saved every 5 minutes. You can change how often.', 'Change it', { settings: 'files' }],
   ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
   ['wordart', '48 new WordArt styles', 'Game, candy, holiday and sport looks. That makes 198 in all.', 'See the styles', { panel: 'text' }],
-  ['select-all', 'Swap anything', 'Right-click an item and choose Replace with. It keeps its place.', 'Browse templates', { panel: 'templates' }],
-  ['wand', 'Describe it, get a picture', 'Type what you want and PressForge draws it on this computer.', 'Create a picture', { panel: 'create' }, desk],
-  ['open', 'Open Illustrator files', 'Shapes, words and pictures from .ai files stay editable.', 'Open a file', { open: true }],
-  ['cutout', 'Background effects', 'Blur, recolour or remove a background, or add a sticker outline.', 'Add a picture', { panel: 'media' }],
-  ['download', 'Updates by themselves', 'PressForge looks for new versions and asks before it installs one.', 'Update settings', { settings: 'about' }, desk],
 ];
 const hidden = () => { try { return localStorage.getItem(KEY) === EDITION; } catch { return false; } };
 /** The section, or null when it was hidden or the editor is built into another site. `act` gets what a card does. */

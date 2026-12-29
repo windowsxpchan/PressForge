@@ -1,5 +1,6 @@
 /* Shared editor state: current document, selection, undo history and revisions. SPDX-License-Identifier: AGPL-3.0-only */
 import { walk, uid, clone, framesOf } from './model.js';
+import { renumber } from './slides.js';
 import { merge } from './merge.js';
 
 export const app = { doc: null, pageIdx: 0, masterId: null, sel: new Set(), view: { x: 0, y: 0, z: 1 }, original: null, handle: null, editor: null, embed: false, cropping: null, savedAt: null, dirty: false, showGuides: true };
@@ -34,6 +35,7 @@ function become(next) { const doc = app.doc; for (const k of Object.keys(doc)) i
 function settle() { app.pageIdx = Math.min(app.pageIdx, app.doc.pages.length - 1); if (app.masterId && !app.doc.masters.some((m) => m.id === app.masterId)) app.masterId = null; for (const id of app.sel) if (!find(id)) app.sel.delete(id); }
 export function resetHistory() { stack = [snapshot()]; at = 0; }
 export function commit() {
+  if (app.doc.slides && !app.editor) renumber(app.doc);
   const s = snapshot(); if (s === stack[at]) return false;
   stack = stack.slice(0, at + 1); stack.push(s); if (stack.length > 150) stack.shift(); at = stack.length - 1;
   app.dirty = true; autoRevision(); emit('change'); return true;
@@ -64,7 +66,7 @@ export function restoreRevision(r) { addRevision('Before going back', true); res
 
 export function openDoc(doc, { original = null, handle = null } = {}) {
   app.editor?.stop(); delete doc.by; doc.id ??= uid('d'); doc.revisions ??= []; doc.images ??= {}; doc.stories ??= {}; doc.masters ??= []; doc.guides ??= { h: [], v: [] };
-  Object.assign(app, { doc, original, handle, pageIdx: 0, masterId: null, dirty: false, cropping: null }); app.sel.clear(); resetHistory(); emit('open'); emit('select');
+  Object.assign(app, { doc, original, handle, pageIdx: 0, masterId: null, dirty: false, cropping: null, savedAt: null }); app.sel.clear(); resetHistory(); emit('open'); emit('select');
 }
 /** Drops stories no object uses any more. Called when saving. */
 export function tidyStories(doc) { const used = new Set([...doc.masters, ...doc.pages].flatMap((p) => [...walk(p.objects)]).map((o) => o.story)); return Object.fromEntries(Object.entries(doc.stories).filter(([k]) => used.has(k))); }

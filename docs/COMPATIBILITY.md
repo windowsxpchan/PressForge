@@ -1,8 +1,10 @@
 # What works with .pub files
 
+Also on this page: [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
+
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
-It was tested on 22 real sample files from Apache POI. Changed files were read back and checked by PressForge. Files made from every template were also opened in Microsoft Publisher 2010, and their first pages were compared with PressForge's own. About 250 changed copies of the real samples from Publisher 2002 and later (text edited or restyled, objects, tables and pages added or deleted) were opened there too. Changed copies of Publisher 98 and 2000 files were not. Other Publisher versions have not been tried, so keep your originals.
+It was tested on 22 real sample files from Apache POI. Changed files were read back and checked by PressForge. Files made from every template, apart from the slideshows, were also opened in Microsoft Publisher 2010, and their first pages were compared with PressForge's own. About 250 changed copies of the real samples from Publisher 2002 and later (text edited or restyled, objects, tables and pages added or deleted) were opened there too. Changed copies of Publisher 98 and 2000 files were not. Other Publisher versions have not been tried, so keep your originals.
 
 ## Opening
 
@@ -27,7 +29,7 @@ Known differences:
 
 PressForge signs in with Nextcloud's own sign-in for programs (Login Flow v2) and reaches your files over WebDAV. It was tested against a stand-in server that follows the documented behaviour, not yet against every Nextcloud version.
 
-- Designs are saved there as `.pforge`. `.pub` and `.ai` files can be opened from there, but a changed `.pub` is saved on the computer.
+- Designs are saved there as `.pforge`. `.pub` and `.ai` files can be opened from there, but a changed `.pub` is saved on the computer. PDFs are opened from the computer only.
 - If a file changed on the server since you opened it, PressForge asks before replacing it. In a shared design it brings both versions together instead.
 - The app password is locked with your Windows account. Signing out removes it here and on the server.
 - Addresses without encryption (http) only work inside a home or office network. Files are sent in one piece, so a server with a low upload limit refuses large designs.
@@ -65,6 +67,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - transparency of a whole object, soft shadow edges and picture effects
 - hidden layers (they become visible), highlighting and strikethrough
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
+- slide changes, animations, timing and notes of a slideshow. The slides themselves are saved as pages
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
 
 Things Publisher itself does differently:
@@ -77,11 +80,54 @@ For files from Publisher 98 and 2000, only text and positions can be saved. File
 
 ## Exporting
 
-PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). An infinite canvas can export everything, the selected area or what is on screen.
+PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). Outlines can be saved as SVG or DXF from the right-click menu. An infinite canvas can export everything, the selected area or what is on screen.
 
 ## Not in PressForge yet
 
-Find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
+Opening PowerPoint files, find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
+
+## Slideshows
+
+The slides, with their changes, animations, timing and notes, are kept in the `.pforge` file. A `.pub` keeps only the pages.
+
+- There are seven slide changes and five animations. An animation belongs to a whole item, so a text box appears all at once and a group appears as one.
+- Slides can move on by themselves after 3 seconds to a minute, start again after the last one, or be left out of the show.
+- With a second screen, the slides fill that screen and yours shows the notes. This needs the PressForge program, not the editor inside another web page.
+- An infinite canvas has no slides, so it cannot be presented.
+
+"Export" makes a `.pptx` file that carries the slide changes, animations, timing, notes, left-out slides and looping. The automatic checks confirm that the file is put together correctly, but it has not been opened in PowerPoint yet. Look through your slides there before you present. PressForge cannot open `.pptx` files.
+
+## Tracing
+
+Trace finds shapes in a picture by dark parts, light parts, one colour, the see-through edge or the main subject. It all runs on your own computer.
+
+- It suits logos, drawings and pictures with clear edges. For a photo, try the main subject option.
+- Each trace gives plain outlines in one colour. A picture with several colours needs one trace for each.
+- Large pictures are made smaller before tracing, to 1,200 dots on the longest side, so very fine detail can be lost.
+
+## PDF files
+
+PressForge opens a PDF as a new design. It never changes the PDF itself. Save the design as `.pforge`, or export it as a new PDF.
+
+What arrives as something you can change:
+
+- words as text boxes, with lines that belong together joined into running text, and web and email links kept
+- shapes, lines and pictures
+- scanned pages as pictures, including the kind fax machines make (CCITT). The words in a scan are part of the picture, so they cannot be changed
+
+A locked PDF opens once you type its password. The password is only used to open the file on this computer, and the design you save has no password. If the maker asked for the PDF not to be changed, PressForge says so. For a PDF with more than 40 pages, you can choose which ones to open.
+
+What is different:
+
+- all pages get the size of the largest one
+- fonts that are not installed are replaced with similar ones, so lines can break in other places
+- complicated masks and repeating patterns become pictures
+- blend modes, see-through masks and gradient meshes are left out
+- scans stored as JPEG 2000 or JBIG2 cannot be shown
+
+PressForge tells you which of these happened when it opens the file.
+
+What does not open: PDFs locked with a certificate or a rights service.
 
 ## Illustrator files
 
@@ -102,6 +148,6 @@ What is different:
 - printing inks (CMYK and spot colours) become screen colours, so shades can differ a little
 - Illustrator's own live effects, symbols and brushes arrive as plain shapes
 
-What does not open: files saved without "Create PDF Compatible File", files from before Illustrator 9, and files with a password. PressForge explains why.
+What does not open: files saved without "Create PDF Compatible File", files from before Illustrator 9, and files locked with a certificate. PressForge explains why. For a file with a password, it asks you to type it.
 
 PressForge cannot save `.ai` files. Save the design as `.pforge`, or export it as PDF, which Illustrator can open.
