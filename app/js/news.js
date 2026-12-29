@@ -4,17 +4,19 @@ import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.9';
+export const EDITION = '0.10';
 const KEY = 'pf-news', desk = () => !!window.pressforgeDesktop?.create;
 const CARDS = [
-  ['cloud', 'Works with Nextcloud', 'Sign in to your own server, then open and save designs there.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
+  ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
+  ['template', '100 new social designs', 'Calm, polished posts, stories and banners, ready for your own photos.', 'Browse them', { panel: 'templates' }],
+  ['type', 'Google Fonts', 'Pick from nearly 2,000 more fonts. The ones you use work offline.', 'See the text tools', { panel: 'text' }],
+  ['select-all', 'Things that belong together', 'Move a box and its words, icon and picture follow. Rows make room for new items.', 'Try it on a template', { panel: 'templates' }],
+  ['save', 'Saves by itself', 'Your design is saved every 5 minutes. You can change how often.', 'Change it', { settings: 'files' }],
   ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
   ['select-all', 'Swap anything', 'Right-click an item and choose Replace with. It keeps its place.', 'Browse templates', { panel: 'templates' }],
   ['wand', 'Describe it, get a picture', 'Type what you want and PressForge draws it on this computer.', 'Create a picture', { panel: 'create' }, desk],
   ['open', 'Open Illustrator files', 'Shapes, words and pictures from .ai files stay editable.', 'Open a file', { open: true }],
   ['cutout', 'Background effects', 'Blur, recolour or remove a background, or add a sticker outline.', 'Add a picture', { panel: 'media' }],
-  ['brand', 'Brand kits', 'Keep your logos, colours and fonts together and use them in one click.', 'Set up your brand', { panel: 'brand' }],
-  ['wordart', 'New WordArt styles', 'Neon, bubble, glitch and bold captions, 150 styles in all.', 'See the styles', { panel: 'text' }],
   ['download', 'Updates by themselves', 'PressForge looks for new versions and asks before it installs one.', 'Update settings', { settings: 'about' }, desk],
 ];
 const hidden = () => { try { return localStorage.getItem(KEY) === EDITION; } catch { return false; } };

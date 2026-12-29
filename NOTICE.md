@@ -41,6 +41,10 @@ None of these files are in the repository or the setup program. PressForge downl
 | Fast | DreamShaper 8 LCM, by Lykon, as a [GGUF file by haven-ai-companion](https://huggingface.co/haven-ai-companion/dreamshaper8-lcm-gguf) | [CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license), free to use and share, with a list of uses that are not allowed. This is not an open source licence |
 | Best quality | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) by Black Forest Labs, as a [GGUF file by leejet](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF), and [Qwen3 4B](https://huggingface.co/unsloth/Qwen3-4B-GGUF) by the Qwen team, as a GGUF file by Unsloth | Apache 2.0 |
 
+## Google Fonts
+
+No Google font comes with PressForge. It fetches the ones you choose from [Google Fonts](https://fonts.google.com). They are open fonts, mostly under the SIL Open Font License, and each one's own page there names its makers and licence.
+
 ## Setup program
 
 The setup program is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan.

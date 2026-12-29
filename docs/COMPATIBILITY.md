@@ -28,9 +28,25 @@ Known differences:
 PressForge signs in with Nextcloud's own sign-in for programs (Login Flow v2) and reaches your files over WebDAV. It was tested against a stand-in server that follows the documented behaviour, not yet against every Nextcloud version.
 
 - Designs are saved there as `.pforge`. `.pub` and `.ai` files can be opened from there, but a changed `.pub` is saved on the computer.
-- If a file changed on the server since you opened it, PressForge asks before replacing it.
+- If a file changed on the server since you opened it, PressForge asks before replacing it. In a shared design it brings both versions together instead.
 - The app password is locked with your Windows account. Signing out removes it here and on the server.
 - Addresses without encryption (http) only work inside a home or office network. Files are sent in one piece, so a server with a low upload limit refuses large designs.
+
+### Working together
+
+Open a design that is shared on Nextcloud, or share it with **Work together**, and changes travel by themselves. PressForge looks for other people's changes every 4 seconds and sends yours about a second after you make them, plus the time the upload takes.
+
+- Changes to different things, and to different paragraphs of the same text, are both kept. If two people change the very same thing at the same moment, one of the two versions stays, and everyone sees the same one.
+- Nothing changes while you type in a text or drag something. The others' changes arrive as soon as you stop.
+- Undo takes back your own changes only.
+- Without a connection you can carry on. Your changes are sent once it is back.
+- There are no live cursors. That would need an app installed on the server.
+- To see who has a design open, PressForge keeps a small empty hidden file per person beside it (`.pf-…`). That only works in a shared folder. With a single shared file you see others once they change something. The hidden files stay in the folder and can be deleted.
+- It was tested with two windows on the stand-in server, not yet on a real one.
+
+## Fonts
+
+Google Fonts are fetched only when you open that tab or pick one of its fonts, and Google then sees your internet address, as with any website. A font you use is kept on the computer and inside the `.pforge` file. A `.pub` holds only its name, so Publisher shows another font unless that one is installed in Windows.
 
 "Save as .pub" works for files from Publisher 2002 and later, and for designs started in PressForge. It writes real Publisher records and leaves everything you did not change as it was:
 
@@ -38,7 +54,7 @@ PressForge signs in with Nextcloud's own sign-in for programs (Login Flow v2) an
 - WordArt styles made of several layers, such as neon and glitch, as a group of plain WordArt
 - new, deleted and reordered pages, master pages and the page size
 - stacking order, linked text boxes, rotation, fills, gradients, lines, shadows and cropping
-- text styles, any font, bullets, numbering and line spacing
+- text styles, any font, bullets, numbering, line spacing and letter spacing
 
 After writing, PressForge opens the new file again and compares every page, object, position and word. If anything differs, nothing is saved.
 
@@ -47,7 +63,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - hyperlinks in new text (the words stay)
 - pictures in the media gallery that are not on any page
 - transparency of a whole object, soft shadow edges and picture effects
-- hidden layers (they become visible), highlighting, strikethrough and letter spacing
+- hidden layers (they become visible), highlighting and strikethrough
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
 

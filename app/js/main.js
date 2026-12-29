@@ -19,7 +19,7 @@ import { formatRuns, currentStyle } from './text.js';
 import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
 import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, watchAutosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }

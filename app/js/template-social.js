@@ -128,7 +128,7 @@ product|pt|Sage|soft|Candle product|Home scent|Fig and cedar|Burns for sixty hou
 product|sq|Noir|light|Speaker product|Audio|Quiet power|Wireless, for every room|New|£249
 product|pt|Blush|book|Jewellery product|Fine jewellery|The dawn ring|Recycled gold, made to order|Limited|£390
 spine|sq|Clay|bold|Open house|Open house|Come and look around|Saturday, 11 am to 2 pm. No appointment needed.|22 Harbour Street
-spine|pt|Tide|light|Film night|Film club|A quiet place to land|New voices in short film, with the directors.|Friday, 8 pm
+spine|pt|Tide|light|Short film night|Film club|A quiet place to land|New voices in short film, with the directors.|Friday, 8 pm
 spine|sq|Pine|book|Book launch|Book launch|The slow river|A reading and signing with the author.|City Books, 6 pm
 spine|st|White|bold|New arrivals story|New in|The autumn coat|Italian wool in three colours.|Tap to shop
 checks|pt|Cobalt|bold|Event checklist|Checklist|Before you launch|-|Save for later|Test it on a phone;Ask three strangers;Check every link;Write the thank you note

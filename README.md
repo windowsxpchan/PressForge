@@ -23,13 +23,17 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 - **Illustrator files.** Opens `.ai` files as shapes, words and pictures you can change, with one page for each artboard. See [what works](docs/COMPATIBILITY.md#illustrator-files).
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
-- **1,839 templates you can search.** Flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates.
+- **1,939 templates you can search.** Search them right from the start screen: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos.
 - **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
+- **Google Fonts.** Pick from nearly 2,000 more fonts. The ones you use are kept on your computer and inside the design, so they work offline and for the people you share it with.
+- **Things that belong together.** Move a box and the words, icon or picture on it come along. Make text longer and what is below makes room. Hold Ctrl to move something on its own.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **A media gallery for each design.** Import your own pictures or a whole folder, and use them when you like. They are kept in the `.pforge` file, even before they are on a page.
 - **Replace anything.** Right-click an item and swap it for a picture, clipart, a shape, text or WordArt. It keeps its place, angle and layer.
 - **Works with Nextcloud.** Sign in to your own server, then open and save designs there and import the pictures you keep on it. You sign in on the server's own page, so PressForge never sees your password.
+- **Work together.** Share a design through Nextcloud and change it at the same time. Everyone's changes arrive within several seconds, you see who else is there, and undo only takes back your own work.
+- **Saves by itself.** Every 5 minutes, into the design's own file. You can change how often in Settings.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
 - **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
 - **Background remover and effects.** Cut the subject out of a picture, or blur, darken or recolour what is behind it. Add an outline or a shadow. It all runs on your own computer, brushes fix what it misses, and the original can always come back.
@@ -63,7 +67,7 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 
 ## Get it
 
-PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search, the update check and the picture model downloads.
+PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search, Google Fonts you have not used yet, Nextcloud, the update check and the picture model downloads.
 
 1. Download `PressForge-Setup` from [Releases](https://github.com/windowsxpchan/PressForge/releases/latest) and run it. It installs for your user only, so it needs no administrator rights.
 2. Open PressForge from the Start menu.
@@ -90,7 +94,7 @@ Open the **Create** panel, pick a quality and choose **Download** once. After th
 Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
 
 > [!NOTE]
-> Saved files were tested in Microsoft Publisher 2010: all 1,839 templates open there, and so do about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
+> Saved files were tested in Microsoft Publisher 2010: all 1,939 templates open there, and so do about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
 
 | | Publisher 2002 to 2010 | 98 and 2000 | 97 |
 |---|---|---|---|
@@ -110,11 +114,14 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 
 To also make the setup program, install [Inno Setup 7](https://jrsoftware.org/isinfo.php) and add `-Iscc` with the path to its `ISCC.exe`.
 
-With an unpacked Electron, run the two test sets. Each writes `report.json` to its folder.
+With an unpacked Electron, run the test sets. Each writes `report.json` to its folder.
 
 ```powershell
 electron desktop\test.cjs engine out\engine
 electron desktop\test.cjs ui out\ui
+electron desktop\test.cjs cloud out\cloud
+electron desktop\test.cjs together out\together
+electron desktop\test.cjs fonts out\fonts
 ```
 
 | Folder | What is in it |
