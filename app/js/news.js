@@ -13,6 +13,7 @@ const CARDS = [
   ['select-all', 'Things that belong together', 'Move a box and its words, icon and picture follow. Rows make room for new items.', 'Try it on a template', { panel: 'templates' }],
   ['save', 'Saves by itself', 'Your design is saved every 5 minutes. You can change how often.', 'Change it', { settings: 'files' }],
   ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
+  ['wordart', '48 new WordArt styles', 'Game, candy, holiday and sport looks. That makes 198 in all.', 'See the styles', { panel: 'text' }],
   ['select-all', 'Swap anything', 'Right-click an item and choose Replace with. It keeps its place.', 'Browse templates', { panel: 'templates' }],
   ['wand', 'Describe it, get a picture', 'Type what you want and PressForge draws it on this computer.', 'Create a picture', { panel: 'create' }, desk],
   ['open', 'Open Illustrator files', 'Shapes, words and pictures from .ai files stay editable.', 'Open a file', { open: true }],

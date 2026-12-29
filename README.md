@@ -24,7 +24,7 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
 - **1,939 templates you can search.** Search them right from the start screen: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos.
-- **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
+- **WordArt.** 198 ready styles and 34 text shapes, from gold and chrome to neon, candy, game, sport and holiday looks.
 - **Google Fonts.** Pick from nearly 2,000 more fonts. The ones you use are kept on your computer and inside the design, so they work offline and for the people you share it with.
 - **Things that belong together.** Move a box and the words, icon or picture on it come along. Make text longer and what is below makes room. Hold Ctrl to move something on its own.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
