@@ -1,10 +1,10 @@
 /* PressForge desktop program. SPDX-License-Identifier: AGPL-3.0-only */
-const { app, BrowserWindow, Menu, ipcMain, session, shell, dialog, nativeTheme } = require('electron'), path = require('path'), fs = require('fs');
-const { serve } = require('./serve.cjs'), files = require('./files.cjs');
+const { app, BrowserWindow, Menu, ipcMain, net, session, shell, dialog, nativeTheme } = require('electron'), path = require('path'), fs = require('fs');
+const { serve } = require('./serve.cjs'), files = require('./files.cjs'), { updater } = require('./update.cjs'), { creator } = require('./create.cjs'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), HOME = 'pressforge://app/app/index.html';
 app.setName('PressForge'); app.setAppUserModelId('org.pressforge.PressForge');
 const docArg = (argv) => argv.slice(1).find((a) => !a.startsWith('-') && files.isDoc(a) && fs.existsSync(a));
-let win = null, dirty = false, closing = false, first = docArg(process.argv);
+let setup = null, win = null, dirty = false, closing = false, first = docArg(process.argv);
 const trusted = (e) => win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith('pressforge://app/app/');
 const bar = (dark) => ({ color: '#00000000', symbolColor: dark ? '#e6f3f8' : '#17324a', height: 46 });
 const placeFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -30,7 +30,16 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, p, ok) => ok(['local-fonts', 'clipboard-sanitized-write'].includes(p))); session.defaultSession.setPermissionCheckHandler((_w, p) => ['local-fonts', 'clipboard-sanitized-write'].includes(p));
     ipcMain.handle('initial', async (e) => { if (!trusted(e) || !first) return null; const f = first; first = null; try { return await files.read(f); } catch (x) { return { error: 'That file could not be opened: ' + x.message }; } });
     ipcMain.on('dirty', (e, d) => { if (trusted(e)) dirty = d; }); ipcMain.on('theme', (e, d) => { if (trusted(e)) try { win.setTitleBarOverlay(bar(d)); } catch { /* not on this system */ } }); ipcMain.on('close-now', (e) => { if (trusted(e)) { closing = true; win.close(); } });
+    // An installed copy has its uninstaller beside it. The unpacked ZIP does not, and is never changed.
+    const up = updater({ fetch: (u, o) => net.fetch(u, o), version: app.getVersion(), dir: path.join(app.getPath('userData'), 'updates'), installed: fs.existsSync(path.join(path.dirname(process.execPath), 'unins000.exe')) }), mine = (e) => { if (!trusted(e)) throw new Error('Not allowed'); };
+    ipcMain.handle('update-check', (e) => { mine(e); return up.check(); }); ipcMain.handle('update-get', (e) => { mine(e); return up.get((p) => win?.webContents.send('update-progress', p)); });
+    ipcMain.handle('update-apply', async (e) => { mine(e); setup = await up.ready(); if (!setup) return false; setImmediate(() => win?.close()); return true; }); ipcMain.on('update-cancel', (e) => { if (trusted(e)) setup = null; });
+    // Models are big, so they go in the local folder, which Windows does not copy between computers.
+    const art = creator({ fetch: (u, o) => net.fetch(u, o), dir: path.join(process.env.LOCALAPPDATA ?? app.getPath('userData'), 'PressForge', 'ai') }), tell = (p) => win?.webContents.send('create-progress', p); app.on('will-quit', () => art.stop());
+    ipcMain.handle('create-state', (e) => { mine(e); return art.state(); }); ipcMain.handle('create-install', (e, m) => { mine(e); return art.install(m, tell); }); ipcMain.handle('create-make', (e, o) => { mine(e); return art.make(o ?? {}, tell); }); ipcMain.handle('create-remove', (e, m) => { mine(e); return art.remove(m); }); ipcMain.on('create-stop', (e) => { if (trusted(e)) art.stop(); });
     create();
   });
   app.on('window-all-closed', () => app.quit());
+  // The setup program waits until this one has gone, then opens the new version.
+  app.on('will-quit', () => { if (setup) spawn(setup, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UPDATE=1'], { detached: true, stdio: 'ignore' }).unref(); });
 }

@@ -3,7 +3,7 @@ import { app, emit } from './state.js';
 import { h, icon, modal } from './dom.js';
 import { UNITS } from './model.js';
 
-const DEFAULTS = { theme: 'system', accent: 'ocean', kit: '', motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
+const DEFAULTS = { theme: 'system', accent: 'ocean', kit: '', updates: true, motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
 const ACCENTS = { ocean: 'Ocean', mint: 'Mint', sky: 'Sky', violet: 'Violet', rose: 'Rose', sunset: 'Sunset', slate: 'Slate' };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; /* private mode */ } };
 export const prefs = app.prefs = { ...DEFAULTS };
@@ -30,8 +30,8 @@ export function setPref(k, v, from) {
 }
 
 const KEYS = [['Undo, redo', 'Ctrl+Z, Ctrl+Y'], ['Copy, cut, paste', 'Ctrl+C, X, V'], ['Duplicate', 'Ctrl+D'], ['Group, ungroup', 'Ctrl+G, Ctrl+Shift+G'], ['Bold, italic, underline', 'Ctrl+B, I, U'], ['Text size', 'Ctrl+Shift+> and <'], ['Select all', 'Ctrl+A'], ['Forward, backward', 'Ctrl+] and Ctrl+['], ['Move', 'Arrow keys, Shift for more'], ['Stretch without scaling', 'Shift while dragging a corner'], ['Copy while dragging', 'Alt'], ['No snapping', 'Ctrl while dragging'], ['Move the view', 'Space and drag, or wheel'], ['Zoom', 'Ctrl+wheel, Ctrl+0 to fit'], ['Next, previous page', 'Page Down, Page Up'], ['Edit text', 'Enter or double-click'], ['Settings', 'Ctrl+,']];
-const row = (name, note, control) => h('div', { class: 'setrow' }, h('div', {}, h('b', {}, name), note && h('small', {}, note)), control);
-const toggle = (k, name, note, run) => { const c = h('input', { type: 'checkbox', role: 'switch', checked: !!prefs[k], 'aria-label': name, 'data-s': k, onchange: () => { setPref(k, c.checked); run?.(); } }); return row(name, note, c); };
+export const row = (name, note, control) => h('div', { class: 'setrow' }, h('div', {}, h('b', {}, name), note && h('small', {}, note)), control);
+export const toggle = (k, name, note, run) => { const c = h('input', { type: 'checkbox', role: 'switch', checked: !!prefs[k], 'aria-label': name, 'data-s': k, onchange: () => { setPref(k, c.checked); run?.(); } }); return row(name, note, c); };
 const choose = (k, name, note, list, number) => row(name, note, h('select', { 'aria-label': name, 'data-s': k, onchange: (e) => setPref(k, number ? +e.target.value : e.target.value) }, list.map(([v, t]) => h('option', { value: String(v), selected: prefs[k] === v }, t))));
 const segment = (k, name, note, list) => { const g = h('div', { class: 'tabs', role: 'radiogroup', 'aria-label': name, 'data-s': k }, list.map(([v, t, ic]) => h('button', { type: 'button', role: 'radio', 'data-v': v, class: prefs[k] === v ? 'on' : '', 'aria-checked': String(prefs[k] === v), onclick: (e) => { for (const b of g.children) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } setPref(k, v, e.currentTarget); } }, ic && icon(ic, 17), t))); return row(name, note, g); };
 

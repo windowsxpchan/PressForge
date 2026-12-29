@@ -12,9 +12,10 @@ import { SOURCES, fetchPng } from './clipart.js';
 import { pickFile } from './files.js';
 import { slider } from './lively.js';
 import { swatches, fontList } from './toolbar.js';
+import { createPanel } from './create.js';
 import { brandPanel } from './brand.js';
 
-export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['uploads', 'Uploads', 'upload'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
+export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['create', 'Create', 'wand'], ['uploads', 'Uploads', 'upload'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
 let side, cur = 'elements'; const kept = {};
 export function initPanels() {
   side = $('#side'); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
@@ -22,7 +23,7 @@ export function initPanels() {
 }
 export function show(id) { side.hidden = !id; if (id) cur = id; for (const b of $('#rail').children) b.classList.toggle('on', !!id && b.dataset.p === id); const on = $('#rail .on'), blob = $('#blob').style; blob.opacity = on ? 1 : 0; if (on) { blob.translate = `0 ${on.offsetTop}px`; blob.height = on.offsetHeight + 'px'; }
   document.body.style.setProperty('--left', id ? '432px' : '100px'); if (id) redrawPanel(); emit('layout'); }
-function redrawPanel() { if (side.hidden || !app.doc || side.contains(document.activeElement) && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && cur !== 'clipart') return; const top = side.scrollTop, stay = side.dataset.p === cur; side.dataset.p = cur; const draw = () => side.replaceChildren(...[P[cur]()].flat().filter(Boolean)); if (stay && cur === 'layers') flip(side, '.layer', (e) => e.dataset.l, draw); else draw(); side.scrollTop = stay ? top : 0;
+function redrawPanel() { if (side.hidden || !app.doc || side.contains(document.activeElement) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) && cur !== 'clipart') return; const top = side.scrollTop, stay = side.dataset.p === cur; side.dataset.p = cur; const draw = () => side.replaceChildren(...[P[cur]()].flat().filter(Boolean)); if (stay && cur === 'layers') flip(side, '.layer', (e) => e.dataset.l, draw); else draw(); side.scrollTop = stay ? top : 0;
   if (!stay && moves()) [...side.children].slice(0, 14).forEach((e, i) => e.animate({ opacity: [0, 1], translate: ['0 10px', '0 0'] }, { duration: 260, delay: i * 18, fill: 'backwards', easing: 'cubic-bezier(.2,.85,.25,1)' })); }
 const title = (t, ...x) => h('div', { class: 'ptitle' }, h('h2', {}, t), x), at = (w, hh) => { const [x, y] = viewCentre(); return { x: x - w / 2, y: y - hh / 2, w, h: hh }; };
 const thumb = (doc, pg, w) => { const inf = doc.page.infinite, k = w / (inf ? 595 : doc.page.w), e = renderPage(doc, pg, urlOf), b = h('div', { class: 'thumb', style: `width:${w}px;height:${(inf ? 421 : doc.page.h) * k}px` }); e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; b.append(e); return b; };
@@ -45,8 +46,9 @@ const P = {
     return [title('Text'), h('button', { type: 'button', class: 'addtext h1', onclick: () => add('Add a heading', 0.09, { b: true }) }, 'Add a heading'), h('button', { type: 'button', class: 'addtext h2', onclick: () => add('Add a subheading', 0.05, { b: true }) }, 'Add a subheading'), h('button', { type: 'button', class: 'addtext', onclick: () => add('Add some body text', 0.028) }, 'Add some body text'), h('h3', {}, 'Pairs'), h('div', { class: 'combos' }, combo('Grand opening', 'Join us this weekend', 'Georgia', 'Segoe UI'), combo('BIG NEWS', 'Read all about it', 'Impact', 'Arial', '#8ecae6'), combo('With love', 'from all of us', 'Segoe Script', 'Georgia', '#0d9f80'), combo('Field notes', 'Volume one', 'Courier New', 'Courier New', '#2563eb')), ...(kept.wordart ??= wordArtGallery())];
   },
   clipart() { return kept.clipart ??= clipartPanel(); },
+  create() { return kept.create ??= createPanel(title); },
   uploads() {
-    const list = Object.entries(app.doc.images).filter(([, i]) => i.w || i.mime === 'image/png' || i.mime === 'image/jpeg');
+    const list = Object.entries(app.doc.images).filter(([, i]) => !i.hidden && (i.w || i.mime === 'image/png' || i.mime === 'image/jpeg'));
     return [title('Uploads'), h('button', { type: 'button', class: 'primary wide', onclick: async () => { const f = await pickFile('image/*'); if (f) addFiles([f]); } }, 'Upload a picture'), h('p', { class: 'note' }, 'You can also drop pictures anywhere on the canvas, or paste them.'), h('div', { class: 'pics' }, list.map(([id, i]) => h('button', { type: 'button', title: (i.name ?? 'Picture') + (i.credit ? ` by ${i.credit.creator}, ${i.credit.license}` : ''), onclick: () => insertImage(i.data, i.mime, { name: i.name, credit: i.credit }).catch((e) => toast(e.message)) }, h('img', { src: urlOf(id), alt: i.name ?? 'Picture', loading: 'lazy' })))), list.some(([, i]) => i.credit) && h('button', { type: 'button', class: 'plain wide', onclick: credits }, 'Picture credits')];
   },
   brand() { return brandPanel({ redraw: redrawPanel, fontList, pickFile, insertImage }); },

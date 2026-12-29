@@ -1,6 +1,7 @@
 # Builds dist\PressForge\PressForge.exe. SPDX-License-Identifier: AGPL-3.0-only
-# Usage: powershell -ExecutionPolicy Bypass -File tools\build.ps1 [-ElectronZip path\to\electron-v45.8.2-win32-x64.zip]
-param([string]$ElectronZip)
+# Usage: powershell -ExecutionPolicy Bypass -File tools\build.ps1 [-ElectronZip path\to\electron-v45.8.2-win32-x64.zip] [-Iscc path\to\ISCC.exe]
+# With -Iscc (from Inno Setup 7), it also makes dist\PressForge-Setup-<version>.exe.
+param([string]$ElectronZip, [string]$Iscc)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $version = '45.8.2'; $sha = '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3'
 $root = Split-Path $PSScriptRoot; $dist = Join-Path $root 'dist'; $out = Join-Path $dist 'PressForge'
@@ -20,9 +21,8 @@ Rename-Item (Join-Path $out 'electron.exe') 'PressForge.exe'; Rename-Item (Join-
 Remove-Item (Join-Path $out 'resources\default_app.asar')
 $app = Join-Path $out 'resources\app'; New-Item -ItemType Directory $app, "$app\desktop" | Out-Null
 Copy-Item (Join-Path $root 'app') $app -Recurse; Copy-Item (Join-Path $root 'package.json') $app
-foreach ($f in 'main', 'preload', 'serve', 'files') { Copy-Item (Join-Path $root "desktop\$f.cjs") "$app\desktop" }
+foreach ($f in 'main', 'preload', 'serve', 'files', 'update', 'create') { Copy-Item (Join-Path $root "desktop\$f.cjs") "$app\desktop" }
 foreach ($f in 'LICENSE', 'NOTICE.md', 'README.md') { Copy-Item (Join-Path $root $f) $app; Copy-Item (Join-Path $root $f) $out }
-foreach ($f in 'install.ps1', 'uninstall.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $out }
 
 # Give the program its own icon, name and version, as shown by Windows.
 Add-Type -TypeDefinition @'
@@ -49,3 +49,4 @@ public static class Brand {
 $v = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version.Split('.')
 [Brand]::Apply((Join-Path $out 'PressForge.exe'), (Join-Path $root 'app\icons\pressforge.ico'), [int]$v[0], [int]$v[1], [int]$v[2])
 $mb = [math]::Round((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB); "Built $out ($mb MB)"
+if ($Iscc) { & $Iscc /Qp "/DPFVersion=$($v -join '.')" (Join-Path $PSScriptRoot 'pressforge.iss'); if ($LASTEXITCODE) { throw 'The setup program could not be made.' }; Get-ChildItem $dist -Filter 'PressForge-Setup-*.exe' | ForEach-Object { "Built $($_.FullName) ($([math]::Round($_.Length / 1MB)) MB)" } }

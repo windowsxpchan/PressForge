@@ -7,13 +7,14 @@ import { initToolbar, order, groupSel, ungroupSel, remove, duplicate, align, lin
 import { initPanels, show, thumb, setUnit, addFiles, creditText, wordArtDialog } from './panels.js';
 import { startScreen } from './start.js';
 import './lively.js';
+import { watchUpdates, updateRows } from './update.js';
 import { loadBrand } from './brand.js';
 loadBrand();
 import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
 import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
@@ -49,7 +50,8 @@ function exportDialog(first = 'pdf') {
   modal('Export', [seg, extra, credits.length > 0 && h('p', { class: 'note' }, `This design uses ${credits.length} online picture${credits.length > 1 ? 's' : ''}. See Uploads, Picture credits, for the names to mention.`), !inf && h('p', { class: 'note' }, 'For Microsoft Publisher, open the menu and choose Save as .pub.')], [{ label: 'Export', primary: true, run: tryIt(async () => { if (await exportAs(kind, opts())) { if (kind !== 'pdf' || desk) toast('Exported.'); } }) }, desk && { label: 'Print…', run: tryIt(() => exportAs('print', opts())) }, { label: 'Cancel' }].filter(Boolean));
 }
 const settings = (page) => openSettings({ page, setUnit, about });
-function about() { const a = (t, u) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t); return [h('p', {}, h('b', {}, `PressForge ${VERSION}`), h('br'), 'An open source page layout program that opens and saves Microsoft Publisher files.'), h('p', {}, 'PressForge is free software under the GNU Affero General Public License, version 3, and comes with no warranty. You may share and change it under that licence. ', a('Read the licence', 'https://www.gnu.org/licenses/agpl-3.0.html')), h('p', {}, 'The .pub support is based on ', a('libmspub', 'https://github.com/LibreOffice/libmspub'), ' from the Document Liberation Project (MPL 2.0).'), h('p', { class: 'note' }, 'PressForge is not made, sponsored or endorsed by Microsoft.')]; }
+function about() { return [...aboutText(), ...updateRows()]; }
+function aboutText() { const a = (t, u) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t); return [h('p', {}, h('b', {}, `PressForge ${VERSION}`), h('br'), 'An open source page layout program that opens and saves Microsoft Publisher files.'), h('p', {}, 'PressForge is free software under the GNU Affero General Public License, version 3, and comes with no warranty. You may share and change it under that licence. ', a('Read the licence', 'https://www.gnu.org/licenses/agpl-3.0.html')), h('p', {}, 'The .pub support is based on ', a('libmspub', 'https://github.com/LibreOffice/libmspub'), ' from the Document Liberation Project (MPL 2.0).'), h('p', { class: 'note' }, 'PressForge is not made, sponsored or endorsed by Microsoft.')]; }
 
 // ---- pages --------------------------------------------------------------------------------------
 const goPage = (i) => { app.editor?.stop(); app.masterId = null; app.pageIdx = Math.max(0, Math.min(app.doc.pages.length - 1, i)); app.sel.clear(); emit('page'); emit('select'); };
@@ -69,7 +71,7 @@ $('#zoom').append(btn('fit-page', 'Fit the page', () => glide(() => fit())), btn
 // ---- clipboard and context menu ------------------------------------------------------------------
 let clip = null;
 function copy(cut) { const objs = selected(); if (!objs.length) return false; clip = { doc: { stories: clone(app.doc.stories) }, images: app.doc.images, objs: clone(objs), n: 0 }; if (cut) remove(); return true; }
-function pasteObjs() { if (!clip) return false; clip.n++; const out = clip.objs.map((o) => { const c = copyObject(o, clip.doc, app.doc); c.x += 12 * clip.n; c.y += 12 * clip.n; for (const x of walk([c])) for (const id of [x.img, x.fill?.img, ...(x.art?.tiles ?? [])]) if (id && !app.doc.images[id] && clip.images[id]) app.doc.images[id] = clip.images[id]; return c; }); insert(out); return true; }
+function pasteObjs() { if (!clip) return false; clip.n++; const out = clip.objs.map((o) => { const c = copyObject(o, clip.doc, app.doc); c.x += 12 * clip.n; c.y += 12 * clip.n; for (const x of walk([c])) for (const id of [x.img, x.uncut, x.cutfx?.mask, x.fill?.img, ...(x.art?.tiles ?? [])]) if (id && !app.doc.images[id] && clip.images[id]) app.doc.images[id] = clip.images[id]; return c; }); insert(out); return true; }
 addEventListener('copy', (e) => { if (typing() || !copy()) return; e.preventDefault(); e.clipboardData.setData('text/plain', 'PressForge objects'); }); addEventListener('cut', (e) => { if (typing() || !copy(true)) return; e.preventDefault(); e.clipboardData.setData('text/plain', 'PressForge objects'); });
 addEventListener('paste', (e) => { if (typing() || !app.doc || $('dialog[open]')) return; const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/')), t = e.clipboardData.getData('text/plain'); e.preventDefault(); if (files.length) addFiles(files); else if (t === 'PressForge objects') pasteObjs(); else if (t.trim()) emit('paste-text', t); });
 on('paste-text', async (t) => { const { newText, para } = await import('./model.js'), { baseSize } = await import('./canvas.js'), { textHeight } = await import('./render.js'), B = baseSize(), w = B.w * 0.6, ps = t.replace(/\r\n?/g, '\n').trimEnd().split('\n').map((x) => para(x, { size: Math.max(6, Math.round(Math.min(B.w, B.h) * 0.024)) })), hh = textHeight(ps, w - 6) + 6, [x, y] = viewCentre(); insert(newText(app.doc, ps, { x: x - w / 2, y: y - hh / 2, w, h: hh })); });
@@ -114,7 +116,7 @@ if (app.embed) {
     } catch (err) { post('onError', { message: err.message }); throw err; }
   })); on('change', () => post('onDocumentStateChange', app.dirty)); on('embed-save', async (f) => { post('onRequestSaveAs', { fileType: f.ext, title: f.name, buffer: new Uint8Array(await f.data.arrayBuffer()) }); }); window.parent.postMessage({ pressforge: true, event: 'onLoaded' }, '*');
 } else {
-  desk?.onOpenFile(tryIt(async (f) => { if (await mayLeave()) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); await openBytes(new Uint8Array(f.data), f.name, f.path); } })); desk?.onCloseRequest(async () => { app.editor?.stop(); if (await mayLeave()) desk.closeNow(); });
+  desk?.onOpenFile(tryIt(async (f) => { if (await mayLeave()) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); await openBytes(new Uint8Array(f.data), f.name, f.path); } })); desk?.onCloseRequest(async () => { app.editor?.stop(); if (await mayLeave()) desk.closeNow(); else desk.update.cancel(); }); if (!app.embed) watchUpdates();
   const first = await desk?.initialFile(); if (first?.error) toast(first.error, 8000); if (first?.data) await tryIt(() => openBytes(new Uint8Array(first.data), first.name, first.path))(); if (!app.doc && prefs.start === 'last') { const [r] = await recents().catch(() => []); if (r) await openRecent(r).catch(() => {}); } if (!app.doc) await startScreen(true);
 }
 globalThis.pressforge = { app, version: VERSION };

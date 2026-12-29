@@ -8,7 +8,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null); serve(ROOT, files.pages); const report = { log: [] };
   const mk = async (url, w = 1360, h = 860) => { const b = new BrowserWindow({ width: w, height: h, useContentSize: true, show: true, x: 0, y: 0, webPreferences: { sandbox: true, backgroundThrottling: false } }); b.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') report.log.push(`${path.basename(url)}: ${e.message}`); }); await b.loadURL('pressforge://app/' + url); return b; };
   try {
-    if (part === "engine") { const t = await mk('tests/index.html', 900, 600); report.tests = await t.webContents.executeJavaScript('new Promise(async r=>{for(let i=0;i<120&&!window.results;i++)await new Promise(q=>setTimeout(q,250));r(window.results??{failed:["The tests did not finish"]})})'); t.destroy(); } else {
+    if (part === "engine") { const t = await mk('tests/index.html', 900, 600); report.tests = await t.webContents.executeJavaScript('new Promise(async r=>{for(let i=0;i<120&&!window.results;i++)await new Promise(q=>setTimeout(q,250));r(window.results??{failed:["The tests did not finish"]})})'); const u = await require('./update-test.cjs')(out); report.tests.failed.push(...u); report.updateChecks = u.length ? 'failed' : 'ok'; t.destroy(); } else {
     const ui = await mk('app/index.html'); const js = (c) => ui.webContents.executeJavaScript(c, true), shot = async (n) => { await wait(350); fs.writeFileSync(path.join(out, n + '.png'), (await ui.webContents.capturePage()).toPNG()); };
     report.ui = await require('./ui-test.cjs')({ ui, js, shot, wait, files, out, fs, path }); }
   } catch (e) { report.error = e.stack; }

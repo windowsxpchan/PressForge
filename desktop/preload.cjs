@@ -3,5 +3,7 @@ const { contextBridge, ipcRenderer: ipc } = require('electron');
 contextBridge.exposeInMainWorld('pressforgeDesktop', {
   open: () => ipc.invoke('open'), save: (o) => ipc.invoke('save', o), pdf: (o) => ipc.invoke('pdf', o), print: (o) => ipc.invoke('print', o),
   initialFile: () => ipc.invoke('initial'), setDirty: (d) => ipc.send('dirty', !!d), setTheme: (dark) => ipc.send('theme', !!dark), closeNow: () => ipc.send('close-now'),
+  update: { check: () => ipc.invoke('update-check'), get: () => ipc.invoke('update-get'), apply: () => ipc.invoke('update-apply'), cancel: () => ipc.send('update-cancel'), onProgress: (f) => { ipc.removeAllListeners('update-progress'); ipc.on('update-progress', (_e, p) => f(p)); } },
+  create: { state: () => ipc.invoke('create-state'), install: (m) => ipc.invoke('create-install', m), make: (o) => ipc.invoke('create-make', o), remove: (m) => ipc.invoke('create-remove', m), stop: () => ipc.send('create-stop'), onProgress: (f) => { ipc.removeAllListeners('create-progress'); ipc.on('create-progress', (_e, p) => f(p)); } },
   onOpenFile: (f) => ipc.on('open-file', (_e, x) => f(x)), onCloseRequest: (f) => ipc.on('close-request', () => f()),
 });
