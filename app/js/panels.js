@@ -11,9 +11,10 @@ import { STYLES, WARPS, styled, styleBox, warpIcon } from './wordart.js';
 import { SOURCES, fetchPng } from './clipart.js';
 import { pickFile } from './files.js';
 import { slider } from './lively.js';
-import { swatches } from './toolbar.js';
+import { swatches, fontList } from './toolbar.js';
+import { brandPanel } from './brand.js';
 
-export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['uploads', 'Uploads', 'upload'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
+export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['uploads', 'Uploads', 'upload'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
 let side, cur = 'elements'; const kept = {};
 export function initPanels() {
   side = $('#side'); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
@@ -48,6 +49,7 @@ const P = {
     const list = Object.entries(app.doc.images).filter(([, i]) => i.w || i.mime === 'image/png' || i.mime === 'image/jpeg');
     return [title('Uploads'), h('button', { type: 'button', class: 'primary wide', onclick: async () => { const f = await pickFile('image/*'); if (f) addFiles([f]); } }, 'Upload a picture'), h('p', { class: 'note' }, 'You can also drop pictures anywhere on the canvas, or paste them.'), h('div', { class: 'pics' }, list.map(([id, i]) => h('button', { type: 'button', title: (i.name ?? 'Picture') + (i.credit ? ` by ${i.credit.creator}, ${i.credit.license}` : ''), onclick: () => insertImage(i.data, i.mime, { name: i.name, credit: i.credit }).catch((e) => toast(e.message)) }, h('img', { src: urlOf(id), alt: i.name ?? 'Picture', loading: 'lazy' })))), list.some(([, i]) => i.credit) && h('button', { type: 'button', class: 'plain wide', onclick: credits }, 'Picture credits')];
   },
+  brand() { return brandPanel({ redraw: redrawPanel, fontList, pickFile, insertImage }); },
   layers() {
     const list = page().objects, out = [], row = (o, sibs, depth) => {
       const r = h('div', { class: 'layer' + (app.sel.has(o.id) ? ' on' : '') + (o.hidden ? ' off' : ''), draggable: 'true', 'data-l': o.id, style: `padding-left:${8 + depth * 16}px`, tabindex: '0', role: 'option', 'aria-selected': String(app.sel.has(o.id)), onclick: (e) => { app.editor?.stop(); select(o.id, e.ctrlKey || e.shiftKey); }, onkeydown: (e) => { if (e.key === 'Enter') select(o.id); }, ondblclick: (e) => rename(e.currentTarget.querySelector('.nm'), o), ondragstart: (e) => { e.dataTransfer.setData('text/pf-layer', o.id); e.dataTransfer.effectAllowed = 'move'; }, ondragover: (e) => { if (!e.dataTransfer.types.includes('text/pf-layer')) return; e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.dataset.drop = e.clientY < b.top + b.height / 2 ? 'above' : 'below'; }, ondragleave: (e) => delete e.currentTarget.dataset.drop, ondrop: (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/pf-layer'), where = e.currentTarget.dataset.drop, f = find(id); if (!f || id === o.id) return redrawPanel(); if (f.list !== sibs) return toast('Things can be reordered inside their own group.'); sibs.splice(sibs.indexOf(f.o), 1); sibs.splice(sibs.indexOf(o) + (where === 'above' ? 1 : 0), 0, f.o); commit(); } },

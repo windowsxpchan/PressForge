@@ -3,7 +3,7 @@ import { app, emit } from './state.js';
 import { h, icon, modal } from './dom.js';
 import { UNITS } from './model.js';
 
-const DEFAULTS = { theme: 'system', accent: 'ocean', motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
+const DEFAULTS = { theme: 'system', accent: 'ocean', kit: '', motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
 const ACCENTS = { ocean: 'Ocean', mint: 'Mint', sky: 'Sky', violet: 'Violet', rose: 'Rose', sunset: 'Sunset', slate: 'Slate' };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; /* private mode */ } };
 export const prefs = app.prefs = { ...DEFAULTS };

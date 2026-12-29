@@ -9,6 +9,7 @@ if (-not $ElectronZip) {
   if (-not (Test-Path $ElectronZip)) { [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest "https://github.com/electron/electron/releases/download/v$version/electron-v$version-win32-x64.zip" -OutFile $ElectronZip -UseBasicParsing }
 }
 if ((Get-FileHash $ElectronZip -Algorithm SHA256).Hash -ne $sha) { throw 'The Electron download does not match its published checksum.' }
+& (Join-Path $PSScriptRoot 'get-ai.ps1')
 if (Test-Path $out) {
   if (-not (Test-Path (Join-Path $out 'PressForge.exe'))) { throw "$out exists but is not a PressForge build. Move it away first." }
   Remove-Item $out -Recurse -Force

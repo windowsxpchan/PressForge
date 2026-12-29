@@ -23,6 +23,8 @@
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
+- **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
+- **Background remover.** Cut the subject out of a picture on your own computer, with nothing sent anywhere. Brushes fix what it misses, and the original can always come back.
 - **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
 
@@ -93,7 +95,7 @@ electron desktop\test.cjs ui out\ui
 | `app/api.js` | Embedding in other web pages, with calls in the style of the ONLYOFFICE DocsAPI |
 | `desktop/` | The program window, file access, printing and tests |
 | `tests/` | File checks and sample files |
-| `tools/` | Build, install, icon and README pictures |
+| `tools/` | Build, install, icon and README pictures. `get-ai.ps1` fetches the background remover, and the build runs it for you |
 
 ## Licence and credits
 
