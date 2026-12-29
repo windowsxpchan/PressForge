@@ -8,6 +8,7 @@ import { exportPub } from './pub/export.js';
 import { isCfb } from './pub/cfb.js';
 import { renderPage } from './render.js';
 import { allPages, bounds, stripPub, union, walk } from './model.js';
+import { fontCss, fontsIn, filesOf, useFont, fontsReady, keptFonts } from './gfonts.js';
 import { exportPptx } from './pptx.js';
 
 const desk = globalThis.pressforgeDesktop; // present in the desktop program only
@@ -19,7 +20,8 @@ const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').
 export async function packDoc(doc = app.doc, original = app.original) {
   const files = { mimetype: MEDIA }, images = {}, used = JSON.stringify([doc, doc.revisions.map((r) => r.data)], (k, v) => (k === 'images' ? undefined : v));
   for (const [id, im] of Object.entries(doc.images)) { if (!(im.media && !im.gone) && !used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
-  files['document.json'] = JSON.stringify({ ...doc, images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
+  const fonts = fontsIn(doc).flatMap((f, i) => filesOf(f).map((x) => { const path = `fonts/${i}-${x.weight}${x.italic ? 'i' : ''}.ttf`; files[path] = x.data; return { family: f, weight: x.weight, italic: x.italic, path }; }));
+  files['document.json'] = JSON.stringify({ ...doc, ...(fonts.length && { fonts }), images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
   for (const r of doc.revisions) files[`revisions/${r.id}.json`] = r.data;
   if (original) files['original.pub'] = original;
   return zip(files, true);
@@ -29,14 +31,17 @@ export async function unpackDoc(u8) {
   const doc = JSON.parse(dec.decode(f['document.json'])); if (doc.app !== 'pressforge' || !Array.isArray(doc.pages) || !doc.pages.length) throw new Error('This is not a PressForge file.');
   if (doc.version > 1) throw new Error('This file was made with a newer version of PressForge.');
   for (const im of Object.values(doc.images)) { im.data = f[im.path] ?? new Uint8Array(0); delete im.path; }
+  // Fonts travel inside the file. Those installed in Windows come first.
+  await fontsReady; for (const name of new Set((Array.isArray(doc.fonts) ? doc.fonts : []).map((x) => x.family))) if (typeof name === 'string' && !inWindows(name)) await useFont({ family: name, files: doc.fonts.filter((x) => x.family === name && f[x.path]).map((x) => ({ weight: +x.weight || 400, italic: !!x.italic, data: f[x.path] })) }); delete doc.fonts;
   doc.revisions = (doc.revisions ?? []).map((r) => ({ ...r, data: dec.decode(f[`revisions/${r.id}.json`] ?? new Uint8Array(0)) })).filter((r) => r.data);
   return { doc, original: f['original.pub'] ?? null };
 }
 
+const inWindows = (f) => { const c = document.createElement('canvas').getContext('2d'), w = (q) => { c.font = '40px ' + q; return c.measureText('mmwwiiQ09&').width; }; return !keptFonts().includes(f) && ['monospace', 'serif'].some((b) => w(`"${f}",${b}`) !== w(b)); };
 export async function openBytes(u8, name = '', handle = null) {
   const title = name.replace(/\.[^.]+$/, '');
   if (isZip(u8)) { const { doc, original } = await unpackDoc(u8); openDoc(doc, { original, handle }); return doc; }
-  if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; openDoc(doc, { original: u8 }); addRevision('Opened from .pub'); emit('opened-pub', doc.warnings ?? []); return doc; }
+  await fontsReady; if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; openDoc(doc, { original: u8 }); addRevision('Opened from .pub'); emit('opened-pub', doc.warnings ?? []); return doc; }
   if (isAi(u8) || isOldAi(u8)) { const { doc } = await importAi(u8, title || 'Illustrator design'); openDoc(doc); addRevision('Opened from .ai'); emit('opened-pub', doc.warnings ?? []); return doc; }
   throw new Error('PressForge opens .pub, .ai and .pforge files.');
 }
@@ -96,12 +101,14 @@ const dataUrls = new WeakMap();
 const toData = async (im) => { let u = dataUrls.get(im); if (!u) { u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(new Blob([im.data], { type: im.mime })); }); dataUrls.set(im, u); } return u; };
 /** The area an export covers: the page, or on an infinite canvas its content. */
 export function exportArea(pg, doc = app.doc) { if (!doc.page.infinite) return { x: 0, y: 0, w: doc.page.w, h: doc.page.h }; const b = union(pg.objects.filter((o) => !o.hidden).map(bounds)); return b ? { x: b.x - 24, y: b.y - 24, w: b.w + 48, h: b.h + 48 } : { x: 0, y: 0, w: 400, h: 300 }; }
+/** One page of a design, for finding out which fonts it needs. */
+const some = (doc, pg) => { const ps = [pg, ...doc.masters], ids = new Set(ps.flatMap((p) => [...walk(p.objects)]).map((o) => o.story)); return { pages: ps, stories: Object.fromEntries(Object.entries(doc.stories).filter(([k]) => ids.has(k))) }; };
 export async function pageSvg(pg, { area = exportArea(pg), scale = 1, transparent = false, doc = app.doc } = {}) {
   const ids = new Set(); renderPage(doc, pg, (id) => { ids.add(id); return ''; }); const map = {}; for (const id of ids) if (doc.images[id]) map[id] = await toData(doc.images[id]);
   const e = renderPage(doc, pg, (id) => map[id] ?? null); if (transparent && !doc.page.infinite) e.firstChild.style.background = 'none';
   const hold = document.createElement('div'); hold.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); hold.style.cssText = `position:absolute;left:0;top:0;width:${area.w}px;height:${area.h}px;overflow:hidden;${doc.page.infinite && !transparent ? 'background:#fff' : ''}`;
   const shift = document.createElement('div'); shift.style.cssText = `position:absolute;left:${-area.x}px;top:${-area.y}px`; shift.append(e); hold.append(shift);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w * scale}" height="${area.h * scale}" viewBox="0 0 ${area.w} ${area.h}"><foreignObject x="0" y="0" width="${area.w}" height="${area.h}">${new XMLSerializer().serializeToString(hold)}</foreignObject></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w * scale}" height="${area.h * scale}" viewBox="0 0 ${area.w} ${area.h}"><style>${await fontCss(some(doc, pg))}</style><foreignObject x="0" y="0" width="${area.w}" height="${area.h}">${new XMLSerializer().serializeToString(hold)}</foreignObject></svg>`;
 }
 export async function pagePng(pg, opts = {}) {
   const area = opts.area ?? exportArea(pg, opts.doc), max = 12000, scale = Math.min(opts.scale ?? 2, max / area.w, max / area.h), im = new Image();
@@ -115,7 +122,7 @@ export async function printHtml(pages, { title = app.doc.title, area = null } = 
   const ids = new Set(), map = {}, K = 96 / 72, esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); pages.forEach((p) => renderPage(app.doc, p, (id) => { ids.add(id); return ''; })); for (const id of ids) if (app.doc.images[id]) map[id] = await toData(app.doc.images[id]);
   const areas = pages.map((p) => area ?? exportArea(p)), css = areas.map((a, i) => `@page p${i}{size:${a.w}pt ${a.h}pt;margin:0}.p${i}{page:p${i}}`).join('') + 'html,body{margin:0;padding:0}.sheet{position:relative;overflow:hidden;break-after:page;break-inside:avoid}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
   const body = pages.map((p, i) => { const a = areas[i], s = document.createElement('div'), z = document.createElement('div'); s.className = 'sheet p' + i; s.style.cssText = `width:${a.w * K}px;height:${a.h * K - 0.5}px`; z.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(${K}) translate(${-a.x}px,${-a.y}px)`; z.append(renderPage(app.doc, p, (id) => map[id] ?? null)); s.append(z); return s.outerHTML; }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(safeName(title))}</title><style>${css}</style></head><body>${body}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(safeName(title))}</title><style>${css}${await fontCss({ pages, masters: app.doc.masters, stories: app.doc.stories })}</style></head><body>${body}</body></html>`;
 }
 export async function printPages(pages, area) {
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'; f.srcdoc = await printHtml(pages, { area }); const ready = new Promise((ok) => { f.onload = ok; }); document.body.append(f); await ready;

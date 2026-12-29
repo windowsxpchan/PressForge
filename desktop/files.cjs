@@ -10,7 +10,7 @@ const write = async (file, data) => { const tmp = `${file}.${crypto.randomBytes(
 const ask = async (win, name, ext) => { if (!NAMES[ext]) throw new Error('Unknown file type.'); const r = await dialog.showSaveDialog(win, { defaultPath: path.join(lastDir ?? app.getPath('documents'), path.basename(name)), filters: [{ name: NAMES[ext], extensions: [ext] }] }); if (r.canceled) return null; const f = path.extname(r.filePath).toLowerCase() === '.' + ext ? r.filePath : r.filePath + '.' + ext; lastDir = path.dirname(f); return path.resolve(f); };
 
 /** Lays the pages out in a hidden window with scripting off, then runs `job` on it. */
-async function withPages(html, job) { const id = crypto.randomUUID(), w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } }); pages.set(id, html); try { await w.loadURL('pressforge://app/print/' + id); return await job(w.webContents); } finally { pages.delete(id); w.destroy(); } }
+async function withPages(html, job) { const id = crypto.randomUUID(), w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } }); pages.set(id, html); try { await w.loadURL('pressforge://app/print/' + id); await new Promise((ok) => setTimeout(ok, html.includes('@font-face') ? 700 : 0)); return await job(w.webContents); } finally { pages.delete(id); w.destroy(); } }
 exports.pdf = (html) => withPages(html, (c) => c.printToPDF({ preferCSSPageSize: true, printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
 exports.register = (trusted) => {
   const on = (n, f) => ipcMain.handle(n, (e, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); return f(BrowserWindow.fromWebContents(e.sender), ...a); });

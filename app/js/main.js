@@ -8,6 +8,7 @@ import { initToolbar, order, groupSel, ungroupSel, remove, duplicate, align, lin
 import { initPanels, show, thumb, setUnit, addFiles, creditText, wordArtDialog, replaceSelected } from './panels.js';
 import { startScreen } from './start.js';
 import './lively.js';
+import { fontsIn, keptFonts, fontsReady } from './gfonts.js';
 import { keeping } from './relate.js';
 import { watchUpdates, updateRows } from './update.js';
 import { loadBrand } from './brand.js';
@@ -43,6 +44,7 @@ function mayLeave() { if (!app.dirty || !app.doc) return true; return new Promis
 const savePub = tryIt(async () => {
   app.editor?.stop(); const { bytes, saved, lost } = await makePub(), idle = idleMedia(), name = app.doc.title.replace(/[\\/:*?"<>|]+/g, ' ') + (app.original ? ' (edited).pub' : '.pub'), go = async () => { if (await saveBytes(bytes, name, 'application/x-mspublisher', 'pub')) toast(app.original ? 'Saved a .pub copy. Your original file was not changed.' : 'Saved as .pub.'); };
   if (idle) lost.push(`Media gallery: ${idle} picture${idle > 1 ? 's' : ''} not on any page`);
+  const carried = fontsIn(app.doc).filter((f) => keptFonts().includes(f)); if (carried.length) lost.push(`Fonts not installed in Windows: ${carried.join(', ')}. Publisher shows another font instead`);
   modal('Save as .pub', [h('p', {}, (app.original ? 'PressForge writes your changes into a copy of the original Publisher file.' : 'PressForge writes this design as a Publisher file.') + ' It has been read back and checked by PressForge, but not opened in Microsoft Publisher.'), saved.length ? h('p', {}, h('b', {}, 'Will be saved: '), saved.join(', ') + '.') : h('p', {}, 'Nothing has changed.'), lost.length > 0 && [h('p', {}, h('b', {}, `Will not be in the .pub (${lost.length}):`)), h('ul', {}, lost.slice(0, 40).map((l) => h('li', {}, l)), lost.length > 40 && h('li', {}, `and ${lost.length - 40} more`)), h('p', { class: 'note' }, 'Save as .pforge to keep everything.')]].flat(), [{ label: 'Save .pub', primary: true, run: go }, ...(lost.length ? [{ label: 'Save as .pforge', run: () => doSave(true) }] : []), { label: 'Cancel' }]);
 });
 
@@ -122,7 +124,7 @@ if (app.embed) {
   })); on('change', () => post('onDocumentStateChange', app.dirty)); on('embed-save', async (f) => { post('onRequestSaveAs', { fileType: f.ext, title: f.name, buffer: new Uint8Array(await f.data.arrayBuffer()) }); }); window.parent.postMessage({ pressforge: true, event: 'onLoaded' }, '*');
 } else {
   desk?.onOpenFile(tryIt(async (f) => { if (await mayLeave()) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); await openBytes(new Uint8Array(f.data), f.name, f.path); } })); desk?.onCloseRequest(async () => { app.editor?.stop(); if (await mayLeave()) desk.closeNow(); else desk.update.cancel(); }); if (!app.embed) watchUpdates();
-  const first = await desk?.initialFile(); if (first?.error) toast(first.error, 8000); if (first?.data) await tryIt(() => openBytes(new Uint8Array(first.data), first.name, first.path))(); if (!app.doc && prefs.start === 'last') { const [r] = await recents().catch(() => []); if (r) await openRecent(r).catch(() => {}); } if (!app.doc) await startScreen(true);
+  await fontsReady; const first = await desk?.initialFile(); if (first?.error) toast(first.error, 8000); if (first?.data) await tryIt(() => openBytes(new Uint8Array(first.data), first.name, first.path))(); if (!app.doc && prefs.start === 'last') { const [r] = await recents().catch(() => []); if (r) await openRecent(r).catch(() => {}); } if (!app.doc) await startScreen(true);
 }
 globalThis.pressforge = { app, version: VERSION };
 export { draw, align, closePop, icon, addRevision, addImage };

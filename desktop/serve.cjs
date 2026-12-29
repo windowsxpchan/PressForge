@@ -12,7 +12,7 @@ app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer'); // lets th
 exports.serve = (root, pages = new Map()) => protocol.handle('pressforge', async (req) => {
   const u = new URL(req.url); if (u.hostname !== 'app') return new Response('', { status: 404 });
   const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
-  if (rel.startsWith('print/')) { const p = pages.get(rel.slice(6)); return p ? new Response(p, { headers: { 'content-type': TYPES['.html'], 'content-security-policy': "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'" } }) : new Response('', { status: 404 }); }
+  if (rel.startsWith('print/')) { const p = pages.get(rel.slice(6)); return p ? new Response(p, { headers: { 'content-type': TYPES['.html'], 'content-security-policy': "default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'" } }) : new Response('', { status: 404 }); }
   if (rel.startsWith('clip/')) return clip(rel.slice(5), u.searchParams);
   const file = path.resolve(root, rel); if (!file.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return new Response('', { status: 404 });
   const r = await net.fetch(pathToFileURL(file).href); return new Response(r.body, { headers: { 'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache', ...(/cutout-worker\.js$|ort-wasm.*\.mjs$/.test(file) && { 'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" }) } });
