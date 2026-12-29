@@ -1,5 +1,5 @@
 /* Your Nextcloud inside PressForge: signing in, browsing, opening and saving. SPDX-License-Identifier: AGPL-3.0-only */
-import { app, emit, on } from './state.js';
+import { app, emit, on, snapshot } from './state.js';
 import { h, icon, modal, toast, ago } from './dom.js';
 import { openBytes, packDoc } from './files.js';
 
@@ -7,7 +7,7 @@ const desk = globalThis.pressforgeDesktop?.cloud, last = 'pf-cloud-folder'; let 
 export const cloudReady = () => !!desk && !app.embed;
 export const cloudState = () => S;
 /** Calls the desktop part. Its answers are { ok } or { error, code }, so messages arrive as they were written. */
-const ask = async (what, ...a) => { const r = await desk.call(what, ...a); if (r.error) { if (r.code === 'signin') tell({ on: false, server: S.server }); throw Object.assign(new Error(r.error), { code: r.code }); } return r.ok; };
+export const ask = async (what, ...a) => { const r = await desk.call(what, ...a); if (r.error) { if (r.code === 'signin') tell({ on: false, server: S.server }); throw Object.assign(new Error(r.error), { code: r.code }); } return r.ok; };
 const tell = (s) => { if (JSON.stringify(s) !== JSON.stringify(S)) { S = s; emit('cloud'); } };
 export const loadCloud = async () => { if (cloudReady()) tell(await ask('state')); };
 const folderNow = () => { try { return localStorage.getItem(last) ?? ''; } catch { return ''; } }, keepFolder = (p) => { try { localStorage.setItem(last, p); } catch { /* not kept */ } };
@@ -48,7 +48,7 @@ export function cloudPage(opened) {
 }
 export async function openCloud(f) { toast(`Opening ${f.name}\u2026`, 60000); try { const r = await ask('read', f.path), pf = /\.pforge$/i.test(r.name); await openBytes(new Uint8Array(r.data), r.name, pf ? { cloud: r.path, etag: r.etag } : null); return true; } finally { document.querySelectorAll('.toast').forEach((t) => t.remove()); } }
 
-const signedIn = (then) => { if (S.on) return then(); const form = signIn(() => { d.close(); then(); }), d = modal('Nextcloud', form, [], 'clouddlg'); d.addEventListener('close', () => form.stop()); };
+export const signedIn = (then) => { if (S.on) return then(); const form = signIn(() => { d.close(); then(); }), d = modal('Nextcloud', form, [], 'clouddlg'); d.addEventListener('close', () => form.stop()); };
 /** Several pictures from Nextcloud, handed over as files. */
 export function cloudPictures(use) {
   signedIn(() => { const chosen = new Map(), add = h('span', { class: 'note', role: 'status' }, 'Click the pictures you want.'), b = browser({ want: 'picture', pick: (f) => { chosen.has(f.path) ? chosen.delete(f.path) : chosen.set(f.path, f); mark(); }, moved: () => queueMicrotask(mark) }), mark = () => { b.querySelectorAll('.cfile.picture').forEach((e) => { const on = chosen.has(e.dataset.path); e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); }); add.textContent = chosen.size ? `${chosen.size} chosen` : 'Click the pictures you want.'; };
@@ -60,19 +60,20 @@ let since = false; on('change', () => { since = true; });
 const settle = (doc, r) => { if (app.doc === doc) { app.handle = { cloud: r.path, etag: r.etag }; app.savedAt = Date.now(); app.savedBy = 'hand'; emit('saved'); } };
 /** Sends the design. When the file there is not the one we know, the person decides. True once saved. */
 async function send(p, etag) {
-  const doc = app.doc; app.editor?.stop(); const data = await packDoc(); let ok = false; since = false; // changes made while it travels still count as unsaved
+  const doc = app.doc; app.editor?.stop(); const snap = snapshot(), data = await packDoc(); let ok = false; since = false; // changes made while it travels still count as unsaved
   toast('Saving to Nextcloud\u2026', 6e5);
   try {
     let r = await ask('save', { path: p, data, etag }); if (r.clash) {
       document.querySelectorAll('.toast').forEach((t) => t.remove()); const name = p.split('/').pop(), what = await new Promise((done) => { let v = null; const d = modal(r.clash === 'exists' ? 'That name is taken' : 'Changed on Nextcloud', h('p', {}, r.clash === 'exists' ? `There is already a "${name}" in that folder.` : `"${name}" was changed or removed there since you opened it. Replacing it loses those changes.`), [{ label: 'Keep both', primary: true, run: () => { v = 'both'; } }, { label: 'Replace it', run: () => { v = 'over'; } }, { label: 'Cancel' }]); d.addEventListener('close', () => done(v)); });
       if (what === 'over') r = await ask('save', { path: p, data, force: true }); else if (what === 'both') { for (let n = 2; n < 60 && r.clash; n++) r = await ask('save', { path: p.replace(/\.pforge$/i, ` (${n}).pforge`), data }); if (r.clash) throw new Error('Choose another name.'); } else return false;
-    } if (app.doc === doc && !since) app.dirty = false; settle(doc, r); ok = true; toast(`Saved to Nextcloud as ${r.path.split('/').pop()}.`, 2600); return true;
+    } if (app.doc === doc && !since) app.dirty = false; settle(doc, r); app.synced?.(doc, r.path, snap); ok = true; toast(`Saved to Nextcloud as ${r.path.split('/').pop()}.`, 2600); return true;
   } finally { if (!ok) { document.querySelectorAll('.toast').forEach((t) => t.remove()); } }
 }
 /** For saving by itself: a file that changed there is left alone. */
 app.saveRemoteQuietly = async (data, h) => { const r = await ask('save', { path: h.cloud, data, etag: h.etag }); if (r.clash) throw Object.assign(new Error('the file changed on Nextcloud since you opened it. Press Ctrl+S to choose what to keep.'), { clash: true }); return { cloud: r.path, etag: r.etag }; };
 /** Ctrl+S on a design that came from Nextcloud. */
-app.saveRemote = () => new Promise((done, no) => { if (S.on) return send(app.handle.cloud, app.handle.etag).then(done, no); let ok = false; const form = signIn(() => { ok = true; d.close(); send(app.handle.cloud, app.handle.etag).then(done, no); }), d = modal('Sign in to save', form, [], 'clouddlg'); d.addEventListener('close', () => { form.stop(); if (!ok) done(false); }); });
+app.saveRemote = async () => { if (app.live?.on()) { app.editor?.stop(); if (await app.live.sync(true) && !app.dirty) { toast('Saved for everyone.', 1800); return true; } } return saveAlone(); };
+const saveAlone = () => new Promise((done, no) => { if (S.on) return send(app.handle.cloud, app.handle.etag).then(done, no); let ok = false; const form = signIn(() => { ok = true; d.close(); send(app.handle.cloud, app.handle.etag).then(done, no); }), d = modal('Sign in to save', form, [], 'clouddlg'); d.addEventListener('close', () => { form.stop(); if (!ok) done(false); }); });
 export function saveToCloud() {
   signedIn(() => { const name = h('input', { type: 'text', class: 'wide', value: safe(app.doc.title), 'aria-label': 'File name' }), b = browser({ folders: true, pick() {} });
     const make = () => { const n = h('input', { type: 'text', class: 'wide', value: 'Designs', 'aria-label': 'Folder name' }); modal('New folder', n, [{ label: 'Create', primary: true, run: async () => { try { const p = join(b.where(), safe(n.value)); await ask('folder', p); await b.go(p); } catch (e) { toast(e.message, 6000); return false; } } }, { label: 'Cancel' }]); n.select(); };

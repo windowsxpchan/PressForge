@@ -17,11 +17,11 @@ const MEDIA = 'application/vnd.pressforge';
 const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 100) || 'design';
 
 // ---- .pforge: a ZIP with JSON, pictures, revisions and (if any) the original .pub --------------
-export async function packDoc(doc = app.doc, original = app.original) {
+export async function packDoc(doc = app.doc, original = app.original, extra = {}) {
   const files = { mimetype: MEDIA }, images = {}, used = JSON.stringify([doc, doc.revisions.map((r) => r.data)], (k, v) => (k === 'images' ? undefined : v));
   for (const [id, im] of Object.entries(doc.images)) { if (!(im.media && !im.gone) && !used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
   const fonts = fontsIn(doc).flatMap((f, i) => filesOf(f).map((x) => { const path = `fonts/${i}-${x.weight}${x.italic ? 'i' : ''}.ttf`; files[path] = x.data; return { family: f, weight: x.weight, italic: x.italic, path }; }));
-  files['document.json'] = JSON.stringify({ ...doc, ...(fonts.length && { fonts }), images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
+  files['document.json'] = JSON.stringify({ ...doc, ...extra, ...(fonts.length && { fonts }), images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
   for (const r of doc.revisions) files[`revisions/${r.id}.json`] = r.data;
   if (original) files['original.pub'] = original;
   return zip(files, true);
@@ -82,8 +82,9 @@ export function watchAutosave() {
 /** Writes to the file the design already has, without asking anything. One without a file has its recovery copy. */
 export const saveQuietly = () => inTurn(async () => {
   const doc = app.doc, to = app.handle, n = edits; if (!app.dirty || !to || stuck) return false;
+  if (to.cloud && app.live?.on()) return app.live.sync(true);
   try {
-    const data = await packDoc(); let h = to; if (to.cloud) h = await app.saveRemoteQuietly(data, to); else if (desk) await desk.save({ name: safeName(doc.title) + '.pforge', ext: 'pforge', data, path: to, quiet: true }); else { const w = await to.createWritable(); await w.write(data); await w.close(); }
+    const snap = snapshot(), data = await packDoc(); let h = to; if (to.cloud) { h = await app.saveRemoteQuietly(data, to); app.synced?.(doc, h.cloud, snap); } else if (desk) await desk.save({ name: safeName(doc.title) + '.pforge', ext: 'pforge', data, path: to, quiet: true }); else { const w = await to.createWritable(); await w.write(data); await w.close(); }
     if (app.doc !== doc) return true; app.handle = h; if (n === edits) app.dirty = false; app.savedAt = Date.now(); app.savedBy = 'auto'; emit('saved'); return true;
   } catch (e) { if (app.doc === doc) { if (e.clash || e.code === 'signin') stuck = e; if (!told || stuck) emit('autosave-stuck', String(e.message).replace(/^Error invoking remote method '\w+': (Error: )?/, '')); told = true; } return false; }
 });

@@ -1,5 +1,5 @@
 /* Signs in to a Nextcloud server and reads and writes files there. The window never sees the password. SPDX-License-Identifier: AGPL-3.0-only */
-const fs = require('fs'), path = require('path'), net = require('net'), KINDS = { pforge: 'design', pub: 'design', ai: 'design', png: 'picture', jpg: 'picture', jpeg: 'picture', gif: 'picture', webp: 'picture', svg: 'picture', bmp: 'picture' };
+const crypto = require('crypto'), fs = require('fs'), path = require('path'), net = require('net'), os = require('os'), KINDS = { pforge: 'design', pub: 'design', ai: 'design', png: 'picture', jpg: 'picture', jpeg: 'picture', gif: 'picture', webp: 'picture', svg: 'picture', bmp: 'picture' };
 const LIMIT = 1e9, LONG = 15 * 60e3, say = (m, code) => Object.assign(new Error(m), { code });
 /** True for this computer and for addresses that only exist inside a home or office network. */
 const local = (h) => { h = h.replace(/^\[|\]$/g, ''); return h === 'localhost' || h === '::1' || /\.(local|lan|home\.arpa|internal|localhost)$/.test(h) || (net.isIPv4(h) && /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)); };
@@ -17,13 +17,13 @@ function listing(xml, root) {
   const out = []; for (const [, r] of xml.matchAll(/<(?:[\w-]+:)?response(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?response>/g)) {
     const get = (n) => { const m = new RegExp(`<(?:[\\w-]+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${n}>`).exec(r); return m ? text(m[1].trim()) : ''; };
     let p; try { p = decodeURIComponent(new URL(get('href'), 'http://x').pathname); } catch { continue; } if (!p.startsWith(root)) continue; p = p.slice(root.length).replace(/^\/|\/$/g, '');
-    const name = p.split('/').pop(), folder = /<(?:[\w-]+:)?collection\b/.test(r); out.push({ path: p, name, kind: folder ? 'folder' : KINDS[name.split('.').pop().toLowerCase()] ?? 'other', size: +get('getcontentlength') || 0, time: Date.parse(get('getlastmodified')) || 0, etag: get('getetag') });
+    const name = p.split('/').pop(), folder = /<(?:[\w-]+:)?collection\b/.test(r); out.push({ path: p, name, kind: folder ? 'folder' : KINDS[name.split('.').pop().toLowerCase()] ?? 'other', size: +get('getcontentlength') || 0, time: Date.parse(get('getlastmodified')) || 0, etag: get('getetag'), perm: get('permissions'), given: /<(?:[\w-]+:)?share-type>/.test(r) });
   } return out;
 }
 exports.address = address; exports.listing = listing;
 
 /** Answers the window. Messages meant for people go across as { error }. */
-exports.register = (ipc, trusted, c) => ipc.handle('cloud', async (e, what, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); if (!['state', 'start', 'cancel', 'signOut', 'list', 'read', 'save', 'folder'].includes(what)) throw new Error('Not allowed.'); try { return { ok: await c[what](...a) }; } catch (x) { return { error: x.message, code: x.code }; } });
+exports.register = (ipc, trusted, c) => ipc.handle('cloud', async (e, what, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); if (!['state', 'start', 'cancel', 'signOut', 'list', 'read', 'save', 'folder', 'ways', 'peek', 'here', 'sharees', 'shares', 'share', 'unshare'].includes(what)) throw new Error('Not allowed.'); try { return { ok: await c[what](...a) }; } catch (x) { return { error: x.message, code: x.code }; } });
 
 /** `seal` and `unseal` lock the password with the Windows account, or are null when that is not possible. */
 exports.cloud = ({ fetch, dir, seal, unseal, show, wait = 2000 }) => {
@@ -40,8 +40,27 @@ exports.cloud = ({ fetch, dir, seal, unseal, show, wait = 2000 }) => {
   const why = (r) => say({ 403: 'Your Nextcloud does not let you do that here.', 404: 'That file or folder is no longer there.', 409: 'The folder for this file is no longer there.', 413: 'That file is larger than your Nextcloud accepts.', 423: 'That file is locked right now. Try again in a moment.', 429: 'Your Nextcloud is busy. Try again in a few minutes.', 503: 'Your Nextcloud is in maintenance or busy. Try again later.', 507: 'Your Nextcloud is full.' }[r.status] ?? `Your Nextcloud answered with an error (${r.status}).`, r.status);
   const root = () => `${me?.server}/remote.php/dav/files/${encodeURIComponent(me?.id)}`, at = (p) => root() + clean(p).map((s) => '/' + encodeURIComponent(s)).join('');
   const tag = (r) => r.headers.get('oc-etag') || r.headers.get('etag') || '';
+  // ---- working together: a design's others are found through small empty files beside it, named after the design and the person ----
+  const ASK = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/><oc:permissions/><oc:share-types/></d:prop></d:propfind>', short = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 12), HERE = 45e3, touched = new Map();
+  const look = async (p, depth) => { const r = await call(at(p) + (depth ? '/' : ''), { method: 'PROPFIND', headers: { depth: String(depth), 'content-type': 'application/xml' }, body: ASK }); if (r.status !== 207) { r.body?.cancel(); throw why(r); } return { now: Date.parse(r.headers.get('date')) || Date.now(), l: listing(await r.text(), decodeURIComponent(new URL(root()).pathname)) }; };
+  const upOf = (p) => clean(p).slice(0, -1).join('/'), self = () => short(`${me.server} ${me.id} ${os.hostname()}`), mark = (p) => `.pf-${short(clean(p).pop())}-`, spot = (p) => [upOf(p), mark(p) + self() + '-' + Buffer.from([...me.name].slice(0, 30).join('')).toString('base64url')].filter(Boolean).join('/');
+  const touch = async (p, gone) => { const r = await call(at(spot(p)), { method: 'PUT', headers: { 'content-type': 'application/octet-stream', ...(gone && { 'x-oc-mtime': '946684800' }) }, body: '' }, 8000); r.body?.cancel(); return r.ok; };
+  const ocs = async (where, o = {}) => { const r = await call(`${me?.server}/ocs/v2.php/apps/files_sharing/api/v1/${where}${where.includes('?') ? '&' : '?'}format=json`, o); const j = await r.json().catch(() => null); if (!r.ok) throw say(j?.ocs?.meta?.message || why(r).message, r.status); return j?.ocs?.data; };
   return {
     state,
+    /** Whether others can reach this design, and whether they could also see files beside it. */
+    async ways(p) { const [f] = (await look(p, 0)).l, one = (x) => !!x && (x.given || /[SM]/.test(x.perm)); if (!f) throw say('That file or folder is no longer there.', 404); let beside = false; for (let u = clean(p).slice(0, -1); u.length && !beside; u = u.slice(0, -1)) beside = one((await look(u.join('/'), 0)).l[0]); return { shared: beside || one(f), beside, edit: !f.perm || /W/.test(f.perm) }; },
+    /** The state of the file and who else has it open. Also says that this person is here. */
+    async peek({ path: p, beside }) {
+      const name = clean(p).pop(); if (beside && Date.now() - (touched.get(p) ?? 0) > 15e3) { touched.set(p, Date.now()); await touch(p).catch(() => {}); } const { l, now } = await look(beside ? upOf(p) : p, beside ? 1 : 0), f = l.find((x) => x.name === name && x.kind !== 'folder'); if (!f) throw say('That file is no longer there.', 404);
+      const people = l.filter((x) => x.name.startsWith(mark(p)) && now - x.time < HERE).map((x) => { const [, , id, ...n] = x.name.split('-'); return { id, name: Buffer.from(n.join('-'), 'base64url').toString() }; }).filter((x) => x.id !== self() && x.name).sort((a, b) => a.id.localeCompare(b.id)); return { etag: f.etag, people };
+    },
+    async here({ path: p, gone }) { touched.delete(p); return touch(p, gone); },
+    async sharees(q) { const d = await ocs(`sharees?itemType=file&perPage=8&lookup=false&search=${encodeURIComponent(String(q).slice(0, 80))}`), out = new Map(); for (const [k, group] of [['users', false], ['groups', true]]) for (const x of [...(d?.exact?.[k] ?? []), ...(d?.[k] ?? [])]) if (x.value?.shareWith && x.value.shareWith !== me.id) out.set(k + x.value.shareWith, { id: String(x.value.shareWith), name: String(x.label ?? x.value.shareWith), group }); return [...out.values()].slice(0, 8); },
+    async shares(p) { return (await ocs(`shares?path=${encodeURIComponent('/' + clean(p).join('/'))}`) ?? []).filter((s) => [0, 1].includes(+s.share_type)).map((s) => ({ id: String(s.id), name: String(s.share_with_displayname || s.share_with), edit: !!(+s.permissions & 2) })); },
+    /** Lets a person or group read and change this one file, and not pass it on. */
+    async share({ path: p, who, group }) { await ocs('shares', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ path: '/' + clean(p).join('/'), shareType: group ? '1' : '0', shareWith: String(who), permissions: '3' }).toString() }); return true; },
+    async unshare(id) { if (!/^\d+$/.test(id)) throw say('Unknown share.'); await ocs('shares/' + id, { method: 'DELETE' }); return true; },
     /** Opens the server's own sign-in page in the browser and waits until it is done there. */
     async start(where) {
       const mine = ++turn, server = address(where); let r = await go(`${server}/index.php/login/v2`, { method: 'POST' }); const j = r.ok ? await r.json().catch(() => null) : (r.body?.cancel(), null), flow = /\/login\/v2\/flow\/([\w-]{20,300})$/.exec(j?.login ?? '')?.[1], token = j?.poll?.token;

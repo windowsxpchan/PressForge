@@ -8,6 +8,7 @@ import { initToolbar, order, groupSel, ungroupSel, remove, duplicate, align, lin
 import { initPanels, show, thumb, setUnit, addFiles, creditText, wordArtDialog, replaceSelected } from './panels.js';
 import { startScreen } from './start.js';
 import './lively.js';
+import { peopleBar, together } from './together.js';
 import { fontsIn, keptFonts, fontsReady } from './gfonts.js';
 import { keeping } from './relate.js';
 import { watchUpdates, updateRows } from './update.js';
@@ -29,11 +30,11 @@ const tryIt = (fn) => async (...a) => { try { return await fn(...a); } catch (e)
 // ---- header ------------------------------------------------------------------------------------
 const bUndo = btn('undo', 'Undo (Ctrl+Z)', () => undo()), bRedo = btn('redo', 'Redo (Ctrl+Y)', () => undo(1)), titleBox = $('#title');
 $('#quick').append(btn('save', 'Save (Ctrl+S)', () => doSave()), bUndo, bRedo);
-$('#right').append(btn('print', 'Print (Ctrl+P)', () => exportDialog('pdf')), btn('settings', 'Settings (Ctrl+,)', () => settings()), h('button', { type: 'button', class: 'share', onclick: () => exportDialog() }, h('span', { class: 'keep' }, 'Export')));
+$('#right').append(peopleBar(), btn('print', 'Print (Ctrl+P)', () => exportDialog('pdf')), btn('settings', 'Settings (Ctrl+,)', () => settings()), h('button', { type: 'button', class: 'share', onclick: () => exportDialog() }, h('span', { class: 'keep' }, 'Export')));
 titleBox.addEventListener('change', () => { app.doc.title = titleBox.value.trim() || 'Untitled design'; titleBox.value = app.doc.title; commit(); }); titleBox.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') titleBox.blur(); });
 $('#bMenu').addEventListener('click', (e) => pop(e.currentTarget, menu([
   { label: 'New…', icon: 'file-new', key: 'Ctrl+N', run: () => startScreen() }, { label: 'Open…', icon: 'open', key: 'Ctrl+O', run: doOpen }, '-',
-  { label: 'Save', icon: 'save', key: 'Ctrl+S', run: () => doSave() }, { label: 'Save as…', icon: 'save-copy', key: 'Ctrl+Shift+S', run: () => doSave(true) }, cloudReady() && { label: 'Save to Nextcloud…', icon: 'cloud', run: () => saveToCloud() }, { label: 'Save as .pub…', icon: 'save-copy', disabled: !!app.doc?.page.infinite, run: savePub }, { label: 'Export…', icon: 'download', key: 'Ctrl+E', run: () => exportDialog() }, { label: 'Print…', icon: 'print', key: 'Ctrl+P', run: () => exportDialog('pdf') }, '-',
+  { label: 'Save', icon: 'save', key: 'Ctrl+S', run: () => doSave() }, { label: 'Save as…', icon: 'save-copy', key: 'Ctrl+Shift+S', run: () => doSave(true) }, cloudReady() && { label: 'Save to Nextcloud…', icon: 'cloud', run: () => saveToCloud() }, cloudReady() && { label: 'Work together…', icon: 'people', run: () => together() }, { label: 'Save as .pub…', icon: 'save-copy', disabled: !!app.doc?.page.infinite, run: savePub }, { label: 'Export…', icon: 'download', key: 'Ctrl+E', run: () => exportDialog() }, { label: 'Print…', icon: 'print', key: 'Ctrl+P', run: () => exportDialog('pdf') }, '-',
   { label: prefs.rulers ? 'Hide rulers' : 'Show rulers', run: () => setPref('rulers', !prefs.rulers) }, { label: 'Settings…', icon: 'settings', key: 'Ctrl+,', run: () => settings() }, { label: 'Keyboard shortcuts', icon: 'keyboard', run: () => settings('keys') }, { label: 'About PressForge', icon: 'info', run: () => settings('about') },
 ])));
 function header() { if (document.activeElement !== titleBox) titleBox.value = app.doc.title; bUndo.disabled = !canUndo(); bRedo.disabled = !canRedo(); $('#state').textContent = app.dirty ? (app.handle ? 'Changes not saved yet' : 'Not saved to a file yet') : app.savedAt ? (app.savedBy === 'auto' ? `Saved automatically at ${new Date(app.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Saved') : ''; $('#state').classList.toggle('dirty', app.dirty); document.title = (app.dirty ? '• ' : '') + app.doc.title + ' - PressForge'; desk?.setDirty(app.dirty); }

@@ -139,6 +139,7 @@ function down(e) {
   if (app.editor) { if (app.editor.host.contains(e.target)) return; if (!handle) { const inside = elOf(app.editor.id)?.contains(e.target); if (inside && app.editor.cell === null) { e.preventDefault(); return; } } app.editor.stop(); }
   document.activeElement?.blur?.(); if (e.button === 2) return; e.preventDefault(); stage.setPointerCapture(e.pointerId);
   const base = { px: e.clientX, py: e.clientY, at: toWorld(e), moved: false };
+  app.hold = true;
   if (space || e.button === 1) drag = { ...base, kind: 'pan', vx: app.view.x, vy: app.view.y };
   else if (handle) drag = { ...base, ...startHandle(handle, e) };
   else {
@@ -210,7 +211,7 @@ function moveLine(e, d) {
 function duplicateFor(d) { d.items = d.items.filter((i) => !i.along).map((i) => { const c = copyObject(i.o, app.doc, app.doc), f = find(i.o.id); f.list.splice(f.list.indexOf(i.o) + 1, 0, c); return { ...i, o: c }; }); app.sel = new Set(d.items.map((i) => i.o.id)); d.full = true; }
 function tip(e, text) { let t = $('#tip'); if (!t) stage.append((t = h('div', { id: 'tip' }))); const r = stage.getBoundingClientRect(); t.textContent = text; vars(t, { left: e.clientX - r.left + 14 + 'px', top: e.clientY - r.top + 16 + 'px' }); }
 function finish(e) {
-  const d = drag; drag = null; snapLines = []; $('#tip')?.remove(); if (!d) return;
+  const d = drag; drag = null; app.hold = false; snapLines = []; $('#tip')?.remove(); if (!d) return;
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
   if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
