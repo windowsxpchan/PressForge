@@ -23,7 +23,7 @@
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
-- **Yours to set up.** Light or dark, six accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
+- **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
 
 | Templates | WordArt |
