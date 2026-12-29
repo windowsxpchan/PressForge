@@ -2,6 +2,7 @@
  * for older files a change is either mapped onto bytes that already exist or reported as not saved.
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+import { trackingOf } from './tracking.js';
 import { importPub, EMU } from './import.js';
 import { writeCfb, readCfb } from './cfb.js';
 import { buildStructure } from './build.js';
@@ -118,7 +119,8 @@ export async function exportPub(original, doc) {
       if ((r.sup || 0) !== (b.sup || 0)) set[0x0f] = [0x0f, 0x12, ...(r.sup ? [r.sup > 0 ? 1 : 2, 1] : [0, 0])];
       if (r.color !== b.color) { if (modern) { const n = u32le(colour(r.color)); set[0x2e] = [0x2e, 0x22, ...n]; set[0x44] = [0x44, 0x8a, ...u32le(10), 0, 0x22, ...n]; } else say.add('a text colour'); }
       if (r.font !== b.font) { const f = modern ? fontRef(r.font) : fontBlock(r.font); if (f) set[0x24] = f; else say.add(`the font "${r.font}" (only fonts already used in the file can be kept)`); }
-      for (const [key, t] of [['highlight', 'text highlighting'], ['strike', 'strikethrough'], ['spacing', 'letter spacing']]) if (r[key]) say.add(t);
+      for (const [key, t] of [['highlight', 'text highlighting'], ['strike', 'strikethrough']]) if (r[key]) say.add(t);
+      const wide = r.spacing ? trackingOf(r) : 1000; if (Math.abs(wide - (b.spacing ? trackingOf(b) : 1000)) > 1) { if (modern) set[0x1f] = [0x1f, 0x1a, wide & 255, wide >> 8]; else say.add('letter spacing'); }
       return Object.keys(set).length ? patchBlob(blob, set) : blob;
     };
     const langOf = q.chars.find((c) => c.props.lang)?.props.lang ?? 0x409;

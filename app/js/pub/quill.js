@@ -26,6 +26,7 @@ export function charProps(bin, list) {
       case 0x13: s.smallCaps = flag(b); break;
       case 0x14: s.caps = flag(b); break;
       case 0x1e: s.u = b.value & 0xff; break;
+      case 0x1f: s.track = b.value & 0xffff; break;
       case 0x20: s.scale = b.value / 10; break;
       case 0x2e: s.colorIndex = b.value; break;
       case 0x44: { const c = kids(bin, b).find((k) => k.id === 0); if (c) s.colorIndex = c.value; break; }

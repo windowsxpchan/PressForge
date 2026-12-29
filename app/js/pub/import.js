@@ -1,6 +1,7 @@
 /* Publisher .pub -> PressForge document. Ported from libmspub (MSPUBParser, 2k and 97 variants, MSPUBCollector).
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+import { spacingOf } from './tracking.js';
 import { readCfb, isCfb } from './cfb.js';
 import { Bin, block, blocks, kids, record, CONTAINER } from './blocks.js';
 import { readQuill } from './quill.js';
@@ -498,6 +499,7 @@ function buildStories(ctx, col) {
     const m = { ...def, ...own }, r = { font: q.fonts[m.fontIndex] ?? q.fonts[0] ?? 'Times New Roman', size: Math.round((m.size ?? 10) * 100) / 100, color: colorAt(m.colorIndex) ?? '#000000' };
     for (const k of ['b', 'i', 'smallCaps', 'caps', 'outline', 'shadow']) if (m[k]) r[k] = true;
     if (m.u) r.u = m.u; if (m.sup) r.sup = m.sup; if (m.scale && m.scale !== 100) r.scale = m.scale; if (m.lang) r.lang = m.lang;
+    if (m.track && m.track !== 1000) r.spacing = spacingOf(m.track, r);
     return r;
   };
   ctx.styleOf = (k, style) => runStyle(q.chars[k]?.props, q.charDefaults[style ?? 0] ?? {});
