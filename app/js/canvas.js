@@ -8,6 +8,7 @@ import { h, $, icon } from './dom.js';
 import { exportArea } from './files.js';
 import { prefs, moves } from './settings.js';
 import { followers, capture, follow, rowOf, reorder } from './relate.js';
+import { drawPoints, pointsDown, pointsDouble } from './points.js';
 
 const D = Math.PI / 180;
 let stage, world, over, hud, rulers = [], pageEl = null, drag = null, snapLines = [], space = false, queued = false;
@@ -106,7 +107,7 @@ const pageBounds = (id) => { const b = worldBox(id); return bounds({ x: b.cx - b
 export function overlay() {
   if (!over) return; over.textContent = ''; const objs = app.doc ? selected() : [], v = app.view, sx = (x) => x * v.z + v.x, sy = (y) => y * v.z + v.y;
   for (const l of snapLines) over.append(h('div', { class: 'snap', style: l.v ? `left:${sx(l.at)}px;top:0;bottom:0;width:1px` : `top:${sy(l.at)}px;left:0;right:0;height:1px` }));
-  hud.hidden = true; if (!objs.length) { hudFor = ''; return; }
+  hud.hidden = true; if (app.nodes) { hudFor = ''; return drawPoints(over); } if (!objs.length) { hudFor = ''; return; }
   const multi = objs.length > 1, locked = objs.some((o) => o.locked); let frame;
   if (multi) { const u = union(objs.map((o) => pageBounds(o.id))); objs.forEach((o) => box(worldBox(o.id), 'thin')); tied(objs); frame = box({ cx: u.x + u.w / 2, cy: u.y + u.h / 2, w: u.w, h: u.h, rot: 0 }); if (!locked) handles(frame, ['nw', 'ne', 'se', 'sw']); }
   else {
@@ -132,21 +133,21 @@ function hit(e, deep = false) {
   if (deep) return best.at(-1); return best.find((id) => app.sel.has(id)) ?? best[0];
 }
 function near(o, x, y, t) { const [dx, dy] = rot(x - o.x - o.w / 2, y - o.y - o.h / 2, -(o.rot ?? 0)); if (Math.abs(dx) > o.w / 2 + t || Math.abs(dy) > o.h / 2 + t) return false; if (!isLine(o)) return true; const s = !!o.flipH === !!o.flipV ? 1 : -1, l = Math.hypot(o.w, o.h) || 1; return Math.abs(dx * o.h * s - dy * o.w) / l < t; }
-function hover(e) { if (drag) return; stage.style.cursor = space ? 'grab' : hit(e) ? 'move' : ''; }
+function hover(e) { if (drag) return; if (app.nodes) { stage.style.cursor = space ? 'grab' : ''; return; } stage.style.cursor = space ? 'grab' : hit(e) ? 'move' : ''; }
 
 function down(e) {
   if (e.target.closest('#hud')) return; settleView(); const handle = e.target.dataset?.h, r = stage.getBoundingClientRect();
   if (app.editor) { if (app.editor.host.contains(e.target)) return; if (!handle) { const inside = elOf(app.editor.id)?.contains(e.target); if (inside && app.editor.cell === null) { e.preventDefault(); return; } } app.editor.stop(); }
-  document.activeElement?.blur?.(); if (e.button === 2) return; e.preventDefault(); stage.setPointerCapture(e.pointerId);
+  document.activeElement?.blur?.(); if (e.button === 2) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); if (app.nodes && !space && e.button !== 1 && pointsDown(e, stage)) return;
   const base = { px: e.clientX, py: e.clientY, at: toWorld(e), moved: false };
   app.hold = true;
   if (space || e.button === 1) drag = { ...base, kind: 'pan', vx: app.view.x, vy: app.view.y };
   else if (handle) drag = { ...base, ...startHandle(handle, e) };
   else {
-    const id = hit(e); if (!id) { if (!e.shiftKey) select([]); drag = { ...base, kind: 'marquee', keep: [...app.sel] }; }
+    const id = hit(e), prior = e.ctrlKey && !e.shiftKey ? [...app.sel] : null; if (!id) { if (!e.shiftKey && !e.ctrlKey) select([]); drag = { ...base, kind: 'marquee', keep: [...app.sel] }; }
     else {
       if (e.shiftKey) select(id, true); else if (!app.sel.has(id)) select(id); const objs = selected().filter((o) => !o.locked);
-      drag = { ...base, kind: 'move', items: objs.map((o) => ({ o, x: o.x, y: o.y, path: find(o.id).path })), box: objs.length ? union(objs.map((o) => pageBounds(o.id))) : null, copy: e.altKey };
+      drag = { ...base, kind: 'move', prior, hit: id, items: objs.map((o) => ({ o, x: o.x, y: o.y, path: find(o.id).path })), box: objs.length ? union(objs.map((o) => pageBounds(o.id))) : null, copy: e.altKey };
       // What belongs to the things being dragged goes along.
       if (!e.altKey && drag.items.every((i) => !i.path.length)) { const ids = new Set(objs.map((o) => o.id)); drag.row = objs.length === 1 ? rowOf(objs[0]) : null; for (const o of objs) for (const f of followers(o, page().objects, ids)) { ids.add(f.o.id); drag.items.push({ o: f.o, x: f.o.x, y: f.o.y, path: [], along: true }); } }
       if (drag.items.some((i) => i.o.frame !== undefined || i.o.wrap)) drag.full = true;
@@ -213,6 +214,7 @@ function tip(e, text) { let t = $('#tip'); if (!t) stage.append((t = h('div', { 
 function finish(e) {
   const d = drag; drag = null; app.hold = false; snapLines = []; $('#tip')?.remove(); if (!d) return;
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
+  if (!d.moved && d.prior) { app.sel = new Set(d.prior); select(d.hit, true); return; } // Ctrl+click adds to the selection or takes away
   if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
@@ -237,7 +239,7 @@ function wheel(e) {
 
 export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
 function dbl(e) {
-  if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; select(id);
+  if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; select(id);
   if (o.type === 'table') { const c = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-cell]')).find(Boolean); if (c) { edit(id, +c.dataset.cell); caretAt(e); } }
   else if (o.story) { edit(id); caretAt(e); } else if (o.type === 'image') { app.cropping = app.cropping === id ? null : id; emit('select-soft'); overlay(); }
   else if (o.type === 'shape' && !isLine(o)) { const s = uid('s'); app.doc.stories[s] = { paras: [{ align: 'center', runs: [{ t: '', font: 'Segoe UI', size: Math.max(6, Math.round(Math.min(o.w, o.h) / 6)), color: dark(o.fill) ? '#ffffff' : '#17181f' }] }] }; o.story = s; o.inset = [3, 3, 3, 3]; o.valign = 'middle'; draw(); edit(id); }

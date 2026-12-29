@@ -107,14 +107,21 @@ export function group(objs) {
 }
 /** Children of a group placed back on the page, keeping their look under the group's rotation and flips. */
 export function ungroup(g) {
-  const a = ((g.rot ?? 0) * Math.PI) / 180, cx = g.x + g.w / 2, cy = g.y + g.h / 2;
-  return g.children.map((c) => {
-    const o = clone(c); let dx = c.x + c.w / 2 - g.w / 2, dy = c.y + c.h / 2 - g.h / 2, rot = c.rot ?? 0;
+  return g.children.map((c) => outOf(g, clone(c)));
+}
+/** Moves one member's place from inside a group to where the group is. */
+export function outOf(g, o) {
+    const a = ((g.rot ?? 0) * Math.PI) / 180, cx = g.x + g.w / 2, cy = g.y + g.h / 2, c = { x: o.x, y: o.y, w: o.w, h: o.h, rot: o.rot }; let dx = c.x + c.w / 2 - g.w / 2, dy = c.y + c.h / 2 - g.h / 2, rot = c.rot ?? 0;
     if (g.flipH) { dx = -dx; o.flipH = !o.flipH; rot = -rot; }
     if (g.flipV) { dy = -dy; o.flipV = !o.flipV; rot = -rot; }
     o.x = cx + dx * Math.cos(a) - dy * Math.sin(a) - c.w / 2; o.y = cy + dx * Math.sin(a) + dy * Math.cos(a) - c.h / 2;
     o.rot = (((rot + (g.rot ?? 0)) % 360) + 360) % 360; return o;
-  });
+}
+/** The way back: gives `o` a place inside a group without it moving on the page. */
+export function into(g, o) {
+  const a = (-(g.rot ?? 0) * Math.PI) / 180, x = o.x + o.w / 2 - g.x - g.w / 2, y = o.y + o.h / 2 - g.y - g.h / 2; let dx = x * Math.cos(a) - y * Math.sin(a), dy = x * Math.sin(a) + y * Math.cos(a), rot = (o.rot ?? 0) - (g.rot ?? 0);
+  if (g.flipV) { dy = -dy; o.flipV = !o.flipV; rot = -rot; } if (g.flipH) { dx = -dx; o.flipH = !o.flipH; rot = -rot; }
+  o.x = g.w / 2 + dx - o.w / 2; o.y = g.h / 2 + dy - o.h / 2; o.rot = ((rot % 360) + 360) % 360; return o;
 }
 export const plain = (paras) => paras.map((p) => p.runs.map((r) => r.t).join('')).join('\n');
 export function nameOf(doc, o) {
