@@ -2,6 +2,7 @@
 import { textHeight } from './render.js';
 import { newPage } from './model.js';
 import { collections } from './template-sets.js';
+import { socials } from './template-social.js';
 import { kit, blend, monthName, calYear } from './template-kit.js';
 
 const mm = 72 / 25.4, A4 = [210 * mm, 297 * mm], A4L = [297 * mm, 210 * mm], A5 = [148 * mm, 210 * mm], CARD = [252, 144], CARDV = [144, 252], INV = [360, 504], POST = [1296, 1728], PCARD = [432, 288], SQ = [810, 810], STORY = [810, 1440], WIDE = [1440, 810], BANNER = [1728, 576], TICKET = [504, 180];
@@ -93,7 +94,7 @@ const D = [
   ['Social and screen', 'Title slide', WIDE, (k) => { k.r(RED, 0, 0, 0.03, 1); k.t('Presentation title', 11, 0.09, 0.32, 0.82, 0.17, { b: true }); k.t('A short line that says what this is about', 5, 0.09, 0.52, 0.8, 0.1, { color: GREY }); k.hl(SUN, 0.09, 0.67, 0.1, 0.9); k.t('Your name, date', 3.8, 0.09, 0.73, 0.8, 0.08); }],
   ['Social and screen', 'Shop banner', BANNER, (k) => { k.q(60, SUN, 0.84, 0.5, 0.86); k.t('20%\noff', 17, 0.74, 0.24, 0.2, 0.52, { font: B, align: 'center', valign: 'middle', sp: 0.85 }); k.wa('Offset', 'GRAND OPENING', 0.04, 0.18, 0.64, 0.38, { fill: { type: 'solid', color: W, alpha: 1 } }); k.t('This Saturday from 9 am. Come and say hello.', 9, 0.04, 0.68, 0.64, 0.18, { color: W, b: true }); return RED; }],
 ];
-export const TEMPLATES = [...D.map(([group, name, size, make, pages = 1]) => ({ group, name, size, make, pages, words: '' })), ...collections()];
+export const TEMPLATES = [...D.map(([group, name, size, make, pages = 1]) => ({ group, name, size, make, pages, words: '' })), ...socials(), ...collections()];
 for (const t of TEMPLATES) t.words = `${t.name} ${t.group} ${t.words}`.toLowerCase();
 /** Templates whose name, wording, colours or kind contain every word typed. */
 export const search = (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (t, x) => t.words.includes(x) || (x.length > 3 && x.endsWith('s') && t.words.includes(x.slice(0, -1))); return TEMPLATES.filter((t) => w.every((x) => hit(t, x))); };
