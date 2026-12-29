@@ -21,7 +21,7 @@ Known differences:
 
 ## Saving
 
-"Save" writes a `.pforge` file: a ZIP with JSON, the pictures, the version history and the untouched original .pub. Everything is kept.
+"Save" writes a `.pforge` file: a ZIP with JSON, the pictures, the version history and the untouched original .pub. Everything is kept, including pictures in the media gallery that are not on a page. A gallery holds up to 1 GB.
 
 "Save as .pub" works for files from Publisher 2002 and later, and for designs started in PressForge. It writes real Publisher records and leaves everything you did not change as it was:
 
@@ -36,6 +36,7 @@ After writing, PressForge opens the new file again and compares every page, obje
 What a .pub does not get yet. The save window lists each case before you save:
 
 - hyperlinks in new text (the words stay)
+- pictures in the media gallery that are not on any page
 - transparency of a whole object, soft shadow edges and picture effects
 - hidden layers (they become visible), highlighting, strikethrough and letter spacing
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back

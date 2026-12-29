@@ -1,5 +1,6 @@
 /* The work area: view, selection, moving, scaling, rotating, cropping and snapping. SPDX-License-Identifier: AGPL-3.0-only */
-import { app, page, find, selected, select, commit, emit, on, urlOf, addImage, clone, framesOf } from './state.js';
+import { app, page, find, selected, select, commit, emit, on, urlOf, clone, framesOf } from './state.js';
+import { addMedia, placeMedia } from './media.js';
 import { renderPage } from './render.js';
 import { TextEditor, growText } from './text.js';
 import { scaleContent, bounds, union, copyObject, uid } from './model.js';
@@ -241,10 +242,10 @@ function caretAt(e) { const p = document.caretPositionFromPoint?.(e.clientX, e.c
 
 /** Adds objects to the page, selects them and records the step. */
 export function insert(objs, { editText = false } = {}) { app.editor?.stop(); objs = [].concat(objs); page().objects.push(...objs); commit(); select(objs.map((o) => o.id)); if (moves() && objs.length < 30) for (const o of objs) elOf(o.id)?.animate({ opacity: [0, 1], scale: [0.9, 1] }, { duration: 260, easing: 'cubic-bezier(.34,1.45,.5,1)' }); if (editText && objs.length === 1) edit(objs[0].id, null, true); }
-export async function insertImage(data, mime, { at = null, name, credit } = {}) {
-  const url = URL.createObjectURL(new Blob([data], { type: mime })), im = new Image(); im.src = url; try { await im.decode(); } catch { URL.revokeObjectURL(url); throw new Error('That picture could not be read.'); } const nw = im.naturalWidth || 300, nh = im.naturalHeight || 300; URL.revokeObjectURL(url);
-  const id = addImage(data, mime, { name, w: nw, h: nh, ...(credit && { credit }) }), B = baseSize(), k = Math.min((B.w * 0.5) / nw, (B.h * 0.5) / nh), [cx, cy] = at ?? viewCentre(), w = nw * k, hh = nh * k; insert({ id: uid(), type: 'image', rot: 0, shape: 1, fill: null, line: null, img: id, x: cx - w / 2, y: cy - hh / 2, w, h: hh, ...(name && { name }) }); return id;
-}
+/** The size of a picture in pixels. Throws when it cannot be shown. */
+export async function measure(data, mime) { const url = URL.createObjectURL(new Blob([data], { type: mime })), im = new Image(); im.src = url; try { await im.decode(); return { w: im.naturalWidth || 300, h: im.naturalHeight || 300 }; } catch { throw new Error('That picture could not be read.'); } finally { URL.revokeObjectURL(url); } }
+/** Puts a picture in the gallery and on the page. */
+export async function insertImage(data, mime, { at = null, name, credit } = {}) { return placeMedia(await addMedia(data, mime, { name, credit }), at); }
 /** Export areas for a canvas without edges: what is selected, or what the window shows. */
 export function selectionArea() { const u = union(selected().map((o) => { const w = worldBox(o.id); return bounds({ x: w.cx - w.w / 2, y: w.cy - w.h / 2, w: w.w, h: w.h, rot: w.rot }); })); return u; }
 export function viewArea() { const v = app.view; return { x: -v.x / v.z, y: -v.y / v.z, w: stage.clientWidth / v.z, h: stage.clientHeight / v.z }; }

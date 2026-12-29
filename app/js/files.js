@@ -18,7 +18,7 @@ const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').
 // ---- .pforge: a ZIP with JSON, pictures, revisions and (if any) the original .pub --------------
 export async function packDoc(doc = app.doc, original = app.original) {
   const files = { mimetype: MEDIA }, images = {}, used = JSON.stringify([doc, doc.revisions.map((r) => r.data)], (k, v) => (k === 'images' ? undefined : v));
-  for (const [id, im] of Object.entries(doc.images)) { if (!used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
+  for (const [id, im] of Object.entries(doc.images)) { if (!(im.media && !im.gone) && !used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
   files['document.json'] = JSON.stringify({ ...doc, images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
   for (const r of doc.revisions) files[`revisions/${r.id}.json`] = r.data;
   if (original) files['original.pub'] = original;
@@ -119,7 +119,7 @@ let timer = null, last = '';
 export function autosave() {
   if (app.embed) return; clearTimeout(timer);
   timer = setTimeout(async () => {
-    const snap = snapshot(); if (snap === last) return;
+    const snap = snapshot() + Object.entries(app.doc.images).map(([id, i]) => (i.media && !i.gone ? id + i.name : '')).join(); if (snap === last) return;
     try { const doc = app.doc, file = await packDoc(), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / exportArea(doc.pages[0]).w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); last = snap; emit('autosaved'); } catch (e) { console.warn('Recovery copy failed', e); emit('autosave-failed'); }
   }, 1500);
 }

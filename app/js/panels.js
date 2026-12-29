@@ -14,16 +14,19 @@ import { slider } from './lively.js';
 import { swatches, fontList } from './toolbar.js';
 import { createPanel } from './create.js';
 import { brandPanel } from './brand.js';
+import { mediaPanel, importMedia, isPicture, replaceDialog } from './media.js';
 
-export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['create', 'Create', 'wand'], ['uploads', 'Uploads', 'upload'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
+export const PANELS = [['templates', 'Templates', 'template'], ['elements', 'Elements', 'shapes'], ['text', 'Text', 'type'], ['clipart', 'Clipart', 'clipart'], ['create', 'Create', 'wand'], ['media', 'Media', 'picture'], ['brand', 'Brand', 'brand'], ['layers', 'Layers', 'layers'], ['design', 'Design', 'palette'], ['history', 'History', 'history']];
 let side, cur = 'elements'; const kept = {};
 export function initPanels() {
-  side = $('#side'); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
-  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; show(cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || (n !== 'select' && ['design', 'uploads'].includes(cur))) queueMicrotask(redrawPanel); }); on('revisions', () => cur === 'history' && redrawPanel());
+  side = $('#side');
+  // Files dropped on the panel only join the gallery; on the canvas they also land on the page.
+  side.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; side.classList.add('drop'); }); side.addEventListener('dragleave', (e) => { if (!side.contains(e.relatedTarget)) side.classList.remove('drop'); }); side.addEventListener('drop', (e) => { side.classList.remove('drop'); const f = [...e.dataTransfer.files]; if (!f.length) return; e.preventDefault(); if (cur !== 'media') show('media'); importMedia(f); }); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
+  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; delete kept.media; show(cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || (n !== 'select' && ['design', 'media'].includes(cur))) queueMicrotask(redrawPanel); }); on('revisions', () => cur === 'history' && redrawPanel());
 }
 export function show(id) { side.hidden = !id; if (id) cur = id; for (const b of $('#rail').children) b.classList.toggle('on', !!id && b.dataset.p === id); const on = $('#rail .on'), blob = $('#blob').style; blob.opacity = on ? 1 : 0; if (on) { blob.translate = `0 ${on.offsetTop}px`; blob.height = on.offsetHeight + 'px'; }
   document.body.style.setProperty('--left', id ? '432px' : '100px'); if (id) redrawPanel(); emit('layout'); }
-function redrawPanel() { if (side.hidden || !app.doc || side.contains(document.activeElement) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) && cur !== 'clipart') return; const top = side.scrollTop, stay = side.dataset.p === cur; side.dataset.p = cur; const draw = () => side.replaceChildren(...[P[cur]()].flat().filter(Boolean)); if (stay && cur === 'layers') flip(side, '.layer', (e) => e.dataset.l, draw); else draw(); side.scrollTop = stay ? top : 0;
+function redrawPanel() { if (!side.hidden && app.doc && cur === 'media' && side.dataset.p === cur && kept.media) return kept.media.refresh(); if (side.hidden || !app.doc || side.contains(document.activeElement) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) && cur !== 'clipart') return; const top = side.scrollTop, stay = side.dataset.p === cur; side.dataset.p = cur; const draw = () => side.replaceChildren(...[P[cur]()].flat().filter(Boolean)); if (stay && cur === 'layers') flip(side, '.layer', (e) => e.dataset.l, draw); else draw(); side.scrollTop = stay ? top : 0;
   if (!stay && moves()) [...side.children].slice(0, 14).forEach((e, i) => e.animate({ opacity: [0, 1], translate: ['0 10px', '0 0'] }, { duration: 260, delay: i * 18, fill: 'backwards', easing: 'cubic-bezier(.2,.85,.25,1)' })); }
 const title = (t, ...x) => h('div', { class: 'ptitle' }, h('h2', {}, t), x), at = (w, hh) => { const [x, y] = viewCentre(); return { x: x - w / 2, y: y - hh / 2, w, h: hh }; };
 const thumb = (doc, pg, w) => { const inf = doc.page.infinite, k = w / (inf ? 595 : doc.page.w), e = renderPage(doc, pg, urlOf), b = h('div', { class: 'thumb', style: `width:${w}px;height:${(inf ? 421 : doc.page.h) * k}px` }); e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; b.append(e); return b; };
@@ -38,7 +41,7 @@ const P = {
   },
   elements() {
     return kept.elements ??= [title('Elements'), h('h3', {}, 'Lines'), h('div', { class: 'shapes' }, [[null, null], [null, 'triangle'], ['triangle', 'triangle'], ['oval', 'oval']].map(([a, b]) => h('button', { type: 'button', title: b ? 'Line with ends' : 'Line', onclick: () => { const B = baseSize(), w = B.w * 0.3; insert(newShape(20, { ...at(w, 0) }, { fill: null, line: { color: '#1b3a57', w: Math.max(0.75, Math.min(B.w, B.h) / 300), ...(a && { start: { type: a, w: 1, l: 1 } }), ...(b && { end: { type: b, w: 1, l: 1 } }) } })); } }, (() => { const s = h('span'); s.innerHTML = `<svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19H34"/>${a === 'triangle' ? '<path d="M10 13L4 19l6 6"/>' : ''}${b === 'triangle' ? '<path d="M28 13l6 6-6 6"/>' : ''}${a === 'oval' ? '<circle cx="5" cy="19" r="3" fill="currentColor"/><circle cx="33" cy="19" r="3" fill="currentColor"/>' : ''}</svg>`; return s; })()))),
-      ...SHAPES.flatMap(([n, l]) => [h('h3', {}, n), h('div', { class: 'shapes' }, l.map((k) => { const g = shapePath(k, null, null, 34, 34), b = h('button', { type: 'button', title: n + ' shape', onclick: () => { const B = baseSize(), s = Math.min(B.w, B.h) * 0.3; insert(newShape(k, at(s, s))); } }); b.innerHTML = `<svg width="38" height="38" viewBox="-2 -2 38 38">${g.d.split('\n').map((d) => `<path d="${d}" fill="${g.open ? 'none' : 'var(--shape)'}" fill-rule="evenodd" stroke="var(--text2)" stroke-width="${g.open ? 1.5 : 0.6}"/>`).join('')}</svg>`; return b; }))]), h('h3', {}, 'Table'), tablePicker()];
+      ...SHAPES.flatMap(([n, l]) => [h('h3', {}, n), h('div', { class: 'shapes' }, l.map((k) => shapeTile(k, n, () => { const B = baseSize(), s = Math.min(B.w, B.h) * 0.3; insert(newShape(k, at(s, s))); })))]), h('h3', {}, 'Table'), tablePicker()];
   },
   text() {
     const add = (t, k, s = {}) => { const B = baseSize(), size = Math.max(5, Math.round(Math.min(B.w, B.h) * k)), w = B.w * 0.6, ps = [para(t, { size, ...s }, { align: 'center' })], hh = textHeight(ps, w - 6) + 6; insert(newText(app.doc, ps, at(w, hh)), { editText: true }); };
@@ -47,10 +50,7 @@ const P = {
   },
   clipart() { return kept.clipart ??= clipartPanel(); },
   create() { return kept.create ??= createPanel(title); },
-  uploads() {
-    const list = Object.entries(app.doc.images).filter(([, i]) => !i.hidden && (i.w || i.mime === 'image/png' || i.mime === 'image/jpeg'));
-    return [title('Uploads'), h('button', { type: 'button', class: 'primary wide', onclick: async () => { const f = await pickFile('image/*'); if (f) addFiles([f]); } }, 'Upload a picture'), h('p', { class: 'note' }, 'You can also drop pictures anywhere on the canvas, or paste them.'), h('div', { class: 'pics' }, list.map(([id, i]) => h('button', { type: 'button', title: (i.name ?? 'Picture') + (i.credit ? ` by ${i.credit.creator}, ${i.credit.license}` : ''), onclick: () => insertImage(i.data, i.mime, { name: i.name, credit: i.credit }).catch((e) => toast(e.message)) }, h('img', { src: urlOf(id), alt: i.name ?? 'Picture', loading: 'lazy' })))), list.some(([, i]) => i.credit) && h('button', { type: 'button', class: 'plain wide', onclick: credits }, 'Picture credits')];
-  },
+  media() { return (kept.media ??= mediaPanel(credits)).parts; },
   brand() { return brandPanel({ redraw: redrawPanel, fontList, pickFile, insertImage }); },
   layers() {
     const list = page().objects, out = [], row = (o, sibs, depth) => {
@@ -123,13 +123,21 @@ export function wordArtDialog(o) {
   const styles = h('div', { class: 'styles' }, STYLES.flatMap(([, l]) => l).map((s) => styleTile(s, apply, 104, 48)));
   modal('WordArt', h('div', { class: 'stack wa' }, view, t, h('div', { class: 'warow' }, h('label', { class: 'field' }, h('span', {}, 'Font'), f), boldL, italL), h('h3', {}, 'Shape'), warps, h('h3', {}, 'Style'), styles), [{ label: 'Apply', primary: true, run: () => { const x = find(o.id)?.o; if (!x) return; for (const k of ['wordArt', 'shape', 'fill', 'line', 'shadow']) { if (n[k] === undefined) delete x[k]; else x[k] = n[k]; } commit(); } }, { label: 'Cancel' }], 'wadlg'); draw(); t.select();
 }
-export async function addFiles(files, where) { for (const f of files) { if (!f.type.startsWith('image/')) continue; try { await insertImage(new Uint8Array(await f.arrayBuffer()), f.type, { name: f.name, at: where }); } catch (e) { toast(e.message); } } }
+/** Pictures dropped or pasted on the canvas: each goes in the gallery and on the page. */
+export async function addFiles(files, where) { let bad = 0, n = 0; for (const f of files) { if (!isPicture(f)) { bad++; continue; } try { await insertImage(new Uint8Array(await f.arrayBuffer()), f.type || 'image/png', { name: f.name, at: where && where.map((v) => v + 14 * n) }); n++; } catch { bad++; } } if (bad) toast(bad > 1 ? `${bad} files could not be read as pictures.` : 'That file could not be read as a picture.'); }
+/** The parts of the side panels that the Replace window shows again. */
+export const replaceSelected = () => replaceDialog({
+  clipart: (put) => clipartPanel(put).slice(1),
+  shapes: (pick) => SHAPES.flatMap(([n, l]) => [h('h3', {}, n), h('div', { class: 'shapes' }, l.map((k) => shapeTile(k, n, pick)))]),
+  styles: (pick) => STYLES.flatMap(([n, l]) => [h('h3', {}, 'WordArt: ' + n.toLowerCase()), h('div', { class: 'combos' }, l.map((s) => styleTile(s, pick)))]),
+});
+function shapeTile(k, n, pick) { const g = shapePath(k, null, null, 34, 34), b = h('button', { type: 'button', title: n + ' shape', 'data-k': k, onclick: () => pick(k) }); b.innerHTML = `<svg width="38" height="38" viewBox="-2 -2 38 38">${g.d.split('\n').map((d) => `<path d="${d}" fill="${g.open ? 'none' : 'var(--shape)'}" fill-rule="evenodd" stroke="var(--text2)" stroke-width="${g.open ? 1.5 : 0.6}"/>`).join('')}</svg>`; return b; }
 export function creditText() { const used = JSON.stringify([app.doc.pages, app.doc.masters]); return Object.entries(app.doc.images).filter(([id, i]) => i.credit && used.includes(id)).map(([, i]) => `"${i.name}" by ${i.credit.creator}, ${i.credit.license}, ${i.credit.source}`); }
 function credits() { const l = creditText(); modal('Picture credits', [h('p', { class: 'note' }, 'Most free licences ask you to name the maker. Copy these lines into your design or beside it.'), h('textarea', { rows: '8', readonly: true, class: 'wide', 'aria-label': 'Credits' }, l.join('\n') || 'No online pictures are used on your pages.')], [{ label: 'Copy', primary: true, run: async () => { try { await navigator.clipboard.writeText(l.join('\n')); toast('Credits copied.'); } catch { return false; } } }, { label: 'Close' }]); }
 function rename(el, o) { const i = h('input', { type: 'text', value: nameOf(app.doc, o), 'aria-label': 'Layer name', onclick: (e) => e.stopPropagation(), onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { i.value = nameOf(app.doc, o); i.blur(); } }, onblur: () => { const v = i.value.trim(); if (v && v !== nameOf(app.doc, o)) { o.name = v; commit(); } setTimeout(redrawPanel); } }); el.replaceChildren(i); i.select(); }
 
 const TOPICS = ['Flowers', 'Balloons', 'Animals', 'Food', 'Birthday', 'Christmas', 'Hearts', 'Music', 'Frames', 'Travel', 'Sports', 'Stars'], ONE = { Flowers: 'flower', Balloons: 'balloon', Animals: 'animal', Hearts: 'heart', Frames: 'frame', Sports: 'sport', Stars: 'star' };
-function clipartPanel() {
+function clipartPanel(put = insertImage) {
   let src = 'all', pg = 1, ctl = null, q = '', loading = false, more = false; const grid = h('div', { class: 'pics clip' }), msg = h('p', { class: 'note', role: 'status' }, 'Your search words are sent to the libraries you pick.'), end = h('div', { class: 'clipend' });
   const box = h('input', { type: 'search', placeholder: 'Search thousands of pictures', 'aria-label': 'Search clipart', onkeydown: (e) => { if (e.key === 'Enter') start(box.value); }, oninput: () => { if (!box.value) home(); } });
   const topics = h('div', { class: 'cats' }, TOPICS.map((t, i) => h('button', { type: 'button', class: 'cat', 'data-c': String(i % 5), style: `--i:${i}`, onclick: () => { box.value = t; start(ONE[t] ?? t.toLowerCase()); } }, t)));
@@ -144,7 +152,7 @@ function clipartPanel() {
     loading = false; if (more && end.isConnected && end.getBoundingClientRect().top < innerHeight + 200) run(true);
   }
   new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) run(true); }, { rootMargin: '500px' }).observe(end);
-  const card = (r, i) => { const b = h('button', { type: 'button', style: `--i:${i % 24}`, title: `${r.title}\nby ${r.creator} · ${r.license}`, onclick: async () => { if (b.classList.contains('busy')) return; b.classList.add('busy'); try { await insertImage(await fetchPng(r), 'image/png', { name: r.title, credit: { creator: r.creator, license: r.license, licenseUrl: r.licenseUrl, source: r.source } }); } catch (e) { toast(e.message); } b.classList.remove('busy'); } }, h('img', { src: r.thumb, alt: r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: () => b.remove() }), h('small', {}, r.license)); return b; };
+  const card = (r, i) => { const b = h('button', { type: 'button', style: `--i:${i % 24}`, title: `${r.title}\nby ${r.creator} · ${r.license}`, onclick: async () => { if (b.classList.contains('busy')) return; b.classList.add('busy'); try { await put(await fetchPng(r), 'image/png', { name: r.title, credit: { creator: r.creator, license: r.license, licenseUrl: r.licenseUrl, source: r.source } }); } catch (e) { toast(e.message); } b.classList.remove('busy'); } }, h('img', { src: r.thumb, alt: r.title, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: () => b.remove() }), h('small', {}, r.license)); return b; };
   const pick = h('div', { class: 'chips' }, Object.entries(SOURCES).map(([k, s]) => h('button', { type: 'button', 'data-k': k, title: s.name, 'aria-pressed': String(k === src), onclick: () => { src = k; for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); if (q) run(false); } }, s.name.split(':')[0])));
   return [title('Clipart'), h('div', { class: 'linkrow' }, box, h('button', { type: 'button', class: 'primary', onclick: () => start(box.value) }, 'Search')), pick, msg, topics, grid, end];
 }

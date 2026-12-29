@@ -20,6 +20,9 @@ const urls = new Map();
 export function urlOf(id) { const im = app.doc?.images[id]; if (!im) return null; let u = urls.get(im); if (!u) urls.set(im, (u = URL.createObjectURL(new Blob([im.data], { type: im.mime })))); return u; }
 export function addImage(data, mime, extra = {}) { const id = uid('im'); app.doc.images[id] = { mime, data, ...extra }; return id; }
 
+/** Notes a change that undo does not cover, such as a new picture in the gallery. */
+export function touched() { app.dirty = true; emit('change'); }
+
 // ---- undo ------------------------------------------------------------------------------------
 let stack = [], at = -1;
 /** Pictures and revisions live outside snapshots, so undo stays small and can never lose them. */

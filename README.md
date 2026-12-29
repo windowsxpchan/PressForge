@@ -27,6 +27,8 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 - **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
+- **A media gallery for each design.** Import your own pictures or a whole folder, and use them when you like. They are kept in the `.pforge` file, even before they are on a page.
+- **Replace anything.** Right-click an item and swap it for a picture, clipart, a shape, text or WordArt. It keeps its place, angle and layer.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
 - **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
 - **Background remover and effects.** Cut the subject out of a picture, or blur, darken or recolour what is behind it. Add an outline or a shadow. It all runs on your own computer, brushes fix what it misses, and the original can always come back.
@@ -37,6 +39,10 @@ Make flyers, cards, calendars and posters, with free tools that run on your own 
 | Pictures from words | Background effects |
 |---|---|
 | ![The Create panel with three pictures it drew, one of them on the page](docs/images/create.png) | ![The background window with a new background colour and an outline around a robot](docs/images/effects.png) |
+
+| Media gallery | Replace anything |
+|---|---|
+| ![The Media panel with imported pictures, one of them on the page](docs/images/media.png) | ![The Replace window with pictures from the gallery](docs/images/replace.png) |
 
 | Templates | WordArt |
 |---|---|

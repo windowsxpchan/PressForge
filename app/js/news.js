@@ -4,12 +4,14 @@ import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.7';
+export const EDITION = '0.8';
 const KEY = 'pf-news', desk = () => !!window.pressforgeDesktop?.create;
 const CARDS = [
+  ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
+  ['select-all', 'Swap anything', 'Right-click an item and choose Replace with. It keeps its place.', 'Browse templates', { panel: 'templates' }],
   ['wand', 'Describe it, get a picture', 'Type what you want and PressForge draws it on this computer.', 'Create a picture', { panel: 'create' }, desk],
   ['open', 'Open Illustrator files', 'Shapes, words and pictures from .ai files stay editable.', 'Open a file', { open: true }],
-  ['cutout', 'Background effects', 'Blur, recolour or remove a background, or add a sticker outline.', 'Add a picture', { panel: 'uploads' }],
+  ['cutout', 'Background effects', 'Blur, recolour or remove a background, or add a sticker outline.', 'Add a picture', { panel: 'media' }],
   ['brand', 'Brand kits', 'Keep your logos, colours and fonts together and use them in one click.', 'Set up your brand', { panel: 'brand' }],
   ['wordart', 'New WordArt styles', 'Neon, bubble, glitch and bold captions, 150 styles in all.', 'See the styles', { panel: 'text' }],
   ['download', 'Updates by themselves', 'PressForge looks for new versions and asks before it installs one.', 'Update settings', { settings: 'about' }, desk],
