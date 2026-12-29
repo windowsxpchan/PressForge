@@ -47,6 +47,10 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **Updates.** PressForge looks for new versions once a day and asks before it installs one. You can turn that off in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint. Slideshows take their slide changes, animations, timing and notes along to PowerPoint.
 
+| Slideshows | Presenting with notes |
+|---|---|
+| ![The Slides panel beside a startup pitch](docs/images/slides.png) | ![The presenter's screen with the slide, the next slide and the notes](docs/images/present.png) |
+
 | Pictures from words | Background effects |
 |---|---|
 | ![The Create panel with three pictures it drew, one of them on the page](docs/images/create.png) | ![The background window with a new background colour and an outline around a robot](docs/images/effects.png) |
@@ -67,9 +71,9 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 |---|---|
 | ![The start screen with page sizes](docs/images/start.png) | ![The Settings window](docs/images/settings.png) |
 
-| Dark theme |
-|---|
-| ![The Elements panel in the dark theme](docs/images/dark.png) |
+| Trace a picture | Dark theme |
+|---|---|
+| ![The Trace window with the outlines of a leaf logo](docs/images/trace.png) | ![The Elements panel in the dark theme](docs/images/dark.png) |
 
 ## Get it
 
