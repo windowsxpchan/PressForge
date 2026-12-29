@@ -1,1 +1,1 @@
-{ "name": "pressforge", "productName": "PressForge", "version": "0.4.0", "description": "Open source page layout program that opens and saves Microsoft Publisher files", "license": "AGPL-3.0-only", "main": "desktop/main.cjs", "private": true }
+{ "name": "pressforge", "productName": "PressForge", "version": "0.5.0", "description": "Open source page layout program that opens and saves Microsoft Publisher files", "license": "AGPL-3.0-only", "main": "desktop/main.cjs", "private": true }

@@ -2,11 +2,11 @@
 
 <p align="center">
   <a href="https://github.com/windowsxpchan/PressForge/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/windowsxpchan/PressForge/actions/workflows/tests.yml/badge.svg"></a>
-  <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=cf3816&label=release"></a>
-  <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-cf3816"></a>
-  <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-17181f">
-  <img alt="Reads .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-ffc53d">
-  <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-17181f?logo=electron&logoColor=white">
+  <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=2563eb&label=release"></a>
+  <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0e7c9b"></a>
+  <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
+  <img alt="Reads .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
+  <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-1b3a57?logo=electron&logoColor=white">
 </p>
 
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
@@ -22,7 +22,7 @@
 - **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
-- **Free clipart.** Search Wikimedia Commons and Openverse, add pictures as PNG, and keep each maker and licence.
+- **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
 - **Yours to set up.** Light or dark, six accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
 
@@ -30,13 +30,17 @@
 |---|---|
 | ![The template gallery on the start screen](docs/images/templates.png) | ![The WordArt gallery beside a page of examples](docs/images/wordart.png) |
 
-| Infinite canvas | Dark theme |
+| Clipart | Infinite canvas |
 |---|---|
-| ![Several designs side by side on an infinite canvas](docs/images/infinite.png) | ![The Elements panel in the dark theme](docs/images/dark.png) |
+| ![Clipart search results from several libraries](docs/images/clipart.png) | ![Several designs side by side on an infinite canvas](docs/images/infinite.png) |
 
 | Start screen | Settings |
 |---|---|
 | ![The start screen with page sizes](docs/images/start.png) | ![The Settings window](docs/images/settings.png) |
+
+| Dark theme |
+|---|
+| ![The Elements panel in the dark theme](docs/images/dark.png) |
 
 ## Get it
 

@@ -6,7 +6,7 @@ export const SIZES = [
   ['Publications', [['Tri-fold brochure', mm(297), mm(210), '297 × 210 mm'], ['Business card', 252, 144, '3.5 × 2 in'], ['Postcard', 432, 288, '6 × 4 in'], ['Invitation', 360, 504, '5 × 7 in'], ['Poster', 1296, 1728, '18 × 24 in'], ['Banner', 1728, 576, '24 × 8 in']]],
   ['Screen', [['Presentation', 1440, 810, '1920 × 1080 px'], ['Social post', 810, 810, '1080 × 1080 px'], ['Story', 810, 1440, '1080 × 1920 px'], ['Web banner', 900, 300, '1200 × 400 px']]],
 ];
-export const PALETTE = ['#17181f', '#ffffff', '#cf3816', '#ffc53d', '#2f5fd0', '#8ecae6', '#fff1e6', '#5f616d'];
+export const PALETTE = ['#1b3a57', '#ffffff', '#2563eb', '#14b8a6', '#34d399', '#8ecae6', '#e8f6f8', '#5b7083'];
 
 let n = 0;
 export const uid = (p = 'o') => p + Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 5);
@@ -17,14 +17,14 @@ export function newDoc({ w, h, infinite = false, title = 'Untitled design' }) {
   return { app: 'pressforge', version: 1, id: uid('d'), title, page: { w, h, ...(infinite && { infinite: true }) }, margin: { l: m, t: m, r: m, b: m }, palette: [...PALETTE], pages: [newPage()], masters: [], stories: {}, images: {}, guides: { h: [], v: [] }, revisions: [] };
 }
 export const newPage = (master = null) => ({ id: uid('pg'), master, bg: null, objects: [] });
-export const run = (t, s = {}) => ({ t, font: 'Segoe UI', size: 14, color: '#17181f', ...s });
+export const run = (t, s = {}) => ({ t, font: 'Segoe UI', size: 14, color: '#1b2b3a', ...s });
 export const para = (t, s = {}, p = {}) => ({ align: 'left', ...p, runs: [run(t, s)] });
 
 export function newText(doc, paras, box, extra = {}) {
   const id = uid('s'); doc.stories[id] = { paras };
   return { id: uid(), type: 'text', rot: 0, shape: 1, fill: null, line: null, story: id, inset: [3, 3, 3, 3], valign: 'top', auto: true, ...box, ...extra };
 }
-export const newShape = (shape, box, extra = {}) => ({ id: uid(), type: 'shape', rot: 0, shape, fill: { type: 'solid', color: '#cf3816', alpha: 1 }, line: null, ...box, ...extra });
+export const newShape = (shape, box, extra = {}) => ({ id: uid(), type: 'shape', rot: 0, shape, fill: { type: 'solid', color: '#2563eb', alpha: 1 }, line: null, ...box, ...extra });
 export function newTable(rows, cols, box) {
   const cells = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ r, c, rs: 1, cs: 1, paras: [para('', { size: 11 })], ...(r === 0 && { fill: '#fff1e6' }) });

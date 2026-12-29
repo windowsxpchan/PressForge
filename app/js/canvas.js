@@ -160,12 +160,12 @@ function startHandle(k) {
 function move(e) {
   if (!drag) return; const d = drag, dx = (e.clientX - d.px) / app.view.z, dy = (e.clientY - d.py) / app.view.z;
   if (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 3) return; if (!d.moved) { d.moved = true; if (d.kind === 'move' && d.copy) duplicateFor(d); }
-  if (d.kind === 'pan') { app.view.x = d.vx + e.clientX - d.px; app.view.y = d.vy + e.clientY - d.py; return place(); }
+  if (d.kind === 'pan') { const dt = Math.max(1, e.timeStamp - (d.t ?? e.timeStamp - 16)); d.vel = [((e.clientX - (d.lx ?? d.px)) / dt) * 0.5 + (d.vel?.[0] ?? 0) * 0.5, ((e.clientY - (d.ly ?? d.py)) / dt) * 0.5 + (d.vel?.[1] ?? 0) * 0.5]; d.t = e.timeStamp; d.lx = e.clientX; d.ly = e.clientY; app.view.x = d.vx + e.clientX - d.px; app.view.y = d.vy + e.clientY - d.py; return place(); }
   if (d.kind === 'marquee') { const [x, y] = toWorld(e), b = { x: Math.min(x, d.at[0]), y: Math.min(y, d.at[1]), w: Math.abs(x - d.at[0]), h: Math.abs(y - d.at[1]) }; app.sel = new Set([...d.keep, ...page().objects.filter((o) => { const q = bounds(o); return !o.locked && !o.hidden && q.x < b.x + b.w && q.x + q.w > b.x && q.y < b.y + b.h && q.y + q.h > b.y; }).map((o) => o.id)]); overlay(); const v = app.view; over.append(h('div', { class: 'marquee', style: `left:${b.x * v.z + v.x}px;top:${b.y * v.z + v.y}px;width:${b.w * v.z}px;height:${b.h * v.z}px` })); return; }
   if (d.kind === 'move') {
     if (!d.items.length) return; let mx = dx, my = dy; if (e.shiftKey) Math.abs(mx) > Math.abs(my) ? (my = 0) : (mx = 0); snapLines = [];
     if (!e.ctrlKey && prefs.snap) { const s = snap({ x: d.box.x + mx, y: d.box.y + my, w: d.box.w, h: d.box.h }, new Set(d.items.flatMap((i) => [i.o.id, ...i.path.map((p) => p.id)]))); if (!e.shiftKey || mx) mx += s.dx; if (!e.shiftKey || my) my += s.dy; }
-    for (const i of d.items) { let vx = mx, vy = my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; } } }
+    for (const i of d.items) { let vx = mx, vy = my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; if (moves() && !d.lifted) el.classList.add('lifted'); } } }
     return d.full ? redraw() : overlay();
   }
   if (d.kind === 'rotate') { const [x, y] = toWorld(e), a = Math.atan2(y - d.w.cy, x - d.w.cx) / D - 90; let r = (((d.r0 + a - d.w.rot) % 360) + 360) % 360; const q = Math.round(r / 45) * 45; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - q) < 3) r = q % 360; d.o.rot = Math.round(r * 10) / 10; redraw(); tip(e, Math.round(d.o.rot) + '°'); return; }
@@ -204,8 +204,9 @@ function moveLine(e, d) {
 }
 function duplicateFor(d) { d.items = d.items.map((i) => { const c = copyObject(i.o, app.doc, app.doc), f = find(i.o.id); f.list.splice(f.list.indexOf(i.o) + 1, 0, c); return { ...i, o: c }; }); app.sel = new Set(d.items.map((i) => i.o.id)); d.full = true; }
 function tip(e, text) { let t = $('#tip'); if (!t) stage.append((t = h('div', { id: 'tip' }))); const r = stage.getBoundingClientRect(); t.textContent = text; vars(t, { left: e.clientX - r.left + 14 + 'px', top: e.clientY - r.top + 16 + 'px' }); }
-function finish() {
+function finish(e) {
   const d = drag; drag = null; snapLines = []; $('#tip')?.remove(); if (!d) return;
+  if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
 }

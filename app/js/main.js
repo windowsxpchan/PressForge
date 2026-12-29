@@ -6,11 +6,12 @@ import { initCanvas, typing, zoomTo, fit, glide, draw, redraw, insert, edit, vie
 import { initToolbar, order, groupSel, ungroupSel, remove, duplicate, align, linkFrame } from './toolbar.js';
 import { initPanels, show, thumb, setUnit, addFiles, creditText, wordArtDialog } from './panels.js';
 import { startScreen } from './start.js';
+import './lively.js';
 import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
 import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }

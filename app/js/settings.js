@@ -3,12 +3,14 @@ import { app, emit } from './state.js';
 import { h, icon, modal } from './dom.js';
 import { UNITS } from './model.js';
 
-const DEFAULTS = { theme: 'system', accent: 'ember', motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
-const ACCENTS = { ember: 'Ember', rose: 'Rose', violet: 'Violet', blue: 'Blue', amber: 'Amber', graphite: 'Graphite' };
+const DEFAULTS = { theme: 'system', accent: 'ocean', motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
+const ACCENTS = { ocean: 'Ocean', mint: 'Mint', sky: 'Sky', violet: 'Violet', rose: 'Rose', sunset: 'Sunset', slate: 'Slate' };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; /* private mode */ } };
 export const prefs = app.prefs = { ...DEFAULTS };
 try { const old = read('pf-theme'), kept = JSON.parse(read('pf-settings') ?? 'null'); Object.assign(prefs, kept ?? (['light', 'dark'].includes(old) ? { theme: old } : {})); } catch { /* start with the defaults */ }
 for (const k in prefs) if (!(k in DEFAULTS) || typeof prefs[k] !== typeof DEFAULTS[k]) { if (k in DEFAULTS) prefs[k] = DEFAULTS[k]; else delete prefs[k]; }
+
+if (!ACCENTS[prefs.accent]) prefs.accent = DEFAULTS.accent;
 
 const dark = matchMedia('(prefers-color-scheme:dark)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
 export const moves = () => (prefs.motion === 'system' ? !calm.matches : prefs.motion === 'full');
