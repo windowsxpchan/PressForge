@@ -21,7 +21,8 @@ Rename-Item (Join-Path $out 'electron.exe') 'PressForge.exe'; Rename-Item (Join-
 Remove-Item (Join-Path $out 'resources\default_app.asar')
 $app = Join-Path $out 'resources\app'; New-Item -ItemType Directory $app, "$app\desktop" | Out-Null
 Copy-Item (Join-Path $root 'app') $app -Recurse; Copy-Item (Join-Path $root 'package.json') $app
-foreach ($f in 'main', 'preload', 'serve', 'files', 'update', 'create') { Copy-Item (Join-Path $root "desktop\$f.cjs") "$app\desktop" }
+# Every program file, but not the tests: a list written by hand once missed a new file.
+Get-ChildItem (Join-Path $root "desktop") -Filter *.cjs | Where-Object { $_.Name -notmatch "(^|-)(test|stub)\.cjs$" } | Copy-Item -Destination "$app\desktop"
 foreach ($f in 'LICENSE', 'NOTICE.md', 'README.md') { Copy-Item (Join-Path $root $f) $app; Copy-Item (Join-Path $root $f) $out }
 
 # Give the program its own icon, name and version, as shown by Windows.
