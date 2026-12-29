@@ -8,13 +8,14 @@ import { initToolbar, order, groupSel, ungroupSel, remove, duplicate, align, lin
 import { initPanels, show, thumb, setUnit, addFiles, creditText, wordArtDialog, replaceSelected } from './panels.js';
 import { startScreen } from './start.js';
 import './lively.js';
+import { keeping } from './relate.js';
 import { watchUpdates, updateRows } from './update.js';
 import { loadBrand } from './brand.js';
 loadBrand();
 import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
 import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
-import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
+import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, watchAutosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
 
 export const VERSION = '0.9.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
@@ -34,7 +35,7 @@ $('#bMenu').addEventListener('click', (e) => pop(e.currentTarget, menu([
   { label: 'Save', icon: 'save', key: 'Ctrl+S', run: () => doSave() }, { label: 'Save as…', icon: 'save-copy', key: 'Ctrl+Shift+S', run: () => doSave(true) }, cloudReady() && { label: 'Save to Nextcloud…', icon: 'cloud', run: () => saveToCloud() }, { label: 'Save as .pub…', icon: 'save-copy', disabled: !!app.doc?.page.infinite, run: savePub }, { label: 'Export…', icon: 'download', key: 'Ctrl+E', run: () => exportDialog() }, { label: 'Print…', icon: 'print', key: 'Ctrl+P', run: () => exportDialog('pdf') }, '-',
   { label: prefs.rulers ? 'Hide rulers' : 'Show rulers', run: () => setPref('rulers', !prefs.rulers) }, { label: 'Settings…', icon: 'settings', key: 'Ctrl+,', run: () => settings() }, { label: 'Keyboard shortcuts', icon: 'keyboard', run: () => settings('keys') }, { label: 'About PressForge', icon: 'info', run: () => settings('about') },
 ])));
-function header() { if (document.activeElement !== titleBox) titleBox.value = app.doc.title; bUndo.disabled = !canUndo(); bRedo.disabled = !canRedo(); $('#state').textContent = app.dirty ? 'Not saved to a file yet' : app.savedAt ? 'Saved' : ''; $('#state').classList.toggle('dirty', app.dirty); document.title = (app.dirty ? '• ' : '') + app.doc.title + ' - PressForge'; desk?.setDirty(app.dirty); }
+function header() { if (document.activeElement !== titleBox) titleBox.value = app.doc.title; bUndo.disabled = !canUndo(); bRedo.disabled = !canRedo(); $('#state').textContent = app.dirty ? (app.handle ? 'Changes not saved yet' : 'Not saved to a file yet') : app.savedAt ? (app.savedBy === 'auto' ? `Saved automatically at ${new Date(app.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Saved') : ''; $('#state').classList.toggle('dirty', app.dirty); document.title = (app.dirty ? '• ' : '') + app.doc.title + ' - PressForge'; desk?.setDirty(app.dirty); }
 
 const doOpen = tryIt(async () => { if (!(await mayLeave())) return; await openDialog(); });
 const doSave = tryIt(async (as = false) => { const far = !as && !!app.handle?.cloud; if ((await save(as)) && !far) toast('Saved.', 1800); header(); });
@@ -93,7 +94,7 @@ addEventListener('keydown', (e) => {
     if (t) return; if (k === 'a') return stop(selectAll); if (k === 'd') return stop(duplicate); if (k === 'g') return stop(e.shiftKey ? ungroupSel : groupSel); if (e.code === 'BracketRight') return stop(() => order(e.shiftKey ? 'front' : 'forward')); if (e.code === 'BracketLeft') return stop(() => order(e.shiftKey ? 'back' : 'backward')); return;
   }
   if (t) return; const objs = selected().filter((o) => !o.locked), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
-  if (d && objs.length) return stop(() => { const s = e.shiftKey ? 10 : 1; objs.forEach((o) => { o.x += d[0] * s; o.y += d[1] * s; }); commit(); emit('select'); });
+  if (d && objs.length) return stop(() => { const s = e.shiftKey ? 10 : 1; keeping(objs, () => objs.forEach((o) => { o.x += d[0] * s; o.y += d[1] * s; })); commit(); emit('select'); });
   if (k === 'delete' || k === 'backspace') return stop(remove); if (k === 'escape') return stop(() => { app.cropping = null; select([]); }); if (k === 'pagedown') return stop(() => goPage(app.pageIdx + 1)); if (k === 'pageup') return stop(() => goPage(app.pageIdx - 1));
   if (k === 'enter' && objs.length === 1 && (objs[0].story || objs[0].cells) && !document.activeElement?.closest('button,.layer')) return stop(() => edit(objs[0].id, objs[0].cells ? 0 : null, true));
 });
@@ -101,7 +102,7 @@ addEventListener('keydown', (e) => {
 // ---- wiring --------------------------------------------------------------------------------------
 initCanvas(); initToolbar(); initPanels();
 for (const n of ['change', 'open', 'saved', 'autosaved']) on(n, () => { header(); status(); }); for (const n of ['change', 'open', 'page', 'edited', 'prefs']) on(n, () => app.doc && strip()); for (const n of ['view', 'select', 'page']) on(n, status);
-on('change', autosave); on('autosave-failed', () => toast('A recovery copy could not be kept on this computer. Save your work to a file.')); on('leave-master', () => { app.masterId = null; app.sel.clear(); emit('page'); emit('select'); }); on('wordart', wordArtDialog); on('replace', () => { app.editor?.stop(); replaceSelected(); });
+on('change', autosave); watchAutosave(); on('autosave-stuck', (m) => toast(`Your design could not be saved automatically: ${m} A recovery copy is kept in PressForge.`, 9000)); on('autosave-failed', () => toast('A recovery copy could not be kept on this computer. Save your work to a file.')); on('leave-master', () => { app.masterId = null; app.sel.clear(); emit('page'); emit('select'); }); on('wordart', wordArtDialog); on('replace', () => { app.editor?.stop(); replaceSelected(); });
 on('drop', tryIt(async (e, at) => { const own = e.dataTransfer.getData('text/pf-media'); if (own) { if (app.doc.images[own]) await insertImage(app.doc.images[own].data, app.doc.images[own].mime, { at }); return; } const f = [...e.dataTransfer.files]; const doc = f.find((x) => /\.(pub|ai|pforge)$/i.test(x.name)); if (doc) { if (await mayLeave()) await openBytes(new Uint8Array(await doc.arrayBuffer()), doc.name); } else if (f.length) await addFiles(f, at); }));
 on('opened-pub', (w) => { const fonts = missingFonts(); if (w.length || fonts.length) toast([...w, fonts.length && `Not on this computer: ${fonts.slice(0, 4).join(', ')}${fonts.length > 4 ? ` and ${fonts.length - 4} more fonts` : ''}. Similar fonts are shown instead.`].filter(Boolean).join(' '), 9000); });
 function missingFonts() { const c = document.createElement('canvas').getContext('2d'), w = (f) => { c.font = '40px ' + f; return c.measureText('mmwwiiQ09&').width; }, s = new Set(); for (const st of Object.values(app.doc.stories)) for (const p of st.paras) for (const r of p.runs) if (r.t.trim()) s.add(r.font); return [...s].filter((f) => ['monospace', 'serif'].every((b) => w(`"${f}",${b}`) === w(b))); }

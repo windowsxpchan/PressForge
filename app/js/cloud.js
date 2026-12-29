@@ -57,7 +57,7 @@ export function cloudPictures(use) {
 
 // ---- saving ----
 let since = false; on('change', () => { since = true; });
-const settle = (doc, r) => { if (app.doc === doc) { app.handle = { cloud: r.path, etag: r.etag }; app.savedAt = Date.now(); emit('saved'); } };
+const settle = (doc, r) => { if (app.doc === doc) { app.handle = { cloud: r.path, etag: r.etag }; app.savedAt = Date.now(); app.savedBy = 'hand'; emit('saved'); } };
 /** Sends the design. When the file there is not the one we know, the person decides. True once saved. */
 async function send(p, etag) {
   const doc = app.doc; app.editor?.stop(); const data = await packDoc(); let ok = false; since = false; // changes made while it travels still count as unsaved
@@ -69,6 +69,8 @@ async function send(p, etag) {
     } if (app.doc === doc && !since) app.dirty = false; settle(doc, r); ok = true; toast(`Saved to Nextcloud as ${r.path.split('/').pop()}.`, 2600); return true;
   } finally { if (!ok) { document.querySelectorAll('.toast').forEach((t) => t.remove()); } }
 }
+/** For saving by itself: a file that changed there is left alone. */
+app.saveRemoteQuietly = async (data, h) => { const r = await ask('save', { path: h.cloud, data, etag: h.etag }); if (r.clash) throw Object.assign(new Error('the file changed on Nextcloud since you opened it. Press Ctrl+S to choose what to keep.'), { clash: true }); return { cloud: r.path, etag: r.etag }; };
 /** Ctrl+S on a design that came from Nextcloud. */
 app.saveRemote = () => new Promise((done, no) => { if (S.on) return send(app.handle.cloud, app.handle.etag).then(done, no); let ok = false; const form = signIn(() => { ok = true; d.close(); send(app.handle.cloud, app.handle.etag).then(done, no); }), d = modal('Sign in to save', form, [], 'clouddlg'); d.addEventListener('close', () => { form.stop(); if (!ok) done(false); }); });
 export function saveToCloud() {

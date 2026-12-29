@@ -1,4 +1,5 @@
 /* In-place text editing. The browser types; the model decides structure and style. SPDX-License-Identifier: AGPL-3.0-only */
+import { keeping } from './relate.js';
 import { app, emit, commit, page, find, framesOf } from './state.js';
 import { renderParas, partOf, cutPara, textHeight, holesFor, addHoles } from './render.js';
 import { clone } from './model.js';
@@ -95,8 +96,8 @@ export class TextEditor {
 
 // ---- formatting for whole objects or the text being edited ------------------------------------
 function* targets(objs) { for (const o of objs) { if (o.children) yield* targets(o.children); else if (o.story && app.doc.stories[o.story]) yield { o, paras: app.doc.stories[o.story].paras }; else if (o.cells) for (const c of o.cells) yield { o, paras: c.paras }; } }
-export function formatRuns(objs, fn) { if (app.editor) return app.editor.runs(fn); for (const { o, paras } of targets(objs)) { paras.forEach((p) => p.runs.forEach(fn)); if (o.story) growText(app.doc, o); } commit(); emit('redraw'); }
-export function formatParas(objs, fn) { if (app.editor) return app.editor.eachPara(fn); for (const { o, paras } of targets(objs)) { paras.forEach(fn); if (o.story) growText(app.doc, o); } commit(); emit('redraw'); }
+export function formatRuns(objs, fn) { if (app.editor) return app.editor.runs(fn); keeping(objs, () => { for (const { o, paras } of targets(objs)) { paras.forEach((p) => p.runs.forEach(fn)); if (o.story) growText(app.doc, o); } }); commit(); emit('redraw'); }
+export function formatParas(objs, fn) { if (app.editor) return app.editor.eachPara(fn); keeping(objs, () => { for (const { o, paras } of targets(objs)) { paras.forEach(fn); if (o.story) growText(app.doc, o); } }); commit(); emit('redraw'); }
 /** Style at the caret, or of the first text in the selection. */
 export function currentStyle(objs) { if (app.editor) { const { a, b } = app.editor.range(), c = a.p === b.p && a.c === b.c ? a : { p: a.p, c: a.c + 1 }; return { run: app.editor.styleAt(c), para: app.editor.paras[a.p] ?? app.editor.paras[0] }; } const t = targets(objs).next().value; return t ? { run: t.paras[0].runs[0], para: t.paras[0] } : null; }
 export { page };

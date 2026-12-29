@@ -1,6 +1,6 @@
 /* Opening, saving, recovery copies and exports. SPDX-License-Identifier: AGPL-3.0-only */
 import { flattenArt } from './wordart.js';
-import { app, emit, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
+import { app, emit, on, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
 import { zip, unzip, isZip } from './zip.js';
 import { importPub } from './pub/import.js';
 import { importAi, isAi, isOldAi } from './ai/import.js';
@@ -58,11 +58,30 @@ export async function saveBytes(data, name, type, ext, handle = null) {
   if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); return handle; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
-export async function save(as = false) {
-  if (!as && app.handle?.cloud) return app.saveRemote();
-  app.editor?.stop(); addRevision('Saved'); const r = await saveBytes(await packDoc(), safeName(app.doc.title) + '.pforge', MEDIA, 'pforge', as ? null : app.handle);
-  if (!r) return false; if (r !== true) app.handle = r; app.dirty = false; app.savedAt = Date.now(); emit('saved'); return true;
+// Saves wait for each other, so two never write the same file at once.
+let turn = Promise.resolve(), edits = 0; on('change', () => { edits++; });
+export const inTurn = (fn) => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
+export const save = (as = false) => inTurn(async () => {
+  if (!as && app.handle?.cloud) { const r = await app.saveRemote(); if (r) app.savedBy = 'hand'; return r; }
+  app.editor?.stop(); addRevision('Saved'); const doc = app.doc, n = edits, r = await saveBytes(await packDoc(), safeName(doc.title) + '.pforge', MEDIA, 'pforge', as ? null : app.handle);
+  if (!r) return false; if (app.doc !== doc) return true; if (r !== true) app.handle = r; if (n === edits) app.dirty = false; app.savedAt = Date.now(); app.savedBy = 'hand'; emit('saved'); return true;
+});
+
+// ---- saving by itself ----
+let due = null, stuck = null, told = false;
+/** Starts the clock at the first unsaved change, and again after each automatic save. */
+export function watchAutosave() {
+  const plan = () => { const every = app.prefs?.autosave; if (due || !every || !app.dirty || app.embed) return; const doc = app.doc; due = setTimeout(async () => { due = null; if (app.doc === doc) await saveQuietly(); plan(); }, every * 60e3); }, again = () => { clearTimeout(due); due = null; plan(); };
+  let had = app.prefs?.autosave; on('change', plan); for (const n of ['open', 'saved']) on(n, () => { stuck = null; told = false; again(); }); on('prefs', () => { if (had !== app.prefs.autosave) { had = app.prefs.autosave; again(); } });
 }
+/** Writes to the file the design already has, without asking anything. One without a file has its recovery copy. */
+export const saveQuietly = () => inTurn(async () => {
+  const doc = app.doc, to = app.handle, n = edits; if (!app.dirty || !to || stuck) return false;
+  try {
+    const data = await packDoc(); let h = to; if (to.cloud) h = await app.saveRemoteQuietly(data, to); else if (desk) await desk.save({ name: safeName(doc.title) + '.pforge', ext: 'pforge', data, path: to, quiet: true }); else { const w = await to.createWritable(); await w.write(data); await w.close(); }
+    if (app.doc !== doc) return true; app.handle = h; if (n === edits) app.dirty = false; app.savedAt = Date.now(); app.savedBy = 'auto'; emit('saved'); return true;
+  } catch (e) { if (app.doc === doc) { if (e.clash || e.code === 'signin') stuck = e; if (!told || stuck) emit('autosave-stuck', String(e.message).replace(/^Error invoking remote method '\w+': (Error: )?/, '')); told = true; } return false; }
+});
 /** The design as .pub bytes. One that did not start as a .pub is written into a blank publication. */
 export async function makePub(doc = app.doc, original = app.original) {
   if (original) return exportPub(original, flattenArt(doc));

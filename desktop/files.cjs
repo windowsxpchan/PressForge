@@ -15,7 +15,7 @@ exports.pdf = (html) => withPages(html, (c) => c.printToPDF({ preferCSSPageSize:
 exports.register = (trusted) => {
   const on = (n, f) => ipcMain.handle(n, (e, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); return f(BrowserWindow.fromWebContents(e.sender), ...a); });
   on('open', async (w) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: ['openFile'], filters: [{ name: 'Publications', extensions: ['pub', 'ai', 'pforge'] }] }); return r.canceled ? null : exports.read(r.filePaths[0]); });
-  on('save', async (w, { name, ext, data, path: p }) => { const f = p && allowed.has(path.resolve(p)) ? path.resolve(p) : await ask(w, name, ext); if (!f) return null; await write(f, Buffer.from(data)); if (ext === 'pforge') { allowed.add(f); app.addRecentDocument(f); } return f; });
+  on('save', async (w, { name, ext, data, path: p, quiet }) => { const mine = p && allowed.has(path.resolve(p)); if (quiet && !mine) throw new Error('the place of the file is not known.'); const f = mine ? path.resolve(p) : await ask(w, name, ext); if (!f) return null; await write(f, Buffer.from(data)); if (ext === 'pforge') { allowed.add(f); if (!quiet) app.addRecentDocument(f); } return f; });
   on('pdf', async (w, { name, html }) => { const f = await ask(w, name, 'pdf'); if (!f) return null; await write(f, await exports.pdf(html)); return f; });
   on('print', (w, { html }) => withPages(html, (c) => new Promise((ok, no) => c.print({ printBackground: true, margins: { marginType: 'none' } }, (done, why) => (done || /cancel/i.test(why) ? ok(done) : no(new Error('Printing did not work: ' + why)))))));
   on('show', (w, p) => { if (allowed.has(path.resolve(p))) shell.showItemInFolder(p); });

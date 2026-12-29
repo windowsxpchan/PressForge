@@ -7,6 +7,7 @@ import { scaleContent, bounds, union, copyObject, uid } from './model.js';
 import { h, $, icon } from './dom.js';
 import { exportArea } from './files.js';
 import { prefs, moves } from './settings.js';
+import { followers, capture, follow, rowOf, reorder } from './relate.js';
 
 const D = Math.PI / 180;
 let stage, world, over, hud, rulers = [], pageEl = null, drag = null, snapLines = [], space = false, queued = false;
@@ -20,7 +21,7 @@ export function initCanvas() {
   addEventListener('keydown', (e) => { if (e.code === 'Space' && !typing()) { space = true; stage.classList.add('pan'); e.preventDefault(); } }); addEventListener('keyup', (e) => { if (e.code === 'Space') { space = false; stage.classList.remove('pan'); } }); addEventListener('blur', () => { space = false; stage.classList.remove('pan'); });
   new ResizeObserver(() => { if (isFitted()) fit(fitted.how); else place(); }).observe(stage);
   for (const n of ['layout', 'prefs']) on(n, () => { if (isFitted()) glide(() => fit(fitted.how), 420); });
-  for (const n of ['change', 'redraw', 'open']) on(n, draw); on('select', overlay); on('typing', (ed) => { sizeOf(ed.id); overlay(); }); on('edited', draw); on('page', () => { draw(); arrive(); }); on('open', () => { settleView(); fit(); shown = null; arrive(); });
+  for (const n of ['change', 'redraw', 'open']) on(n, draw); on('select', overlay); on('typing', (ed) => { sizeOf(ed.id); for (const o of follow(ed.near)) { const e = elOf(o.id); if (e) vars(e, { left: o.x + 'px', top: o.y + 'px' }); } overlay(); }); on('edited', draw); on('page', () => { draw(); arrive(); }); on('open', () => { settleView(); fit(); shown = null; arrive(); });
 }
 export const typing = () => !!app.editor || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !/^(range|checkbox|color)$/.test(document.activeElement.type)) || document.activeElement?.isContentEditable;
 export function toWorld(e) { const r = stage.getBoundingClientRect(), v = app.view; return [(e.clientX - r.left - v.x) / v.z, (e.clientY - r.top - v.y) / v.z]; }
@@ -107,15 +108,16 @@ export function overlay() {
   for (const l of snapLines) over.append(h('div', { class: 'snap', style: l.v ? `left:${sx(l.at)}px;top:0;bottom:0;width:1px` : `top:${sy(l.at)}px;left:0;right:0;height:1px` }));
   hud.hidden = true; if (!objs.length) { hudFor = ''; return; }
   const multi = objs.length > 1, locked = objs.some((o) => o.locked); let frame;
-  if (multi) { const u = union(objs.map((o) => pageBounds(o.id))); objs.forEach((o) => box(worldBox(o.id), 'thin')); frame = box({ cx: u.x + u.w / 2, cy: u.y + u.h / 2, w: u.w, h: u.h, rot: 0 }); if (!locked) handles(frame, ['nw', 'ne', 'se', 'sw']); }
+  if (multi) { const u = union(objs.map((o) => pageBounds(o.id))); objs.forEach((o) => box(worldBox(o.id), 'thin')); tied(objs); frame = box({ cx: u.x + u.w / 2, cy: u.y + u.h / 2, w: u.w, h: u.h, rot: 0 }); if (!locked) handles(frame, ['nw', 'ne', 'se', 'sw']); }
   else {
-    const o = objs[0], w = worldBox(o.id); frame = box(w, (app.editor ? 'editing' : '') + (locked ? ' locked' : '') + (app.cropping === o.id ? ' cropping' : ''));
+    const o = objs[0], w = worldBox(o.id); if (!app.editor && app.cropping !== o.id) tied(objs); frame = box(w, (app.editor ? 'editing' : '') + (locked ? ' locked' : '') + (app.cropping === o.id ? ' cropping' : ''));
     if (!locked && !drag?.moved) { if (isLine(o)) handles(frame, ['p1', 'p2'], o); else { const small = o.w * v.z < 26 || o.h * v.z < 26; handles(frame, app.editor ? ['w', 'e'] : ['nw', 'ne', 'se', 'sw', ...(small ? [] : o.type === 'text' && o.auto ? ['w', 'e'] : ['n', 'e', 's', 'w']), ...(app.cropping ? [] : ['rot'])]); } }
     if (o.story && !o.auto) { const e = elOf(o.id)?.querySelector('[data-body]'), i = o.inset ?? [3, 3, 3, 3]; if (e && !app.editor && framesOf(app.doc, o.story).at(-1) === o && (o.columns > 1 ? e.scrollWidth > e.clientWidth + 2 : e.scrollHeight > o.h - i[1] - i[3] + 3)) frame.append(h('span', { class: 'overflow', title: 'Some text does not fit. Make the box larger or the text smaller.' }, 'A…')); }
   }
   if (drag?.moved || app.editor) return;
   const r = frame.getBoundingClientRect(), s = stage.getBoundingClientRect(); hud.hidden = false; emit('hud', hud, objs); const q = { width: hud.offsetWidth, height: hud.offsetHeight }, c = clear(); hud.style.left = Math.max(c.l, Math.min(s.width - q.width - 12, r.left - s.left + r.width / 2 - q.width / 2)) + 'px'; const top = r.top - s.top - q.height - 14; hud.style.top = (top > c.t - 8 ? top : Math.max(c.t, Math.min(s.height - c.b - q.height, r.bottom - s.top + 48))) + 'px';
   const key = [...app.sel].join(); if (key !== hudFor) { hudFor = key; if (moves()) hud.animate({ opacity: [0, 1], translate: ['0 8px', '0 0'] }, { duration: 200, easing: 'cubic-bezier(.2,.85,.25,1)' }); }
+  function tied(l) { const ids = new Set(l.map((o) => o.id)); for (const o of l) for (const f of followers(o, page().objects, ids)) { ids.add(f.o.id); box(worldBox(f.o.id), 'tied'); } }
   function box(b, cls = '') { const e = h('div', { class: 'frame ' + cls }); vars(e, { left: sx(b.cx) - (b.w * v.z) / 2 + 'px', top: sy(b.cy) - (b.h * v.z) / 2 + 'px', width: b.w * v.z + 'px', height: b.h * v.z + 'px', transform: `rotate(${b.rot}deg)` }); over.append(e); return e; }
   function handles(f, list, o) { for (const k of list) { const e = h('i', { class: 'hd ' + k, 'data-h': k }); if (k === 'rot') e.append(icon('rotate-y-clockwise', 16)); if (k === 'p1' || k === 'p2') { const a = k === 'p1', l = a !== !!o.flipH, t = a !== !!o.flipV; vars(e, { left: l ? '0' : '100%', top: t ? '0' : '100%' }); } f.append(e); } }
 }
@@ -144,6 +146,8 @@ function down(e) {
     else {
       if (e.shiftKey) select(id, true); else if (!app.sel.has(id)) select(id); const objs = selected().filter((o) => !o.locked);
       drag = { ...base, kind: 'move', items: objs.map((o) => ({ o, x: o.x, y: o.y, path: find(o.id).path })), box: objs.length ? union(objs.map((o) => pageBounds(o.id))) : null, copy: e.altKey };
+      // What belongs to the things being dragged goes along.
+      if (!e.altKey && drag.items.every((i) => !i.path.length)) { const ids = new Set(objs.map((o) => o.id)); drag.row = objs.length === 1 ? rowOf(objs[0]) : null; for (const o of objs) for (const f of followers(o, page().objects, ids)) { ids.add(f.o.id); drag.items.push({ o: f.o, x: f.o.x, y: f.o.y, path: [], along: true }); } }
       if (drag.items.some((i) => i.o.frame !== undefined || i.o.wrap)) drag.full = true;
     }
   }
@@ -154,8 +158,8 @@ const stateOf = (o) => ({ o: clone(o), stories: clone(Object.fromEntries([...ids
 function* ids(o) { if (o.story) yield o.story; for (const c of o.children ?? []) yield* ids(c); }
 function putBack(o, s) { for (const k of Object.keys(o)) delete o[k]; const c = clone(s); Object.assign(o, c.o); Object.assign(app.doc.stories, c.stories); }
 function startHandle(k) {
-  const objs = selected(); if (objs.length > 1) { const b = union(objs.map((o) => pageBounds(o.id))); return { kind: 'multi', k, b, items: objs.map((o) => ({ o, s: stateOf(o) })) }; }
-  const o = objs[0], w = worldBox(o.id); return k === 'rot' ? { kind: 'rotate', o, w, r0: o.rot ?? 0 } : { kind: isLine(o) ? 'line' : 'resize', k, o, w, s: stateOf(o) };
+  const objs = selected(); if (objs.length > 1) { const b = union(objs.map((o) => pageBounds(o.id))); const ids = new Set(objs.map((o) => o.id)), more = objs.flatMap((o) => followers(o, page().objects, ids).map((f) => (ids.add(f.o.id), f.o))); return { kind: 'multi', k, b, items: [...objs, ...more].map((o) => ({ o, s: stateOf(o) })) }; }
+  const o = objs[0], w = worldBox(o.id); return k === 'rot' ? { kind: 'rotate', o, w, r0: o.rot ?? 0, near: capture(o) } : { kind: isLine(o) ? 'line' : 'resize', k, o, w, s: stateOf(o), near: isLine(o) || app.cropping === o.id ? null : capture(o) };
 }
 
 function move(e) {
@@ -166,10 +170,10 @@ function move(e) {
   if (d.kind === 'move') {
     if (!d.items.length) return; let mx = dx, my = dy; if (e.shiftKey) Math.abs(mx) > Math.abs(my) ? (my = 0) : (mx = 0); snapLines = [];
     if (!e.ctrlKey && prefs.snap) { const s = snap({ x: d.box.x + mx, y: d.box.y + my, w: d.box.w, h: d.box.h }, new Set(d.items.flatMap((i) => [i.o.id, ...i.path.map((p) => p.id)]))); if (!e.shiftKey || mx) mx += s.dx; if (!e.shiftKey || my) my += s.dy; }
-    for (const i of d.items) { let vx = mx, vy = my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; if (moves() && !d.lifted) el.classList.add('lifted'); } } }
+    for (const i of d.items) { let vx = i.along && e.ctrlKey ? 0 : mx, vy = i.along && e.ctrlKey ? 0 : my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; if (moves() && !d.lifted) el.classList.add('lifted'); } } }
     return d.full ? redraw() : overlay();
   }
-  if (d.kind === 'rotate') { const [x, y] = toWorld(e), a = Math.atan2(y - d.w.cy, x - d.w.cx) / D - 90; let r = (((d.r0 + a - d.w.rot) % 360) + 360) % 360; const q = Math.round(r / 45) * 45; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - q) < 3) r = q % 360; d.o.rot = Math.round(r * 10) / 10; redraw(); tip(e, Math.round(d.o.rot) + '°'); return; }
+  if (d.kind === 'rotate') { const [x, y] = toWorld(e), a = Math.atan2(y - d.w.cy, x - d.w.cx) / D - 90; let r = (((d.r0 + a - d.w.rot) % 360) + 360) % 360; const q = Math.round(r / 45) * 45; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - q) < 3) r = q % 360; d.o.rot = Math.round(r * 10) / 10; follow(d.near, { off: e.ctrlKey }); redraw(); tip(e, Math.round(d.o.rot) + '°'); return; }
   if (d.kind === 'line') return moveLine(e, d);
   if (d.kind === 'multi') {
     const { b, k } = d, wst = k.includes('w'), n = k.includes('n'), f = Math.max(0.05, Math.max((b.w + (wst ? -dx : dx)) / b.w, (b.h + (n ? -dy : dy)) / b.h)), ax = wst ? b.x + b.w : b.x, ay = n ? b.y + b.h : b.y, seen = new Set();
@@ -190,7 +194,7 @@ function resize(e, d) {
     scaleContent(app.doc, o, f, f); if (o.auto) growText(app.doc, o); nw = o.w; nh = o.h; tip(e, Math.round(f * 100) + '%');
   }
   // The opposite edge or corner stays where it was.
-  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; redraw();
+  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; follow(d.near, { f: !side && !e.shiftKey ? o.w / o0.w : null, off: e.ctrlKey }); redraw();
 }
 /** Dragging a picture's side trims or reveals instead of squashing it. */
 function stretchCrop(o, o0, nw, nh) {
@@ -203,11 +207,12 @@ function moveLine(e, d) {
   const a = end(-1), b = end(1), m = toWorld(e), fixed = d.k === 'p1' ? b : a; if (e.shiftKey) { const l = Math.hypot(m[0] - fixed[0], m[1] - fixed[1]), t = Math.round(Math.atan2(m[1] - fixed[1], m[0] - fixed[0]) / (15 * D)) * 15 * D; m[0] = fixed[0] + l * Math.cos(t); m[1] = fixed[1] + l * Math.sin(t); }
   const p = toParent(w.path, ...(d.k === 'p1' ? m : a)), q = toParent(w.path, ...(d.k === 'p1' ? b : m)); Object.assign(o, { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), w: Math.abs(p[0] - q[0]), h: Math.abs(p[1] - q[1]), flipH: q[0] < p[0], flipV: q[1] < p[1], rot: 0 }); redraw();
 }
-function duplicateFor(d) { d.items = d.items.map((i) => { const c = copyObject(i.o, app.doc, app.doc), f = find(i.o.id); f.list.splice(f.list.indexOf(i.o) + 1, 0, c); return { ...i, o: c }; }); app.sel = new Set(d.items.map((i) => i.o.id)); d.full = true; }
+function duplicateFor(d) { d.items = d.items.filter((i) => !i.along).map((i) => { const c = copyObject(i.o, app.doc, app.doc), f = find(i.o.id); f.list.splice(f.list.indexOf(i.o) + 1, 0, c); return { ...i, o: c }; }); app.sel = new Set(d.items.map((i) => i.o.id)); d.full = true; }
 function tip(e, text) { let t = $('#tip'); if (!t) stage.append((t = h('div', { id: 'tip' }))); const r = stage.getBoundingClientRect(); t.textContent = text; vars(t, { left: e.clientX - r.left + 14 + 'px', top: e.clientY - r.top + 16 + 'px' }); }
 function finish(e) {
   const d = drag; drag = null; snapLines = []; $('#tip')?.remove(); if (!d) return;
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
+  if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
 }
@@ -229,7 +234,7 @@ function wheel(e) {
   if (notch && !drag) glide(go, 160); else { settleView(); go(); } // wheels turn in steps, touchpads are smooth already
 }
 
-export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; app.editor = new TextEditor(id, cell, el); if (all) app.editor.selectAll(); overlay(); emit('caret'); }
+export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
 function dbl(e) {
   if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; select(id);
   if (o.type === 'table') { const c = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-cell]')).find(Boolean); if (c) { edit(id, +c.dataset.cell); caretAt(e); } }
