@@ -17,6 +17,8 @@
 ## What it does
 
 - **Publisher files.** Opens `.pub`, and saves new and changed text, shapes, pictures, tables, groups and pages back to `.pub`.
+- **Illustrator files.** Opens `.ai` files as shapes, words and pictures you can change, with one page for each artboard. See [what works](docs/COMPATIBILITY.md#illustrator-files).
+- **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
 - **1,839 templates you can search.** Flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates.
 - **WordArt.** 150 ready styles and 34 text shapes, from gold and chrome to neon, bubble, glitch and bold caption looks.
@@ -24,8 +26,9 @@
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
 - **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
-- **Background remover.** Cut the subject out of a picture on your own computer, with nothing sent anywhere. Brushes fix what it misses, and the original can always come back.
+- **Background remover and effects.** Cut the subject out of a picture, or blur, darken or recolour what is behind it. Add an outline or a shadow. It all runs on your own computer, brushes fix what it misses, and the original can always come back.
 - **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
+- **Updates.** PressForge looks for new versions once a day and asks before it installs one. You can turn that off in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
 
 | Templates | WordArt |
@@ -46,15 +49,14 @@
 
 ## Get it
 
-PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search.
+PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search, the update check and the picture model downloads.
 
-1. Download the ZIP from [Releases](https://github.com/windowsxpchan/PressForge/releases) and unpack it, or [build it yourself](#build-and-test).
-2. Open `PressForge.exe`.
-3. Optional: to add it to the Start menu and to "Open with" for `.pub` files, run this in the unpacked folder. It installs for your user only.
+1. Download `PressForge-Setup` from [Releases](https://github.com/windowsxpchan/PressForge/releases/latest) and run it. It installs for your user only, so it needs no administrator rights.
+2. Open PressForge from the Start menu.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
+To use it without installing, download the ZIP instead, unpack it and open `PressForge.exe`. You can also [build it yourself](#build-and-test).
+
+To remove it, use Windows Settings, Apps. Your designs stay where you saved them, and downloaded picture models are deleted.
 
 The program is not code-signed, so Windows may show a warning the first time.
 
@@ -81,6 +83,8 @@ You need only Windows PowerShell. The build downloads Electron (159 MB), checks 
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
+To also make the setup program, install [Inno Setup 7](https://jrsoftware.org/isinfo.php) and add `-Iscc` with the path to its `ISCC.exe`.
+
 With an unpacked Electron, run the two test sets. Each writes `report.json` to its folder.
 
 ```powershell
@@ -92,13 +96,14 @@ electron desktop\test.cjs ui out\ui
 |---|---|
 | `app/` | The editor: plain JavaScript modules, no build step |
 | `app/js/pub/` | The `.pub` reader and writer |
+| `app/js/ai/` | The Illustrator file reader |
 | `app/api.js` | Embedding in other web pages, with calls in the style of the ONLYOFFICE DocsAPI |
-| `desktop/` | The program window, file access, printing and tests |
+| `desktop/` | The program window, file access, printing, updates, picture models and tests |
 | `tests/` | File checks and sample files |
-| `tools/` | Build, install, icon and README pictures. `get-ai.ps1` fetches the background remover, and the build runs it for you |
+| `tools/` | Build, setup program, icon and README pictures. `get-ai.ps1` fetches the background remover, and the build runs it for you |
 
 ## Licence and credits
 
 [AGPL 3.0](LICENSE). The `.pub` code is MPL 2.0 and based on libmspub. Details are in [NOTICE.md](NOTICE.md).
 
-PressForge is not made or endorsed by Microsoft, Euro Office or ONLYOFFICE.
+PressForge is not made or endorsed by Microsoft, Adobe, Euro Office or ONLYOFFICE.

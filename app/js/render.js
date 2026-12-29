@@ -148,7 +148,7 @@ function paint(svg, fill, w, h, urls) {
   if (fill.type === 'gradient') {
     let g;
     if (fill.kind === 'radial') g = S('radialGradient', { id, cx: fill.cx ?? 0.5, cy: fill.cy ?? 0.5, r: 0.75 }, defs);
-    else { const a = ((fill.angle ?? 0) * Math.PI) / 180, x = Math.sin(a) / 2, y = Math.cos(a) / 2; g = S('linearGradient', { id, x1: 0.5 - x, y1: 0.5 - y, x2: 0.5 + x, y2: 0.5 + y }, defs); }
+    else { const a = ((fill.angle ?? 0) * Math.PI) / 180, z = (fill.span ?? 1) / 2, x = Math.sin(a) * z, y = Math.cos(a) * z; g = S('linearGradient', { id, x1: 0.5 - x, y1: 0.5 - y, x2: 0.5 + x, y2: 0.5 + y }, defs); }
     for (const s of fill.stops) S('stop', { offset: s.p + '%', 'stop-color': s.color, 'stop-opacity': s.alpha ?? 1 }, g);
     return `url(#${id})`;
   }
@@ -164,7 +164,7 @@ function arrow(svg, a, color, start) {
   if (d) S('path', { d, fill: a.type === 'open' ? 'none' : color, stroke: a.type === 'open' ? color : 'none', 'stroke-width': 1.5 }, m); else S('circle', { cx: 5, cy: 5, r: 5, fill: color }, m);
   return `url(#${id})`;
 }
-const strokeOf = (svg, l) => (l ? { stroke: rgba(l.color, l.alpha ?? 1), 'stroke-width': Math.max(0.25, l.w), 'stroke-dasharray': l.dash ? l.dash.map((d) => d * l.w).join(' ') : null, 'marker-start': l.start ? arrow(svg, l.start, l.color, true) : null, 'marker-end': l.end ? arrow(svg, l.end, l.color) : null } : { stroke: 'none' });
+const strokeOf = (svg, l) => (l ? { stroke: rgba(l.color, l.alpha ?? 1), 'stroke-width': Math.max(0.25, l.w), ...(l.cap && { 'stroke-linecap': l.cap }), ...(l.join && { 'stroke-linejoin': l.join }), 'stroke-dasharray': l.dash ? l.dash.map((d) => d * l.w).join(' ') : null, 'marker-start': l.start ? arrow(svg, l.start, l.color, true) : null, 'marker-end': l.end ? arrow(svg, l.end, l.color) : null } : { stroke: 'none' });
 
 const shadowOf = (s) => `drop-shadow(${s.x}px ${s.y}px ${s.blur ?? 0}px ${rgba(s.color, s.alpha ?? 1)})`;
 function drawShape(o, host, urls) {
@@ -173,7 +173,7 @@ function drawShape(o, host, urls) {
   const svg = S('svg', { width: Math.max(o.w, 0.01), height: Math.max(o.h, 0.01) });
   svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible' + (o.flipH || o.flipV ? `;transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})` : '');
   const parts = geo.d.split('\n').filter(Boolean), fill = geo.open ? 'none' : paint(svg, o.fill, o.w, o.h, urls);
-  if (fill !== 'none') parts.forEach((d) => S('path', { d, fill, 'fill-rule': 'evenodd' }, svg));
+  if (fill !== 'none') parts.forEach((d) => S('path', { d, fill, 'fill-rule': o.solid ? 'nonzero' : 'evenodd' }, svg));
   if (o.type === 'image') {
     const url = urls(o.img), [t, b, l, r] = o.crop ?? [0, 0, 0, 0], fw = o.w / Math.max(0.01, 1 - l - r), fh = o.h / Math.max(0.01, 1 - t - b), id = 'pf' + ++ids;
     S('path', { d: parts.join(''), 'clip-rule': 'evenodd' }, S('clipPath', { id }, S('defs', {}, svg)));

@@ -12,7 +12,7 @@ Clipart found in the program belongs to its makers. PressForge records the maker
 
 The interface and its icons were made for PressForge and are covered by its own licence. Versions up to 0.3.0 used icons and theme values from Euro Office and ONLYOFFICE; their credits are in the `NOTICE.md` of those versions.
 
-PressForge is not made, sponsored or endorsed by Microsoft, Euro Office, ONLYOFFICE or Ascensio System SIA. Product names belong to their owners.
+PressForge is not made, sponsored or endorsed by Microsoft, Adobe, Euro Office, ONLYOFFICE or Ascensio System SIA. Product names belong to their owners.
 
 ## Background remover
 
@@ -30,3 +30,17 @@ These files are not in the repository. `tools/get-ai.ps1` fetches them, checks t
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Pictures from words
+
+None of these files are in the repository or the setup program. PressForge downloads them only when you ask for it in the Create panel, from fixed versions, and checks each one against a known SHA-256 value.
+
+| Part | Comes from | Licence |
+|---|---|---|
+| Engine | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | MIT |
+| Fast | DreamShaper 8 LCM, by Lykon, as a [GGUF file by haven-ai-companion](https://huggingface.co/haven-ai-companion/dreamshaper8-lcm-gguf) | [CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license), free to use and share, with a list of uses that are not allowed. This is not an open source licence |
+| Best quality | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) by Black Forest Labs, as a [GGUF file by leejet](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF), and [Qwen3 4B](https://huggingface.co/unsloth/Qwen3-4B-GGUF) by the Qwen team, as a GGUF file by Unsloth | Apache 2.0 |
+
+## Setup program
+
+The setup program is made with [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan.

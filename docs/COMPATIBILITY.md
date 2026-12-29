@@ -56,3 +56,26 @@ PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and Power
 ## Not in PressForge yet
 
 Find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
+
+## Illustrator files
+
+Illustrator normally saves a PDF copy of the drawing inside each `.ai` file. PressForge reads that copy. It was tested on six public logo files saved by Illustrator, and on a test page with text, gradients and pictures, compared side by side with a PDF viewer.
+
+What arrives as something you can change:
+
+- shapes and lines, with their colours, see-through parts, dashes and most gradients
+- words as text boxes, with lines that belong together joined. Words that were turned into outlines in Illustrator stay shapes
+- pictures, with simple crops
+- artboards as pages, and Illustrator's layers as named groups. Layers that were switched off are left out
+
+What is different:
+
+- all pages get the size of the largest artboard
+- complicated masks and repeating patterns become pictures
+- blend modes, see-through masks and gradient meshes are left out. PressForge says so when it opens such a file
+- printing inks (CMYK and spot colours) become screen colours, so shades can differ a little
+- Illustrator's own live effects, symbols and brushes arrive as plain shapes
+
+What does not open: files saved without "Create PDF Compatible File", files from before Illustrator 9, and files with a password. PressForge explains why.
+
+PressForge cannot save `.ai` files. Save the design as `.pforge`, or export it as PDF, which Illustrator can open.

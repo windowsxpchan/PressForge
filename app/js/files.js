@@ -3,6 +3,7 @@ import { flattenArt } from './wordart.js';
 import { app, emit, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
 import { zip, unzip, isZip } from './zip.js';
 import { importPub } from './pub/import.js';
+import { importAi, isAi, isOldAi } from './ai/import.js';
 import { exportPub } from './pub/export.js';
 import { isCfb } from './pub/cfb.js';
 import { renderPage } from './render.js';
@@ -36,15 +37,16 @@ export async function openBytes(u8, name = '', handle = null) {
   const title = name.replace(/\.[^.]+$/, '');
   if (isZip(u8)) { const { doc, original } = await unpackDoc(u8); openDoc(doc, { original, handle }); return doc; }
   if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; openDoc(doc, { original: u8 }); addRevision('Opened from .pub'); emit('opened-pub', doc.warnings ?? []); return doc; }
-  throw new Error('PressForge opens .pub and .pforge files.');
+  if (isAi(u8) || isOldAi(u8)) { const { doc } = await importAi(u8, title || 'Illustrator design'); openDoc(doc); addRevision('Opened from .ai'); emit('opened-pub', doc.warnings ?? []); return doc; }
+  throw new Error('PressForge opens .pub, .ai and .pforge files.');
 }
 export async function pickFile(accept) {
   return new Promise((done) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => done(i.files[0] ?? null); i.oncancel = () => done(null); i.click(); });
 }
 export async function openDialog() {
   if (desk) { const f = await desk.open(); return f && openBytes(new Uint8Array(f.data), f.name, f.path); }
-  if (window.showOpenFilePicker && !app.embed) { let h; try { [h] = await showOpenFilePicker({ types: [{ description: 'Publications', accept: { 'application/x-mspublisher': ['.pub'], [MEDIA]: ['.pforge'] } }] }); } catch (e) { if (e.name === 'AbortError') return null; } if (h) { const f = await h.getFile(); return openBytes(new Uint8Array(await f.arrayBuffer()), f.name, /\.pforge$/i.test(f.name) ? h : null); } }
-  const f = await pickFile('.pub,.pforge'); return f && openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+  if (window.showOpenFilePicker && !app.embed) { let h; try { [h] = await showOpenFilePicker({ types: [{ description: 'Publications', accept: { 'application/x-mspublisher': ['.pub'], 'application/illustrator': ['.ai'], [MEDIA]: ['.pforge'] } }] }); } catch (e) { if (e.name === 'AbortError') return null; } if (h) { const f = await h.getFile(); return openBytes(new Uint8Array(await f.arrayBuffer()), f.name, /\.pforge$/i.test(f.name) ? h : null); } }
+  const f = await pickFile('.pub,.ai,.pforge'); return f && openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
 }
 
 /** Offers a save dialog where the browser has one, otherwise a normal download. Returns the file handle, true, or null if cancelled. */

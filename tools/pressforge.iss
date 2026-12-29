@@ -42,7 +42,7 @@ FinishedLabel=PressForge is installed. To open a Publisher file with it, right-c
 
 [Tasks]
 Name: desktopicon; Description: "Put a shortcut on the desktop"; Flags: unchecked
-Name: pubfiles; Description: "Offer PressForge in ""Open with"" for Publisher files (.pub)"
+Name: pubfiles; Description: "Offer PressForge in ""Open with"" for Publisher (.pub) and Illustrator (.ai) files"
 
 [InstallDelete]
 ; Only what belongs to an earlier PressForge.
@@ -74,6 +74,10 @@ Root: HKCU; Subkey: "{#Cls}\PressForge.pub"; ValueType: string; ValueData: "Publ
 Root: HKCU; Subkey: "{#Cls}\PressForge.pub\DefaultIcon"; ValueType: string; ValueData: """{app}\PressForge.exe"",0"; Tasks: pubfiles
 Root: HKCU; Subkey: "{#Cls}\PressForge.pub\shell\open\command"; ValueType: string; ValueData: """{app}\PressForge.exe"" ""%1"""; Tasks: pubfiles
 Root: HKCU; Subkey: "{#Cls}\.pub\OpenWithProgids"; ValueType: string; ValueName: "PressForge.pub"; ValueData: ""; Flags: uninsdeletevalue; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ai"; ValueType: string; ValueData: "Illustrator file"; Flags: uninsdeletekey; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ai\DefaultIcon"; ValueType: string; ValueData: """{app}\PressForge.exe"",0"; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ai\shell\open\command"; ValueType: string; ValueData: """{app}\PressForge.exe"" ""%1"""; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\.ai\OpenWithProgids"; ValueType: string; ValueName: "PressForge.ai"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: pubfiles
 ; The entry that the older install script made. This setup makes its own.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\PressForge"; ValueType: none; Flags: deletekey
 

@@ -3,7 +3,7 @@ const { ipcMain, dialog, BrowserWindow, app, shell } = require('electron'), fs =
 const pages = new Map(), allowed = new Set(); let lastDir;
 exports.pages = pages;
 const NAMES = { pforge: 'PressForge design', pub: 'Publisher file', pdf: 'PDF', png: 'PNG picture', svg: 'SVG picture', pptx: 'PowerPoint presentation', zip: 'ZIP archive' };
-exports.isDoc = (f) => /\.(pub|pforge)$/i.test(f);
+exports.isDoc = (f) => /\.(pub|ai|pforge)$/i.test(f);
 exports.read = async (file) => { const data = await fs.readFile(file); lastDir = path.dirname(file); app.addRecentDocument(file); const pf = /\.pforge$/i.test(file); if (pf) allowed.add(path.resolve(file)); return { name: path.basename(file), path: pf ? path.resolve(file) : null, data }; };
 /** Writes beside the target first, so a crash or full disk never leaves half a file. */
 const write = async (file, data) => { const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`; try { await fs.writeFile(tmp, data); await fs.rename(tmp, file); } catch (e) { await fs.rm(tmp, { force: true }); throw new Error(`The file could not be saved: ${e.code === 'EPERM' || e.code === 'EACCES' || e.code === 'EBUSY' ? 'it is open in another program, or you may not write there.' : e.message}`); } };
@@ -14,7 +14,7 @@ async function withPages(html, job) { const id = crypto.randomUUID(), w = new Br
 exports.pdf = (html) => withPages(html, (c) => c.printToPDF({ preferCSSPageSize: true, printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
 exports.register = (trusted) => {
   const on = (n, f) => ipcMain.handle(n, (e, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); return f(BrowserWindow.fromWebContents(e.sender), ...a); });
-  on('open', async (w) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: ['openFile'], filters: [{ name: 'Publications', extensions: ['pub', 'pforge'] }] }); return r.canceled ? null : exports.read(r.filePaths[0]); });
+  on('open', async (w) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: ['openFile'], filters: [{ name: 'Publications', extensions: ['pub', 'ai', 'pforge'] }] }); return r.canceled ? null : exports.read(r.filePaths[0]); });
   on('save', async (w, { name, ext, data, path: p }) => { const f = p && allowed.has(path.resolve(p)) ? path.resolve(p) : await ask(w, name, ext); if (!f) return null; await write(f, Buffer.from(data)); if (ext === 'pforge') { allowed.add(f); app.addRecentDocument(f); } return f; });
   on('pdf', async (w, { name, html }) => { const f = await ask(w, name, 'pdf'); if (!f) return null; await write(f, await exports.pdf(html)); return f; });
   on('print', (w, { html }) => withPages(html, (c) => new Promise((ok, no) => c.print({ printBackground: true, margins: { marginType: 'none' } }, (done, why) => (done || /cancel/i.test(why) ? ok(done) : no(new Error('Printing did not work: ' + why)))))));
