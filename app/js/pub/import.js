@@ -140,7 +140,7 @@ function readTable(ctx, bin, s, get) {
 // ---- Escher streams --------------------------------------------------------------------------
 
 const tail = (type) => (type === 0xf000 || type === 0xf002 ? 4 : 0);
-function* children(bin, from, to) {
+export function* children(bin, from, to) {
   for (let o = from; o + 8 <= Math.min(to, bin.length);) {
     const r = { initial: bin.u16(o), type: bin.u16(o + 2), len: bin.u32(o + 4), at: o + 8 };
     r.end = r.at + r.len; yield r; o = r.end + tail(r.type);
@@ -162,17 +162,19 @@ export async function inflateRaw(data) {
 async function readDelay(ctx) {
   const u8 = ctx.cfb.streams.get('Escher/EscherDelayStm'); if (!u8) return;
   const bin = new Bin(u8);
-  for (const r of children(bin, 0, u8.length)) {
+  for (const r of children(bin, 0, u8.length)) ctx.images.push(await blipOf(u8, r));
+}
+/** One stored picture: {mime, data}, or null for something else. */
+export async function blipOf(u8, r) {
     const mime = MIME[r.type], inst = r.initial >> 4;
-    if (!mime) { ctx.images.push(null); continue; }
+    if (!mime) return null;
     const one = { 0xf01b: [0x216], 0xf01a: [0x3d4], 0xf01e: [0x6e0], 0xf01d: [0x46a, 0x6e2], 0xf02a: [0x46b, 0x6e3], 0xf01f: [0x7a8], 0xf029: [0x6e4] }[r.type];
     const off = ({ 0xf01b: 0x34, 0xf01a: 0x34, 0xf02a: 17 }[r.type] ?? 0x11) + (!one || one.includes(inst) ? 0 : 16);
     let data = u8.slice(r.at + off - 0, r.end);
     if (r.type === 0xf01b || r.type === 0xf01a) {
       data = u8[r.at + off - 2] === 0xfe ? data : await inflateRaw(data);
     } else if (r.type === 0xf01f) data = addBmpHeader(data);
-    ctx.images.push({ mime, data });
-  }
+    return { mime, data };
 }
 
 export function addBmpHeader(dib) {
@@ -187,7 +189,7 @@ export function addBmpHeader(dib) {
   return out;
 }
 
-function fopt(bin, r) {
+export function fopt(bin, r) {
   const scalar = new Map(), at = new Map(), complex = new Map(), ids = [], n = r.initial >> 4;
   let o = r.at;
   for (let i = 0; i < n && o + 6 <= r.end; i++, o += 6) { const id = bin.u16(o); scalar.set(id, bin.u32(o + 2)); at.set(id, o + 2); if (id & 0x8000) ids.push(id); }
@@ -276,8 +278,8 @@ function readShape(ctx, bin, sp, cs, abs) {
   return s;
 }
 
-const DASHES = { 1: [3, 1], 2: [1, 1], 3: [3, 1, 1, 1], 4: [3, 1, 1, 1, 1, 1], 5: [1, 3], 6: [4, 3], 7: [8, 3], 8: [4, 3, 1, 3], 9: [8, 3, 1, 3], 10: [8, 3, 1, 3, 1, 3] };
-const ARROWS = ['', 'triangle', 'stealth', 'diamond', 'oval', 'open'];
+export const DASHES = { 1: [3, 1], 2: [1, 1], 3: [3, 1, 1, 1], 4: [3, 1, 1, 1, 1, 1], 5: [1, 3], 6: [4, 3], 7: [8, 3], 8: [4, 3, 1, 3], 9: [8, 3, 1, 3], 10: [8, 3, 1, 3, 1, 3] };
+export const ARROWS = ['', 'triangle', 'stealth', 'diamond', 'oval', 'open'];
 
 function readStyle(ctx, s, f, t) {
   const color = (ref, base) => ({ ref, base });
@@ -319,7 +321,7 @@ function readStyle(ctx, s, f, t) {
 }
 const type136 = (t) => t >= 136 && t <= 175;
 
-function readVerts(d) {
+export function readVerts(d) {
   if (!d || d.length < 6) return null;
   const b = new Bin(d), n = b.u16(0), out = []; let size = b.u16(4);
   if (size === 0xfff0) size = 4;
@@ -332,7 +334,7 @@ function readVerts(d) {
   return out;
 }
 
-function readFill(ctx, s, f, color) {
+export function readFill(ctx, s, f, color) {
   const type = f.get(0x180) ?? 0, alpha = f.has(0x182) ? Math.min(1, f.get(0x182) / 0xffff) : 1;
   if (type === 0) {
     const props = f.get(0x1bf), hidden = props !== undefined && (props & 0xf0) === 0;

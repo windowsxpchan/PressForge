@@ -21,7 +21,8 @@ export function runStyle(r) {
   };
 }
 const roman = (n) => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
-const marker = (list, i) => (list.bullet ? (/[\uf000-\uf0ff]/.test(list.bullet) ? '•' : list.bullet) : ({ 1: roman(i), 2: roman(i).toLowerCase(), 3: String.fromCharCode(64 + ((i - 1) % 26) + 1), 4: String.fromCharCode(96 + ((i - 1) % 26) + 1) }[list.num] ?? i) + '.');
+const WRAP = { ')': (s) => s + ')', '()': (s) => '(' + s + ')', '': (s) => s };
+const marker = (list, i) => (list.bullet ? (/[\uf000-\uf0ff]/.test(list.bullet) ? '•' : list.bullet) : (WRAP[list.wrap] ?? ((s) => s + '.'))({ 1: roman(i), 2: roman(i).toLowerCase(), 3: String.fromCharCode(64 + ((i - 1) % 26) + 1), 4: String.fromCharCode(96 + ((i - 1) % 26) + 1) }[list.num] ?? String(i)));
 
 /** Paragraphs as block elements. data-r / data-p carry the model so edits can be read back. */
 export function renderParas(paras, host, { edit = false } = {}) {
@@ -36,9 +37,9 @@ export function renderParas(paras, host, { edit = false } = {}) {
     });
     if (edit) { const { runs, ...rest } = p; d.dataset.p = JSON.stringify(rest); }
     if (p.list) {
-      num = p.list.bullet ? 0 : num ? num + 1 : p.list.start || 1;
+      num = p.list.bullet ? 0 : p.list.at ?? (num ? num + 1 : p.list.start || 1);
       const b = document.createElement('span'), { 'text-decoration': _, ...st } = runStyle(p.runs[0]);
-      css(b, { ...st, position: 'absolute', left: -(p.list.gap ?? big * 1.5) + 'px', width: (p.list.gap ?? big * 1.5) * 0.87 + 'px', 'white-space': 'nowrap', 'text-align': 'left', 'text-indent': '0' });
+      css(b, { ...st, position: 'absolute', left: -(p.list.gap ?? big * 1.5) + 'px', width: (p.list.gap ?? big * 1.5) * 0.87 + 'px', 'white-space': 'nowrap', 'text-align': 'left', 'text-indent': '0', ...(p.list.color && { color: p.list.color }), ...(p.list.size && { 'font-size': p.runs[0].size * p.list.size + 'px' }) });
       b.textContent = marker(p.list, num); b.contentEditable = 'false'; b.dataset.skip = '1'; d.append(b);
     } else num = 0;
     p.runs.forEach((r, i) => {
@@ -147,14 +148,14 @@ function paint(svg, fill, w, h, urls) {
   const id = 'pf' + ++ids, defs = S('defs', {}, svg);
   if (fill.type === 'gradient') {
     let g;
-    if (fill.kind === 'radial') g = S('radialGradient', { id, cx: fill.cx ?? 0.5, cy: fill.cy ?? 0.5, r: 0.75 }, defs);
+    if (fill.kind === 'radial') g = S('radialGradient', { id, cx: fill.cx ?? 0.5, cy: fill.cy ?? 0.5, r: fill.r ?? 0.75 }, defs);
     else { const a = ((fill.angle ?? 0) * Math.PI) / 180, z = (fill.span ?? 1) / 2, x = Math.sin(a) * z, y = Math.cos(a) * z; g = S('linearGradient', { id, x1: 0.5 - x, y1: 0.5 - y, x2: 0.5 + x, y2: 0.5 + y }, defs); }
     for (const s of fill.stops) S('stop', { offset: s.p + '%', 'stop-color': s.color, 'stop-opacity': s.alpha ?? 1 }, g);
     return `url(#${id})`;
   }
   const url = urls(fill.img); if (!url) return 'none';
-  const size = fill.pattern ? 6 : fill.tile ? 72 : 0, p = S('pattern', { id, patternUnits: 'userSpaceOnUse', width: size || w || 1, height: size || h || 1 }, defs);
-  const im = S('image', { href: url, width: size || w, height: size || h, preserveAspectRatio: fill.tile ? 'xMidYMid' : 'none' }, p); if (fill.pattern) im.style.imageRendering = 'pixelated';
+  const size = fill.pattern ? 6 : fill.tile ? 72 : 0, p = S('pattern', { id, patternUnits: 'userSpaceOnUse', width: fill.tw ?? (size || w || 1), height: fill.th ?? (size || h || 1) }, defs);
+  const im = S('image', { href: url, width: fill.tw ?? (size || w), height: fill.th ?? (size || h), preserveAspectRatio: fill.tw ? 'none' : fill.tile ? 'xMidYMid' : 'none' }, p); if (fill.pattern) im.style.imageRendering = 'pixelated';
   return `url(#${id})`;
 }
 function arrow(svg, a, color, start) {
@@ -191,6 +192,7 @@ function drawShape(o, host, urls) {
     if (o.line) parts.forEach((d) => S('path', { d, fill: 'none', 'stroke-linejoin': 'miter', ...strokeOf(svg, o.line) }, svg));
     o.sides?.forEach((l, i) => l && S('path', { d: [`M0 0H${o.w}`, `M${o.w} 0V${o.h}`, `M${o.w} ${o.h}H0`, `M0 ${o.h}V0`][i], fill: 'none', 'stroke-linecap': 'square', ...strokeOf(svg, l) }, svg));
   }
+  if (o.soft) { const id = 'pf' + ++ids, f = S('filter', { id, x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' }, S('defs', {}, svg)), k = Math.min(o.soft, 50) / 2; S('feMorphology', { operator: 'erode', radius: Math.min(k, Math.max(0.1, Math.min(o.w || 1, o.h || 1) / 3)) }, f); S('feGaussianBlur', { stdDeviation: k / 1.6 }, f); const g = S('g', { filter: `url(#${id})` }); g.append(...[...svg.children].filter((x) => x.tagName !== 'defs')); svg.append(g); }
   if (o.shadow) svg.style.filter = shadowOf(o.shadow);
   host.append(svg); return geo;
 }
@@ -231,7 +233,7 @@ function drawTable(o, host) {
   const own = o.cells.some((c) => c.lines), g = own ? null : o.grid ?? (o.pub ? null : { color: '#8a8c98', w: 0.75 });
   for (const [i, c] of o.cells.entries()) {
     const d = document.createElement('div');
-    css(d, { position: 'absolute', left: trackAt(o.cols, c.c) + 'px', top: trackAt(o.rows, c.r) + 'px', width: trackAt(o.cols, c.c + c.cs) - trackAt(o.cols, c.c) + 'px', height: trackAt(o.rows, c.r + c.rs) - trackAt(o.rows, c.r) + 'px', 'box-sizing': 'border-box', padding: '3px', overflow: 'hidden', background: c.fill ?? null, 'box-shadow': g?.w ? `0 0 0 ${g.w / 2}px ${g.color}, inset 0 0 0 ${g.w / 2}px ${g.color}` : null });
+    css(d, { position: 'absolute', left: trackAt(o.cols, c.c) + 'px', top: trackAt(o.rows, c.r) + 'px', width: trackAt(o.cols, c.c + c.cs) - trackAt(o.cols, c.c) + 'px', height: trackAt(o.rows, c.r + c.rs) - trackAt(o.rows, c.r) + 'px', 'box-sizing': 'border-box', padding: c.pad ? `${c.pad[1]}px ${c.pad[2]}px ${c.pad[3]}px ${c.pad[0]}px` : '3px', ...(c.valign && c.valign !== 'top' && { display: 'flex', 'flex-direction': 'column', 'justify-content': c.valign === 'middle' ? 'center' : 'flex-end' }), overflow: 'hidden', background: c.fill ?? null, 'box-shadow': g?.w ? `0 0 0 ${g.w / 2}px ${g.color}, inset 0 0 0 ${g.w / 2}px ${g.color}` : null });
     d.dataset.cell = i; renderParas(c.paras, d); host.append(d);
   }
   if (own) for (const l of tableLines(o)) { const x = trackAt(o.cols, l.c), y = trackAt(o.rows, l.r), k = l.w / 2, e = document.createElement('div'); css(e, { position: 'absolute', left: x - k + 'px', top: y - k + 'px', width: (l.v ? 0 : trackAt(o.cols, l.c2) - x) + l.w + 'px', height: (l.v ? trackAt(o.rows, l.r2) - y : 0) + l.w + 'px', background: l.color, 'pointer-events': 'none' }); host.append(e); }

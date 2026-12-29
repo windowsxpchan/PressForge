@@ -48,10 +48,29 @@ function calculator(def, adj, w, h) {
   return (v) => { const r = v > 0x7fffffff ? calc(v - 0x80000000) : v; return Number.isFinite(r) ? r : 0; };
 }
 
+/** Arrows with a box and balloons with a line, which libmspub does not know. Sizes run from 0 to 21600. */
+const MORE = {};
+const ring = (pts, P) => 'M' + pts.map(([x, y]) => P(x, y)).join('L') + 'Z', M = 21600;
+const PULL = [(x, y) => [x, y], (x, y) => [M - x, y], (x, y) => [y, M - x], (x, y) => [y, x]];
+for (const [type, k] of [[78, 0], [77, 1], [79, 2], [80, 3]]) MORE[type] = (a, P, w, h) => {
+  // The numbers for left and up arrows are counted from the other side.
+  const back = k === 1 || k === 2, box = back ? M - a(0, 7200) : a(0, 14400), wide = a(1, 5400), head = back ? M - a(2, 3600) : a(2, 18000), thin = a(3, 8100), f = PULL[k];
+  const p = [[0, 0], [box, 0], [box, thin], [head, thin], [head, wide], [M, M / 2], [head, M - wide], [head, M - thin], [box, M - thin], [box, M], [0, M]].map(([x, y]) => f(x, y)), [c, d] = [f(0, 0), f(box, M)];
+  return { d: ring(p, P), open: false, text: [(Math.min(c[0], d[0]) / M) * w, (Math.min(c[1], d[1]) / M) * h, (Math.max(c[0], d[0]) / M) * w, (Math.max(c[1], d[1]) / M) * h] };
+};
+for (const [type, k] of [[81, 0], [82, 3]]) MORE[type] = (a, P, w, h) => {
+  const box = a(0, 5400), wide = a(1, 5400), head = a(2, 2700), thin = a(3, 8100), f = PULL[k], half = [[box, 0], [M - box, 0], [M - box, thin], [M - head, thin], [M - head, wide], [M, M / 2]], p = [...half, ...half.slice(0, 5).reverse().map(([x, y]) => [x, M - y]), ...half.slice(2, 5).map(([x, y]) => [M - x, M - y]), [0, M / 2], ...half.slice(2, 5).reverse().map(([x, y]) => [M - x, y])].map(([x, y]) => f(x, y)), c = f(box, 0), d = f(M - box, M);
+  return { d: ring(p, P), open: false, text: [(c[0] / M) * w, (c[1] / M) * h, (d[0] / M) * w, (d[1] / M) * h] };
+};
+const TAIL = { 1: [-8280, 24300, -1800, 4050], 2: [-10080, 24300, -3600, 4050, -1800, 4050], 3: [23400, 24400, 25200, 21600, 25200, 4050, 23400, 4050] };
+for (const [first, bar] of [[41, 0], [44, 1], [47, 0], [50, 1]]) for (const n of [1, 2, 3]) MORE[first + n - 1] = (a, P, w, h) => { const q = TAIL[n].map((v, i) => a(i, v)), l = []; for (let i = 0; i < q.length; i += 2) l.push(P(q[i], q[i + 1])); return { d: `M0 0H${w}V${h}H0Z\nM${l.join('L')}` + (bar ? `M${P(q.at(-2), 0)}L${P(q.at(-2), M)}` : ''), open: false, text: null }; };
+for (const [type, like] of [[178, 41], [179, 44], [180, 47], [181, 50]]) MORE[type] = MORE[like];
+
 const COUNT = { 0xa2: 3, 0xa3: 4, 0xa4: 4, 0xa5: 4, 0xa6: 4 };
 /** Returns {d (one line per separately painted part), open, text:[l,t,r,b]|null} for an object of size w x h (points). */
 export function shapePath(type, adj, custom, w, h) {
   const n = (v) => Math.round(v * 1000) / 1000;
+  if (!custom && MORE[type]) return MORE[type]((i, d) => adj?.[i] ?? d, (x, y) => `${n((x / 21600) * w)} ${n((y / 21600) * h)}`, w, h);
   if (LINE_TYPES.has(type) && !custom) return { d: `M0 0L${n(w)} ${n(h)}`, open: true, text: null };
   const def = custom ? { ...custom, shift: 0 } : byType.get(type);
   if (!def || type === 1 || type === 75 || type === 202) if (!custom) return { d: `M0 0H${n(w)}V${n(h)}H0Z`, open: false, text: null };
@@ -66,7 +85,7 @@ export function shapePath(type, adj, custom, w, h) {
     return `A${n(rx)} ${n(ry)} 0 ${(cw ? m(a - b) : m(b - a)) >= Math.PI ? 1 : 0} ${cw ? 1 : 0} ${to.join(' ')}`;
   };
   for (const seg of def.s) {
-    const c = seg >> 8, k = seg & 255;
+    const c = seg < 0xa000 ? (seg >> 13) << 5 : seg >> 8, k = seg < 0xa000 ? seg & 0x1fff : seg & 255; // Plain steps count up to 8191.
     if (c === 0x40) { for (let j = 0; j < (k || 1) && i < V.length; j++, i++) { last = pt(i); d += 'M' + last.join(' '); begun = true; } }
     else if (c === 0 || c === 0xac || c === 0xae) { for (let j = 0; j < k && i < V.length; j++, i++) { last = pt(i); d += (begun ? 'L' : 'M') + last.join(' '); begun = true; } }
     else if (c === 0x20 || c === 0xad || c === 0xaf || c === 0xb3) { if (!begun) { d += 'M0 0'; begun = true; } for (let j = 0; j < k && i + 2 < V.length; j++, i += 3) { last = pt(i + 2); d += `C${pt(i).join(' ')} ${pt(i + 1).join(' ')} ${last.join(' ')}`; } }

@@ -1,5 +1,5 @@
 /* Signs in to a Nextcloud server and reads and writes files there. The window never sees the password. SPDX-License-Identifier: AGPL-3.0-only */
-const crypto = require('crypto'), fs = require('fs'), path = require('path'), net = require('net'), os = require('os'), KINDS = { pforge: 'design', pub: 'design', ai: 'design', png: 'picture', jpg: 'picture', jpeg: 'picture', gif: 'picture', webp: 'picture', svg: 'picture', bmp: 'picture' };
+const crypto = require('crypto'), fs = require('fs'), path = require('path'), net = require('net'), os = require('os'), KINDS = { pforge: 'design', pub: 'design', ai: 'design', pdf: 'design', pptx: 'design', ppt: 'design', png: 'picture', jpg: 'picture', jpeg: 'picture', gif: 'picture', webp: 'picture', svg: 'picture', bmp: 'picture' };
 const LIMIT = 1e9, LONG = 15 * 60e3, say = (m, code) => Object.assign(new Error(m), { code });
 /** True for this computer and for addresses that only exist inside a home or office network. */
 const local = (h) => { h = h.replace(/^\[|\]$/g, ''); return h === 'localhost' || h === '::1' || /\.(local|lan|home\.arpa|internal|localhost)$/.test(h) || (net.isIPv4(h) && /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)); };

@@ -1,11 +1,11 @@
-/* What PressForge asks before it opens a PDF: a password, or which pages of a long one. SPDX-License-Identifier: AGPL-3.0-only */
+/* What PressForge asks before it opens a locked file or a long PDF: a password, or which pages of a long one. SPDX-License-Identifier: AGPL-3.0-only */
 import { h, modal, icon } from './dom.js';
 
 /** Resolves with the password, or null if the person changed their mind. */
 export const askPassword = (name, again) => new Promise((done) => {
   let out = null; const bad = h('p', { class: 'warnline', role: 'alert' }, again ? 'That password did not open it. Try again.' : ''), box = h('input', { type: 'password', 'aria-label': 'Password', autocomplete: 'off', spellcheck: 'false' });
   const eye = h('button', { type: 'button', class: 'tb', title: 'Show the password', 'aria-label': 'Show the password', 'aria-pressed': 'false', onclick: () => { const on = box.type === 'password'; box.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on)); box.focus(); } }, icon('eye'));
-  const go = () => { if (!box.value) { box.focus(); return false; } out = box.value; }, d = modal('This PDF is locked', h('form', { class: 'askpdf', onsubmit: (e) => { e.preventDefault(); if (go() !== false) d.close(); } }, h('p', {}, name ? `Type the password for ${name}.` : 'Type its password.'), h('div', { class: 'row' }, box, eye), bad, h('p', { class: 'note' }, 'The password is only used to open the file on this computer. The design you save afterwards has no password.')), [{ label: 'Cancel' }, { label: 'Open', primary: true, run: go }], 'askdlg'); d.addEventListener('close', () => done(out)); box.focus();
+  const go = () => { if (!box.value) { box.focus(); return false; } out = box.value; }, d = modal(/\.p(ptx?|ptm|otx?|psx?|ps)$/i.test(name ?? '') ? 'This slideshow is locked' : 'This PDF is locked', h('form', { class: 'askpdf', onsubmit: (e) => { e.preventDefault(); if (go() !== false) d.close(); } }, h('p', {}, name ? `Type the password for ${name}.` : 'Type its password.'), h('div', { class: 'row' }, box, eye), bad, h('p', { class: 'note' }, 'The password is only used to open the file on this computer. The design you save afterwards has no password.')), [{ label: 'Cancel' }, { label: 'Open', primary: true, run: go }], 'askdlg'); d.addEventListener('close', () => done(out)); box.focus();
 });
 
 /** Turns "1-5, 8" into page places counted from 0. */

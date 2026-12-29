@@ -23,6 +23,11 @@ export async function zip(files, storeFirst = false) {
   v.setUint32(0, 0x06054b50, true); v.setUint16(8, dir.length, true); v.setUint16(10, dir.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true);
   return new Uint8Array(await new Blob([...parts, ...dir, e]).arrayBuffer());
 }
+/** Only the file names, without unpacking anything. */
+export function names(u8) {
+  const v = new DataView(u8.buffer, u8.byteOffset, u8.length), out = {}; let e = u8.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) return out;
+  for (let i = 0, o = v.getUint32(e + 16, true), n = v.getUint16(e + 10, true); i < n && o + 46 <= u8.length; i++) { const nl = v.getUint16(o + 28, true); out[dec.decode(u8.subarray(o + 46, o + 46 + nl))] = true; o += 46 + nl + v.getUint16(o + 30, true) + v.getUint16(o + 32, true); } return out;
+}
 export async function unzip(u8) {
   const v = new DataView(u8.buffer, u8.byteOffset, u8.length), out = {}; let e = u8.length - 22;
   while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;

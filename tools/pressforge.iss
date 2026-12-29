@@ -82,6 +82,14 @@ Root: HKCU; Subkey: "{#Cls}\PressForge.pdf"; ValueType: string; ValueData: "PDF"
 Root: HKCU; Subkey: "{#Cls}\PressForge.pdf\DefaultIcon"; ValueType: string; ValueData: """{app}\PressForge.exe"",0"; Tasks: pubfiles
 Root: HKCU; Subkey: "{#Cls}\PressForge.pdf\shell\open\command"; ValueType: string; ValueData: """{app}\PressForge.exe"" ""%1"""; Tasks: pubfiles
 Root: HKCU; Subkey: "{#Cls}\.pdf\OpenWithProgids"; ValueType: string; ValueName: "PressForge.pdf"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.pptx"; ValueType: string; ValueData: "PowerPoint slideshow"; Flags: uninsdeletekey; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.pptx\DefaultIcon"; ValueType: string; ValueData: """{app}\PressForge.exe"",0"; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.pptx\shell\open\command"; ValueType: string; ValueData: """{app}\PressForge.exe"" ""%1"""; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\.pptx\OpenWithProgids"; ValueType: string; ValueName: "PressForge.pptx"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ppt"; ValueType: string; ValueData: "PowerPoint 97-2003 slideshow"; Flags: uninsdeletekey; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ppt\DefaultIcon"; ValueType: string; ValueData: """{app}\PressForge.exe"",0"; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\PressForge.ppt\shell\open\command"; ValueType: string; ValueData: """{app}\PressForge.exe"" ""%1"""; Tasks: pubfiles
+Root: HKCU; Subkey: "{#Cls}\.ppt\OpenWithProgids"; ValueType: string; ValueName: "PressForge.ppt"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: pubfiles
 ; The entry that the older install script made. This setup makes its own.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\PressForge"; ValueType: none; Flags: deletekey
 

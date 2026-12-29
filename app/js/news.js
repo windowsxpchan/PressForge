@@ -4,9 +4,10 @@ import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.11';
+export const EDITION = '0.12';
 const KEY = 'pf-news';
 const CARDS = [
+  ['open', 'Open PowerPoint slideshows', 'Your .pptx and .ppt files open with words, shapes, tables, notes and animations you can change.', 'Open a file', { open: true }],
   ['slides', 'Make a slideshow', 'Start from 172 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
   ['open', 'Open a PDF and change it', 'Words, shapes and pictures become things you can edit. Locked files ask for their password.', 'Open a file', { open: true }],
   ['trace', 'Turn a picture into outlines', 'Trace a logo or drawing, then move its points, fill it or cut the picture to shape.', 'Add a picture', { panel: 'media' }],

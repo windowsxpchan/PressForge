@@ -85,7 +85,7 @@ PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and Power
 
 ## Not in PressForge yet
 
-Opening PowerPoint files, find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
+Find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
 
 ## Slideshows
 
@@ -96,7 +96,19 @@ The slides, with their changes, animations, timing and notes, are kept in the `.
 - With a second screen, the slides fill that screen and yours shows the notes. This needs the PressForge program, not the editor inside another web page.
 - An infinite canvas has no slides, so it cannot be presented.
 
-"Export" makes a `.pptx` file that carries the slide changes, animations, timing, notes, left-out slides and looping. One deck in each of the 40 template looks was opened in PowerPoint 2010. Every slide was compared with PressForge's own picture and looked nearly the same, with small differences in line spacing. One deck with every slide change, animations, timing, notes, a left-out slide and looping kept all of them. Newer versions of PowerPoint were not tried, so look through your slides there before you present. PressForge cannot open `.pptx` files.
+"Export" makes a `.pptx` file that carries the slide changes, animations, timing, notes, left-out slides and looping. One deck in each of the 40 template looks was opened in PowerPoint 2010. Every slide was compared with PressForge's own picture and looked nearly the same, with small differences in line spacing. One deck with every slide change, animations, timing, notes, a left-out slide and looping kept all of them. Newer versions of PowerPoint were not tried, so look through your slides there before you present. See also [PowerPoint files](#powerpoint-files).
+
+## PowerPoint files
+
+PressForge opens `.pptx`, `.pptm`, `.potx`, `.ppsx`, and the older `.ppt`, `.pot` and `.pps` from PowerPoint 97 on. Your file stays as it is: save the design as `.pforge`, or export a new `.pptx`. PressForge does not save `.ppt`.
+
+- **What you can change:** words with their fonts, colours, lists and links, shapes, pictures, tables, groups, backgrounds, notes, slide changes, timing and the animations that make things appear. Slide layouts become masters.
+- **Locked files:** you type the password. What you save afterwards has no password.
+- **Charts and SmartArt** become groups of shapes and words. You can change how they look, but the numbers behind a chart are gone. In a `.ppt`, PowerPoint often stores them as a picture, and then they stay one.
+- **Left out:** videos and sounds (their picture stays), macros, comments, and animations that move, stress or remove something.
+- **Drawn more simply:** 3D effects, bevels, reflections, glows and pictures in perspective. SmartArt without a saved picture is arranged again. Slide changes and animations that PressForge does not have become the nearest one it has.
+
+How it was checked: 10 PowerPoint 2010 templates, saved as both `.pptx` and `.ppt`, one deck with nearly every shape, table and text setting, and 40 decks that PressForge exported were compared slide by slide with PowerPoint 2010's own pictures. On a typical slide about 2% of the dots differ, mostly at the edges of letters. All those files were saved by PowerPoint 2010 or PressForge, except for two older `.ppt` files. Files from newer versions should open, but none were tried. The templates and the test deck were also exported from PressForge again, and PowerPoint 2010 opened all of them.
 
 ## Tracing
 

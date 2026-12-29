@@ -6,6 +6,7 @@
   <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0e7c9b"></a>
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
   <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
+  <img alt="Opens PowerPoint .pptx and .ppt files" src="https://img.shields.io/badge/opens-.pptx%20%7C%20.ppt-10b981">
   <img alt="Opens Illustrator .ai files" src="https://img.shields.io/badge/opens-.ai-10b981">
   <img alt="Opens PDF files" src="https://img.shields.io/badge/opens-.pdf-10b981">
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-1b3a57?logo=electron&logoColor=white">
@@ -21,6 +22,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 ## What it does
 
 - **Publisher files.** Opens `.pub`, and saves new and changed text, shapes, pictures, tables, groups and pages back to `.pub`.
+- **PowerPoint files.** Opens `.pptx` and older `.ppt` slideshows with words, shapes, pictures, tables, charts, notes, slide changes and animations. If a file is locked, you type its password. Save the result as `.pforge`, or export a new `.pptx`. See [what works](docs/COMPATIBILITY.md#powerpoint-files).
 - **Illustrator files.** Opens `.ai` files as shapes, words and pictures you can change, with one page for each artboard. See [what works](docs/COMPATIBILITY.md#illustrator-files).
 - **PDF files.** Opens a PDF as a design with words, shapes and pictures you can change. If it is locked, you type its password. If it is long, you choose the pages. Your PDF stays as it is: save the design as `.pforge`, or export a new PDF. See [what works](docs/COMPATIBILITY.md#pdf-files).
 - **Slideshows.** Make widescreen slides, choose how they change and how things appear, and present them full screen. With a second screen, the audience sees the slides while you see your notes, the next slide and a clock. See [how to present](#presenting-a-slideshow).

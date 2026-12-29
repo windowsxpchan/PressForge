@@ -17,6 +17,7 @@ const vars = (e, o) => Object.assign(e.style, o);
 
 export function initCanvas() {
   stage = $('#stage'); world = $('#world'); over = $('#over'); hud = $('#hud'); rulers = [$('#rulerX'), $('#rulerY')];
+  for (const k of ['pointerdown', 'pointermove', 'dblclick', 'wheel', 'contextmenu']) stage.addEventListener(k, (e) => { if (!app.doc) e.stopImmediatePropagation(); }, { capture: true, passive: true }); // Nothing to act on before a design is open.
   stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', hover); stage.addEventListener('dblclick', dbl); stage.addEventListener('wheel', wheel, { passive: false }); stage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = hit(e); if (id && !app.sel.has(id)) select(id); emit('context', e.clientX, e.clientY); });
   stage.addEventListener('dragover', (e) => e.preventDefault()); stage.addEventListener('drop', (e) => { e.preventDefault(); emit('drop', e, toWorld(e)); });
   addEventListener('keydown', (e) => { if (e.code === 'Space' && !typing()) { space = true; stage.classList.add('pan'); e.preventDefault(); } }); addEventListener('keyup', (e) => { if (e.code === 'Space') { space = false; stage.classList.remove('pan'); } }); addEventListener('blur', () => { space = false; stage.classList.remove('pan'); });
