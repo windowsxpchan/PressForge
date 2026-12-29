@@ -38,7 +38,7 @@ export function renderParas(paras, host, { edit = false } = {}) {
     if (p.list) {
       num = p.list.bullet ? 0 : num ? num + 1 : p.list.start || 1;
       const b = document.createElement('span'), { 'text-decoration': _, ...st } = runStyle(p.runs[0]);
-      css(b, { ...st, position: 'absolute', left: -big * 1.5 + 'px', width: big * 1.3 + 'px', 'text-align': 'left', 'text-indent': '0' });
+      css(b, { ...st, position: 'absolute', left: -(p.list.gap ?? big * 1.5) + 'px', width: (p.list.gap ?? big * 1.5) * 0.87 + 'px', 'white-space': 'nowrap', 'text-align': 'left', 'text-indent': '0' });
       b.textContent = marker(p.list, num); b.contentEditable = 'false'; b.dataset.skip = '1'; d.append(b);
     } else num = 0;
     p.runs.forEach((r, i) => {
@@ -170,8 +170,8 @@ const shadowOf = (s) => `drop-shadow(${s.x}px ${s.y}px ${s.blur ?? 0}px ${rgba(s
 function drawShape(o, host, urls) {
   const geo = shapePath(o.type === 'image' || o.shape !== undefined ? o.shape ?? 1 : 1, o.adj, o.custom, o.w, o.h);
   if (!o.fill && !o.line && !o.sides && !o.art && o.type !== 'image') return geo;
-  const svg = S('svg', { width: Math.max(o.w, 0.01), height: Math.max(o.h, 0.01) });
-  svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible' + (o.flipH || o.flipV ? `;transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})` : '');
+  const svg = S('svg', { width: Math.max(o.w, 1), height: Math.max(o.h, 1) }); // a flat line in a picture without height would be left out of PDFs
+  svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible' + (o.flipH || o.flipV ? `;transform-origin:${o.w / 2}px ${o.h / 2}px;transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})` : '');
   const parts = geo.d.split('\n').filter(Boolean), fill = geo.open ? 'none' : paint(svg, o.fill, o.w, o.h, urls);
   if (fill !== 'none') parts.forEach((d) => S('path', { d, fill, 'fill-rule': o.solid ? 'nonzero' : 'evenodd' }, svg));
   if (o.type === 'image') {

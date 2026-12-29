@@ -1,0 +1,22 @@
+/* Makes small locked PDFs for the tests, following the PDF specification. SPDX-License-Identifier: AGPL-3.0-only */
+import { md5, rc4 } from '../app/js/ai/lock.js';
+const S = globalThis.crypto.subtle, enc = new TextEncoder(), cat = (...l) => { const o = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of l) { o.set(x, p); p += x.length; } return o; }, bin = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+const PAD = bin('\x28\xBF\x4E\x5E\x4E\x75\x8A\x41\x64\x00\x4E\x56\xFF\xFA\x01\x08\x2E\x2E\x00\xB6\xD0\x68\x3E\x80\x2F\x0C\xA9\xFE\x64\x53\x69\x7A'), pad = (s) => cat(bin(s), PAD).slice(0, 32), sha = async (n, u) => new Uint8Array(await S.digest('SHA-' + n, u)), cbc = async (k, iv, u) => new Uint8Array(await S.encrypt({ name: 'AES-CBC', iv }, await S.importKey('raw', k, 'AES-CBC', false, ['encrypt']), u)), raw = async (k, iv, u) => (await cbc(k, iv, u)).slice(0, u.length);
+async function h6(pw, salt, more) { let k = await sha(256, cat(pw, salt, more)); for (let i = 1; ; i++) { const k1 = cat(...Array(64).fill(cat(pw, k, more))), e = await raw(k.slice(0, 16), k.slice(16, 32), k1); let m = 0; for (const x of e.slice(0, 16)) m = (m * 256 + x) % 3; k = await sha([256, 384, 512][m], e); if (i >= 64 && e.at(-1) <= i - 32) return k.slice(0, 32); } }
+const hex = (u) => '<' + [...u].map((x) => x.toString(16).padStart(2, '0')).join('') + '>';
+/** `r`: 2 (RC4 40), 3 (RC4 128), 4 (AES 128), 5 or 6 (AES 256). */
+export async function lockedPdf(r, user, owner = 'owner!', { P = -44, words = 'Locked words' } = {}) {
+  const id = bin('0123456789abcdef'), n = r === 2 ? 5 : 16, p4 = new Uint8Array([P, P >> 8, P >> 16, P >> 24]), iv = bin('ABCDEFGHIJKLMNOP'); let key, dict;
+  if (r < 5) {
+    const loop = (k) => { if (r > 2) for (let i = 0; i < 50; i++) k = md5(k.slice(0, n)); return k.slice(0, n); }, rounds = (k, u) => { for (let i = 0; i < (r > 2 ? 20 : 1); i++) u = rc4(k.map((x) => x ^ i), u); return u; }, O = rounds(loop(md5(pad(owner))), pad(user)); key = loop(md5(cat(pad(user), O, p4, id))); const U = r === 2 ? rc4(key, PAD) : cat(rounds(key, md5(cat(PAD, id))), new Uint8Array(16));
+    dict = `/Filter/Standard/V ${{ 2: 1, 3: 2, 4: 4 }[r]}/R ${r}/Length ${n * 8}/P ${P}/O${hex(O)}/U${hex(U)}${r === 4 ? '/CF<</StdCF<</CFM/AESV2/AuthEvent/DocOpen/Length 16>>>>/StmF/StdCF/StrF/StdCF' : ''}`;
+  } else {
+    key = bin('this is a 32 byte key, for tests'); const h = r === 6 ? h6 : (a, b, c) => sha(256, cat(a, b, c)), none = new Uint8Array(0), z = new Uint8Array(16), u = enc.encode(user), o = enc.encode(owner), s = [bin('uservali'), bin('userkeys'), bin('ownerval'), bin('ownerkey')], U = cat(await h(u, s[0], none), s[0], s[1]), UE = await raw(await h(u, s[1], none), z, key), O = cat(await h(o, s[2], U), s[2], s[3]), OE = await raw(await h(o, s[3], U), z, key), perms = await raw(key, z, cat(p4, bin('\xff\xff\xff\xffTadbabcd')));
+    dict = `/Filter/Standard/V 5/R ${r}/Length 256/P ${P}/O${hex(O)}/U${hex(U)}/OE${hex(OE)}/UE${hex(UE)}/Perms${hex(perms)}/CF<</StdCF<</CFM/AESV3/AuthEvent/DocOpen/Length 32>>>>/StmF/StdCF/StrF/StdCF`;
+  }
+  const lock = async (num, u) => { if (r >= 5) return cat(iv, await cbc(key, iv, u)); const k = md5(cat(key, new Uint8Array([num, 0, 0, 0, 0]), r === 4 ? bin('sAlT') : new Uint8Array(0))).slice(0, Math.min(16, n + 5)); return r === 4 ? cat(iv, await cbc(k, iv, u)) : rc4(k, u); };
+  const page = `0.1 0.5 0.8 rg 40 40 120 60 re f BT /F1 24 Tf 0 g 40 150 Td (${words}) Tj ET`, body = [], stream = await lock(4, bin(page));
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>/Annots[<</Type/Annot/Subtype/Link/Rect[40 145 200 175]/Border[0 0 0]/A<</S/URI/URI${hex(await lock(3, bin('https://example.org/')))}>>>>]>>`, [`<</Length ${stream.length}>>stream\n`, stream, '\nendstream'], '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>', `<<${dict}>>`];
+  let at = 9, xref = ''; body.push(bin('%PDF-1.7\n')); objs.forEach((o, i) => { const u = cat(bin(`${i + 1} 0 obj`), ...(Array.isArray(o) ? o.map((x) => (typeof x === 'string' ? bin(x) : x)) : [bin(o)]), bin('\nendobj\n')); xref += String(at).padStart(10, '0') + ' 00000 n \n'; body.push(u); at += u.length; });
+  body.push(bin(`xref\n0 7\n0000000000 65535 f \n${xref}trailer<</Size 7/Root 1 0 R/Encrypt 6 0 R/ID[${hex(id)}${hex(id)}]>>\nstartxref\n${at}\n%%EOF`)); return cat(...body);
+}

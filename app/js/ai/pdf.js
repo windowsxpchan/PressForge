@@ -1,4 +1,6 @@
 /* Reads the building blocks of a PDF: objects, streams, functions and colours. Modern .ai files are PDFs inside. SPDX-License-Identifier: AGPL-3.0-only */
+import { unlock } from './lock.js';
+import { fax } from './fax.js';
 export class Name { constructor(n) { this.n = n; } }
 export class Ref { constructor(n) { this.r = n; } }
 export class Op { constructor(o) { this.o = o; } }
@@ -51,18 +53,28 @@ const a85 = (u) => { const o = []; let t = [], i = 0; if (u[0] === 60 && u[1] ==
 const runs = (u) => { const o = []; for (let i = 0; i < u.length;) { const n = u[i++]; if (n === 128) break; if (n < 128) { for (let k = 0; k <= n; k++) o.push(u[i++]); } else { const c = u[i++]; for (let k = 0; k < 257 - n; k++) o.push(c); } } return new Uint8Array(o); };
 
 export class Pdf {
-  static async open(b) {
-    const f = new Pdf(); f.b = b; f.at = new Map(); const packed = []; let p = 0;
+  /** `password` is only needed for a locked file. A wrong or missing one throws an error whose `code` is 'password'. */
+  static async open(b, password) {
+    const f = new Pdf(), tails = [], place = new Map(); f.b = b; f.at = new Map(); const packed = []; let p = 0;
     // The whole file is read through once, so a damaged index does not matter. Later copies of an object win.
     for (;;) {
       const i = find(b, ' obj', p); if (i < 0) break; let s = i; while (s > 0 && b[s - 1] >= 48 && b[s - 1] <= 57) s--; let e = s; while (e > 0 && WS[b[e - 1]]) e--; let q = e; while (q > 0 && b[q - 1] >= 48 && b[q - 1] <= 57) q--;
-      p = i + 4; if (q === e || s === i || e === s) continue; const num = parseInt(text(b.subarray(q, e)), 10), lx = new Lexer(b, p); let v; try { v = lx.next(); } catch { continue; } p = Math.max(p, lx.p); lx.skip();
-      if (v instanceof Map && text(b.subarray(lx.p, lx.p + 6)) === 'stream') { let d = lx.p + 6; if (b[d] === 13) d++; if (b[d] === 10) d++; const L = v.get('Length'), n = L instanceof Ref ? f.at.get(L.r) : L; let end = typeof n === 'number' && /^\s*endstream/.test(text(b.subarray(d + n, d + n + 14))) ? d + n : -1; if (end < 0) { end = find(b, 'endstream', d); if (end < 0) end = b.length; } v = { dict: v, raw: b.subarray(d, end) }; p = end; if (v.dict.get('Type')?.n === 'ObjStm') packed.push(v); if (v.dict.has('Encrypt')) f.locked = true; }
-      f.at.set(num, v);
+      p = i + 4; if (q === e || s === i || e === s) continue; const num = parseInt(text(b.subarray(q, e)), 10), lx = new Lexer(b, p); let v; try { v = lx.next(); } catch { continue; } p = Math.max(p, lx.p); lx.skip(); const gen = parseInt(text(b.subarray(s, i)), 10) || 0;
+      if (v instanceof Map && text(b.subarray(lx.p, lx.p + 6)) === 'stream') { let d = lx.p + 6; if (b[d] === 13) d++; if (b[d] === 10) d++; const L = v.get('Length'), n = L instanceof Ref ? f.at.get(L.r) : L; let end = typeof n === 'number' && /^\s*endstream/.test(text(b.subarray(d + n, d + n + 14))) ? d + n : -1; if (end < 0) { end = find(b, 'endstream', d); if (end < 0) end = b.length; } v = { dict: v, raw: b.subarray(d, end), num, gen }; p = end; if (v.dict.get('Type')?.n === 'ObjStm') packed.push(v); if (v.dict.get('Type')?.n === 'XRef') { v.open = true; tails.push([q, v.dict]); } }
+      f.at.set(num, v); place.set(num, [q, gen]);
     }
-    for (const s of packed) { try { const u = await f.data(s), n = f.get(s.dict, 'N'), first = f.get(s.dict, 'First'), lx = new Lexer(u); const l = []; for (let i = 0; i < n; i++) l.push([lx.next(), lx.next()]); for (const [num, off] of l) if (!f.at.has(num) || f.fromPack?.has(num)) { f.at.set(num, new Lexer(u, first + off).next()); (f.fromPack ??= new Set()).add(num); } } catch { /* the rest may still be fine */ } }
-    if (find(b, '/Encrypt', Math.max(0, b.length - 4096)) >= 0) f.locked = true;
-    f.root = [...f.at.values()].filter((v) => v instanceof Map && v.get('Type')?.n === 'Catalog').at(-1); return f;
+    for (const v of f.at.values()) { const L = v?.dict?.get('Length'), n = L instanceof Ref ? f.at.get(L.r) : null; if (typeof n === 'number' && n < v.raw.length && v.raw.length - n < 4) v.raw = v.raw.subarray(0, n); }
+    for (let i = find(b, 'trailer', 0); i >= 0; i = find(b, 'trailer', i + 7)) try { const d = new Lexer(b, i + 7).next(); if (d instanceof Map) tails.push([i, d]); } catch { /* not a real one */ }
+    const tail = new Map(tails.sort((a, z) => a[0] - z[0]).flatMap(([, d]) => [...d])); if (tail.has('Encrypt')) await f.unlock(tail, place, password);
+    for (const s of packed) { try { const u = await f.data(s), n = f.get(s.dict, 'N'), first = f.get(s.dict, 'First'), lx = new Lexer(u); const l = []; for (let i = 0; i < n; i++) l.push([lx.next(), lx.next()]); for (const [num, off] of l) if ((place.get(num)?.[0] ?? -1) < place.get(s.num)[0]) { f.at.set(num, new Lexer(u, first + off).next()); place.set(num, [place.get(s.num)[0], 0]); } } catch { /* the rest may still be fine */ } }
+    const root = f.is(tail.get('Root')); f.root = root instanceof Map && root.has('Pages') ? root : [...f.at.values()].filter((v) => v instanceof Map && v.get('Type')?.n === 'Catalog').at(-1); return f;
+  }
+  async unlock(tail, place, password) {
+    const ref = tail.get('Encrypt'), e = this.is(ref), g = (k) => this.get(e, k), bytes = (k) => g(k) ?? new Uint8Array(0); if (!(e instanceof Map)) return; if (g('Filter')?.n !== 'Standard') throw new Error('This PDF is locked with a certificate or a rights service, so PressForge cannot open it.');
+    const V = g('V') ?? 0, way = (k) => { if (V < 4) return 'V2'; const n = g(k)?.n ?? 'Identity', c = this.get(this.get(g('CF'), n), 'CFM')?.n; return n === 'Identity' || !c ? 'None' : c; }, L = g('Length') ?? 40, d = { V, R: g('R'), O: bytes('O'), U: bytes('U'), OE: bytes('OE'), UE: bytes('UE'), P: g('P') | 0, bits: V === 4 ? 128 : V === 1 ? 40 : L < 40 ? L * 8 : L, meta: g('EncryptMetadata') !== false, stm: way('StmF'), str: way('StrF') }, id = this.is(tail.get('ID')), first = Array.isArray(id) ? this.is(id[0]) : null, G = await unlock(d, first instanceof Uint8Array ? first : new Uint8Array(0), password ?? ''); if (!G) throw Object.assign(new Error('This PDF is protected with a password.'), { code: 'password' });
+    this.guard = G; this.limited = !G.mayChange; const own = ref instanceof Ref ? ref.r : -1;
+    const walk = async (v, num, gen) => { if (v instanceof Uint8Array) return G.text(num, gen, v); if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (v[i] instanceof Uint8Array || Array.isArray(v[i]) || v[i] instanceof Map) v[i] = await walk(v[i], num, gen); } else if (v instanceof Map) for (const [k, x] of v) if (x instanceof Uint8Array || Array.isArray(x) || x instanceof Map) v.set(k, await walk(x, num, gen)); return v; };
+    for (const [num, v] of this.at) if (num !== own && !v?.open) { const gen = place.get(num)[1]; if (v?.dict) await walk(v.dict, num, gen); else this.at.set(num, await walk(v, num, gen)); }
   }
   is(v) { for (let i = 0; v instanceof Ref && i < 20; i++) v = this.at.get(v.r) ?? null; return v ?? null; }
   /** A value from a dictionary (or a stream's dictionary), with references followed. */
@@ -70,11 +82,11 @@ export class Pdf {
   nums(v) { v = this.is(v); return Array.isArray(v) ? v.map((x) => +this.is(x) || 0) : null; }
   /** Stream contents. Stops at a picture format, which is reported in `s.image`. */
   async data(s) {
-    if (s.done) return s.done; let u = s.raw, F = this.get(s, 'Filter', 'F'), P = this.get(s, 'DecodeParms', 'DP'); F = F ? (Array.isArray(F) ? F : [F]).map((x) => this.is(x)?.n) : []; P = Array.isArray(P) ? P.map((x) => this.is(x)) : [P];
-    for (const [i, n] of F.entries()) { const q = new Map([...(P[i] ?? [])].map(([k, v]) => [k, this.is(v)])); if (n === 'FlateDecode' || n === 'Fl') u = predict(await inflate(u), q); else if (n === 'LZWDecode' || n === 'LZW') u = predict(lzw(u, q.get('EarlyChange') ?? 1), q); else if (n === 'ASCII85Decode' || n === 'A85') u = a85(u); else if (n === 'ASCIIHexDecode' || n === 'AHx') { const lx = new Lexer(u, -1); lx.p = -1; u = lx.hexstr(); } else if (n === 'RunLengthDecode' || n === 'RL') u = runs(u); else { s.image = n; break; } }
+    if (s.done) return s.done; let u = s.raw, F = this.get(s, 'Filter', 'F'), P = this.get(s, 'DecodeParms', 'DP'); F = F ? (Array.isArray(F) ? F : [F]).map((x) => this.is(x)?.n) : []; P = Array.isArray(P) ? P.map((x) => this.is(x)) : [P]; if (this.guard && s.num !== undefined && !s.open && !F.includes('Crypt') && !(this.get(s, 'Type')?.n === 'Metadata' && !this.get(s, 'Filter'))) u = await this.guard.stream(s.num, s.gen, u);
+    for (const [i, n] of F.entries()) { const q = new Map([...(P[i] ?? [])].map(([k, v]) => [k, this.is(v)])); if (n === 'FlateDecode' || n === 'Fl') u = predict(await inflate(u), q); else if (n === 'LZWDecode' || n === 'LZW') u = predict(lzw(u, q.get('EarlyChange') ?? 1), q); else if (n === 'ASCII85Decode' || n === 'A85') u = a85(u); else if (n === 'ASCIIHexDecode' || n === 'AHx') { const lx = new Lexer(u, -1); lx.p = -1; u = lx.hexstr(); } else if (n === 'RunLengthDecode' || n === 'RL') u = runs(u); else if (n === 'CCITTFaxDecode' || n === 'CCF') u = fax(u, { k: q.get('K') ?? 0, columns: q.get('Columns') ?? 1728, rows: q.get('Rows') || this.get(s, 'Height', 'H') || 0, blackIs1: q.get('BlackIs1') === true, align: q.get('EncodedByteAlign') === true }); else if (n === 'Crypt') continue; else { s.image = n; break; } }
     return (s.done = u);
   }
-  pages() { const out = [], seen = new Set(), go = (n, up) => { const d = this.is(n); if (!(d instanceof Map) || seen.has(d) || out.length > 500) return; seen.add(d); const own = { ...up }; for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) if (d.has(k)) own[k] = this.is(d.get(k)); const kids = this.get(d, 'Kids'); if (Array.isArray(kids)) kids.forEach((k) => go(k, own)); else out.push({ d, ...own }); }; go(this.get(this.root, 'Pages'), {}); return out; }
+  pages() { const out = [], seen = new Set(), go = (n, up) => { const d = this.is(n); if (!(d instanceof Map) || seen.has(d) || out.length > 5000) return; seen.add(d); const own = { ...up }; for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) if (d.has(k)) own[k] = this.is(d.get(k)); const kids = this.get(d, 'Kids'); if (Array.isArray(kids)) kids.forEach((k) => go(k, own)); else out.push({ d, ...own }); }; go(this.get(this.root, 'Pages'), {}); return out; }
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
