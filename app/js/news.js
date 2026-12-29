@@ -4,9 +4,10 @@ import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.8';
+export const EDITION = '0.9';
 const KEY = 'pf-news', desk = () => !!window.pressforgeDesktop?.create;
 const CARDS = [
+  ['cloud', 'Works with Nextcloud', 'Sign in to your own server, then open and save designs there.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
   ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
   ['select-all', 'Swap anything', 'Right-click an item and choose Replace with. It keeps its place.', 'Browse templates', { panel: 'templates' }],
   ['wand', 'Describe it, get a picture', 'Type what you want and PressForge draws it on this computer.', 'Create a picture', { panel: 'create' }, desk],

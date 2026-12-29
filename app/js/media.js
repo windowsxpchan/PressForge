@@ -1,4 +1,5 @@
 /* The media gallery that belongs to each design, and swapping an object for something else. SPDX-License-Identifier: AGPL-3.0-only */
+import { cloudReady, cloudPictures } from './cloud.js';
 import { app, page, find, selected, select, commit, emit, urlOf, addImage, touched, clone } from './state.js';
 import { h, btn, icon, toast, modal, pop, menu } from './dom.js';
 import { insert, baseSize, viewCentre, measure } from './canvas.js';
@@ -92,7 +93,7 @@ export function mediaPanel(credits) {
   const put = async (id) => { try { await sized(id); placeMedia(id); } catch (e) { toast(e.message); } };
   const g = grid(put, { manage: true, empty: () => h('button', { type: 'button', class: 'dropzone', onclick: () => add() }, icon('picture', 34), h('b', {}, 'Drop your pictures here'), h('span', {}, 'or click to choose them')) });
   const cred = h('button', { type: 'button', class: 'plain wide', onclick: credits }, 'Picture credits'), refresh = () => { g.refresh(); cred.hidden = !mediaList().some((m) => m.im.credit); }; refresh();
-  return { refresh, parts: [h('div', { class: 'ptitle' }, h('h2', {}, 'Media')), h('p', { class: 'note' }, 'Your pictures for this design. They are kept in its .pforge file, even before you use them.'), h('button', { type: 'button', class: 'primary wide', onclick: () => add() }, 'Import pictures'), h('button', { type: 'button', class: 'plain wide mfolder', onclick: () => add(true) }, 'Import a folder'), ...g.parts, cred] };
+  return { refresh, parts: [h('div', { class: 'ptitle' }, h('h2', {}, 'Media')), h('p', { class: 'note' }, 'Your pictures for this design. They are kept in its .pforge file, even before you use them.'), h('button', { type: 'button', class: 'primary wide', onclick: () => add() }, 'Import pictures'), h('button', { type: 'button', class: 'plain wide mfolder', onclick: () => add(true) }, 'Import a folder'), cloudReady() && h('button', { type: 'button', class: 'plain wide mfolder', onclick: () => cloudPictures(importMedia) }, 'Import from Nextcloud'), ...g.parts, cred].filter(Boolean) };
 }
 
 // ---- swapping ------------------------------------------------------------------------------------

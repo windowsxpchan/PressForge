@@ -1,8 +1,14 @@
-/* Draws app/icons/pressforge.svg into pressforge.ico. Usage: electron tools/icon.cjs. SPDX-License-Identifier: AGPL-3.0-only */
-const { app, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../app/icons');
+/* Draws app/icons/pressforge.svg into pressforge.ico and the pictures of the setup program. Usage: electron tools/icon.cjs. SPDX-License-Identifier: AGPL-3.0-only */
+const { app, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), dir = path.join(ROOT, 'app/icons'), setup = path.join(__dirname, 'setup');
 app.whenReady().then(async () => {
   const svg = fs.readFileSync(path.join(dir, 'pressforge.svg'), 'utf8'), w = new BrowserWindow({ show: false }); await w.loadURL('about:blank'); const sizes = [16, 24, 32, 48, 64, 128, 256];
-  const png = (await w.webContents.executeJavaScript(`Promise.all(${JSON.stringify(sizes)}.map(async s=>{const i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(${JSON.stringify(svg)}.replace('<svg ','<svg width="'+s+'" height="'+s+'" '));await i.decode();const c=document.createElement('canvas');c.width=c.height=s;c.getContext('2d').drawImage(i,0,0,s,s);return c.toDataURL('image/png').split(',')[1]}))`)).map((b) => Buffer.from(b, 'base64'));
+  // The smallest sizes are the ring alone, as large as it can be.
+  const tiny = svg.replace(/<rect [^>]*\/>/, '').replace('viewBox="0 0 64 64"', 'viewBox="7.500 7.500 49 49"'), { wordmark } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(ROOT, 'app/js/wordmark.js'), 'utf8')));
+  const draw = async (list) => (await w.webContents.executeJavaScript(`Promise.all(${JSON.stringify(list)}.map(async ([s,W,H])=>{const i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(s.replace('<svg ','<svg width="'+W+'" height="'+H+'" '));await i.decode();const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(i,0,0,W,H);return c.toDataURL('image/png').split(',')[1]}))`)).map((b) => Buffer.from(b, 'base64'));
+  const png = await draw(sizes.map((s) => [s < 32 ? tiny : svg, s, s]));
   const head = Buffer.alloc(6 + 16 * sizes.length); head.writeUInt16LE(1, 2); head.writeUInt16LE(sizes.length, 4); let at = head.length; sizes.forEach((s, i) => { const o = 6 + 16 * i; head[o] = head[o + 1] = s & 255; head.writeUInt16LE(1, o + 4); head.writeUInt16LE(32, o + 6); head.writeUInt32LE(png[i].length, o + 8); head.writeUInt32LE(at, o + 12); at += png[i].length; });
-  fs.writeFileSync(path.join(dir, 'pressforge.ico'), Buffer.concat([head, ...png])); app.exit(0);
+  fs.writeFileSync(path.join(dir, 'pressforge.ico'), Buffer.concat([head, ...png]));
+  const inner = svg.replace(/^<svg [^>]*>|<\/svg>\s*$/g, ''), name = wordmark({ light: true }).replace('<svg class="wordmark"', '<svg x="32" y="176" width="100" height="19.700"');
+  const side = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314"><defs><linearGradient id="bg" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#2563eb"/><stop offset=".55" stop-color="#0e7c9b"/><stop offset="1" stop-color="#047857"/></linearGradient><radialGradient id="g1"><stop stop-color="#22c3dd" stop-opacity=".75"/><stop offset="1" stop-color="#22c3dd" stop-opacity="0"/></radialGradient></defs><rect width="164" height="314" fill="url(#bg)"/><circle cx="150" cy="40" r="120" fill="url(#g1)"/><svg x="50" y="96" width="64" height="64" viewBox="0 0 64 64">${inner}</svg>${name}</svg>`;
+  const [a, b] = await draw([[side, 492, 942], [svg, 165, 165]]); fs.writeFileSync(path.join(setup, 'side.png'), a); fs.writeFileSync(path.join(setup, 'small.png'), b); app.exit(0);
 }).catch((e) => { console.error(e); app.exit(1); });

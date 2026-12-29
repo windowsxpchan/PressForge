@@ -2,6 +2,7 @@
 import { app, emit } from './state.js';
 import { h, icon, modal } from './dom.js';
 import { UNITS } from './model.js';
+import { cloudReady, cloudState, signIn, signOut } from './cloud.js';
 
 const DEFAULTS = { theme: 'system', accent: 'ocean', kit: '', updates: true, motion: 'system', rulers: false, guides: true, snap: true, wheel: 'scroll', pages: true, spell: true, versions: 5, start: 'home' };
 const ACCENTS = { ocean: 'Ocean', mint: 'Mint', sky: 'Sky', violet: 'Violet', rose: 'Rose', sunset: 'Sunset', slate: 'Slate' };
@@ -43,6 +44,7 @@ export function openSettings({ page = 'look', setUnit, about } = {}) {
     look: ['Appearance', 'palette', () => [segment('theme', 'Theme', '', [['system', 'Auto', 'auto'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']]), row('Accent colour', 'Used for buttons and selections. Your designs do not change.', accents()), segment('motion', 'Motion', 'Auto follows the animation setting in Windows.', [['system', 'Auto'], ['full', 'Full'], ['less', 'Reduced']])]],
     canvas: ['Canvas', 'canvas', () => [row('Units', 'For sizes, positions and rulers.', h('select', { 'aria-label': 'Units', 'data-s': 'unit', onchange: (e) => { setUnit(e.target.value); emit('redraw'); emit('view'); emit('prefs'); } }, Object.keys(UNITS).map((u) => h('option', { value: u, selected: u === app.unit.n }, u)))), choose('wheel', 'Mouse wheel', 'Hold Ctrl for the other one.', [['scroll', 'Moves the view'], ['zoom', 'Zooms in and out']]), toggle('snap', 'Snap to edges and middles', 'Hold Ctrl while dragging to switch it off for a moment.'), toggle('guides', 'Margins and guides', 'They never show up in exports.'), toggle('rulers', 'Rulers', ''), toggle('pages', 'Page previews', 'The row of small pages at the bottom.')]],
     files: ['Files and text', 'file', () => [choose('start', 'When PressForge opens', '', [['home', 'Show the start screen'], ['last', 'Carry on with my last design']]), choose('versions', 'Keep a version automatically', 'Kept in the History panel and in your .pforge file.', [[2, 'Every 2 minutes'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [0, 'Never']], true), toggle('spell', 'Check spelling while typing', '')]],
+    ...(cloudReady() && { cloud: ['Nextcloud', 'cloud', () => { const p = h('div'), draw = () => { const s = cloudState(); p.replaceChildren(...(s.on ? [row(s.name, s.host, h('button', { type: 'button', class: 'plain', onclick: async () => { await signOut(); draw(); } }, 'Sign out')), h('p', { class: 'note' }, s.kept ? 'PressForge keeps an app password for this server, locked with your Windows account. Signing out removes it here and on your Nextcloud.' : 'This computer cannot lock passwords away, so you will sign in again next time.')] : [signIn(draw)])); }; draw(); return [p]; }] }),
     keys: ['Shortcuts', 'keyboard', () => [h('div', { class: 'keys' }, KEYS.flatMap(([a, b]) => [h('span', {}, a), h('kbd', {}, b)]))]],
     about: ['About', 'info', about],
   };

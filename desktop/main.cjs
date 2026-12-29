@@ -1,6 +1,6 @@
 /* PressForge desktop program. SPDX-License-Identifier: AGPL-3.0-only */
-const { app, BrowserWindow, Menu, ipcMain, net, session, shell, dialog, nativeTheme } = require('electron'), path = require('path'), fs = require('fs');
-const { serve } = require('./serve.cjs'), files = require('./files.cjs'), { updater } = require('./update.cjs'), { creator } = require('./create.cjs'), { spawn } = require('child_process');
+const { app, BrowserWindow, Menu, ipcMain, net, session, shell, dialog, nativeTheme, safeStorage } = require('electron'), path = require('path'), fs = require('fs');
+const { serve } = require('./serve.cjs'), files = require('./files.cjs'), { updater } = require('./update.cjs'), { creator } = require('./create.cjs'), nextcloud = require('./cloud.cjs'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), HOME = 'pressforge://app/app/index.html';
 app.setName('PressForge'); app.setAppUserModelId('org.pressforge.PressForge');
 const docArg = (argv) => argv.slice(1).find((a) => !a.startsWith('-') && files.isDoc(a) && fs.existsSync(a));
@@ -37,6 +37,7 @@ else {
     // Models are big, so they go in the local folder, which Windows does not copy between computers.
     const art = creator({ fetch: (u, o) => net.fetch(u, o), dir: path.join(process.env.LOCALAPPDATA ?? app.getPath('userData'), 'PressForge', 'ai') }), tell = (p) => win?.webContents.send('create-progress', p); app.on('will-quit', () => art.stop());
     ipcMain.handle('create-state', (e) => { mine(e); return art.state(); }); ipcMain.handle('create-install', (e, m) => { mine(e); return art.install(m, tell); }); ipcMain.handle('create-make', (e, o) => { mine(e); return art.make(o ?? {}, tell); }); ipcMain.handle('create-remove', (e, m) => { mine(e); return art.remove(m); }); ipcMain.on('create-stop', (e) => { if (trusted(e)) art.stop(); });
+    const locked = safeStorage.isEncryptionAvailable(); nextcloud.register(ipcMain, trusted, nextcloud.cloud({ fetch: (u, o) => net.fetch(u, o), dir: app.getPath('userData'), seal: locked ? (s) => safeStorage.encryptString(s) : null, unseal: (b) => safeStorage.decryptString(b), show: (u) => shell.openExternal(u) }));
     create();
   });
   app.on('window-all-closed', () => app.quit());

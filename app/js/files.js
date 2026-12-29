@@ -59,6 +59,7 @@ export async function saveBytes(data, name, type, ext, handle = null) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 export async function save(as = false) {
+  if (!as && app.handle?.cloud) return app.saveRemote();
   app.editor?.stop(); addRevision('Saved'); const r = await saveBytes(await packDoc(), safeName(app.doc.title) + '.pforge', MEDIA, 'pforge', as ? null : app.handle);
   if (!r) return false; if (r !== true) app.handle = r; app.dirty = false; app.savedAt = Date.now(); emit('saved'); return true;
 }

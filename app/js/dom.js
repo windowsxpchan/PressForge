@@ -28,7 +28,7 @@ export function pop(anchor, content, cls = '') {
 }
 addEventListener('pointerdown', (e) => { if (open && !open.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { closePop(); e.stopPropagation(); } }, true);
-export const menu = (items) => h('div', { class: 'menu', role: 'menu' }, items.map((i) => (i === '-' ? h('hr') : h('button', { type: 'button', role: 'menuitem', disabled: !!i.disabled, onclick: () => { closePop(); i.run(); } }, i.icon ? icon(i.icon) : h('span', { class: 'gap' }), h('span', {}, i.label), i.key && h('kbd', {}, i.key)))));
+export const menu = (items) => h('div', { class: 'menu', role: 'menu' }, items.filter(Boolean).map((i) => (i === '-' ? h('hr') : h('button', { type: 'button', role: 'menuitem', disabled: !!i.disabled, onclick: () => { closePop(); i.run(); } }, i.icon ? icon(i.icon) : h('span', { class: 'gap' }), h('span', {}, i.label), i.key && h('kbd', {}, i.key)))));
 
 export function modal(title, body, actions = [], cls = '') {
   const d = h('dialog', { class: 'modal ' + cls }, title && h('header', {}, h('h2', {}, title), h('button', { type: 'button', class: 'x', title: 'Close', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))), h('div', { class: 'body' }, body), actions.length > 0 && h('footer', {}, actions.map((a) => h('button', { type: 'button', class: a.primary ? 'primary' : 'plain', onclick: async () => { if ((await a.run?.()) !== false) d.close(); } }, a.label))));

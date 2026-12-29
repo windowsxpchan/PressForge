@@ -23,6 +23,15 @@ Known differences:
 
 "Save" writes a `.pforge` file: a ZIP with JSON, the pictures, the version history and the untouched original .pub. Everything is kept, including pictures in the media gallery that are not on a page. A gallery holds up to 1 GB.
 
+## Nextcloud
+
+PressForge signs in with Nextcloud's own sign-in for programs (Login Flow v2) and reaches your files over WebDAV. It was tested against a stand-in server that follows the documented behaviour, not yet against every Nextcloud version.
+
+- Designs are saved there as `.pforge`. `.pub` and `.ai` files can be opened from there, but a changed `.pub` is saved on the computer.
+- If a file changed on the server since you opened it, PressForge asks before replacing it.
+- The app password is locked with your Windows account. Signing out removes it here and on the server.
+- Addresses without encryption (http) only work inside a home or office network. Files are sent in one piece, so a server with a low upload limit refuses large designs.
+
 "Save as .pub" works for files from Publisher 2002 and later, and for designs started in PressForge. It writes real Publisher records and leaves everything you did not change as it was:
 
 - new, changed and deleted text boxes, shapes, lines, pictures, tables (with their lines and cell colours), groups and WordArt (with its shape, fill, outline and shadow)

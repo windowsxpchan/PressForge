@@ -13,14 +13,15 @@ import { loadBrand } from './brand.js';
 loadBrand();
 import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
+import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
 import { openBytes, openDialog, save, makePub, saveBytes, exportAs, autosave, packDoc, exportArea, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
 if (desk) document.body.classList.add('desktop');
-setUnit(UNITS[unit] ? unit : 'mm'); applyPrefs();
+setUnit(UNITS[unit] ? unit : 'mm'); applyPrefs(); loadCloud().catch(() => {});
 const tryIt = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(e); toast(e.message || 'Something went wrong.', 8000); return null; } };
 
 // ---- header ------------------------------------------------------------------------------------
@@ -30,13 +31,13 @@ $('#right').append(btn('print', 'Print (Ctrl+P)', () => exportDialog('pdf')), bt
 titleBox.addEventListener('change', () => { app.doc.title = titleBox.value.trim() || 'Untitled design'; titleBox.value = app.doc.title; commit(); }); titleBox.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') titleBox.blur(); });
 $('#bMenu').addEventListener('click', (e) => pop(e.currentTarget, menu([
   { label: 'New…', icon: 'file-new', key: 'Ctrl+N', run: () => startScreen() }, { label: 'Open…', icon: 'open', key: 'Ctrl+O', run: doOpen }, '-',
-  { label: 'Save', icon: 'save', key: 'Ctrl+S', run: () => doSave() }, { label: 'Save as…', icon: 'save-copy', key: 'Ctrl+Shift+S', run: () => doSave(true) }, { label: 'Save as .pub…', icon: 'save-copy', disabled: !!app.doc?.page.infinite, run: savePub }, { label: 'Export…', icon: 'download', key: 'Ctrl+E', run: () => exportDialog() }, { label: 'Print…', icon: 'print', key: 'Ctrl+P', run: () => exportDialog('pdf') }, '-',
+  { label: 'Save', icon: 'save', key: 'Ctrl+S', run: () => doSave() }, { label: 'Save as…', icon: 'save-copy', key: 'Ctrl+Shift+S', run: () => doSave(true) }, cloudReady() && { label: 'Save to Nextcloud…', icon: 'cloud', run: () => saveToCloud() }, { label: 'Save as .pub…', icon: 'save-copy', disabled: !!app.doc?.page.infinite, run: savePub }, { label: 'Export…', icon: 'download', key: 'Ctrl+E', run: () => exportDialog() }, { label: 'Print…', icon: 'print', key: 'Ctrl+P', run: () => exportDialog('pdf') }, '-',
   { label: prefs.rulers ? 'Hide rulers' : 'Show rulers', run: () => setPref('rulers', !prefs.rulers) }, { label: 'Settings…', icon: 'settings', key: 'Ctrl+,', run: () => settings() }, { label: 'Keyboard shortcuts', icon: 'keyboard', run: () => settings('keys') }, { label: 'About PressForge', icon: 'info', run: () => settings('about') },
 ])));
 function header() { if (document.activeElement !== titleBox) titleBox.value = app.doc.title; bUndo.disabled = !canUndo(); bRedo.disabled = !canRedo(); $('#state').textContent = app.dirty ? 'Not saved to a file yet' : app.savedAt ? 'Saved' : ''; $('#state').classList.toggle('dirty', app.dirty); document.title = (app.dirty ? '• ' : '') + app.doc.title + ' - PressForge'; desk?.setDirty(app.dirty); }
 
 const doOpen = tryIt(async () => { if (!(await mayLeave())) return; await openDialog(); });
-const doSave = tryIt(async (as = false) => { if (await save(as)) toast('Saved.', 1800); header(); });
+const doSave = tryIt(async (as = false) => { const far = !as && !!app.handle?.cloud; if ((await save(as)) && !far) toast('Saved.', 1800); header(); });
 function mayLeave() { if (!app.dirty || !app.doc) return true; return new Promise((ok) => { let r = false; const d = modal('Save your changes first?', h('p', {}, `"${app.doc.title}" has changes that are not saved to a file.${app.embed ? '' : ' A recovery copy stays in PressForge.'}`), [{ label: 'Save', primary: true, run: async () => { r = await save(); return !!r; } }, { label: 'Continue without saving', run: () => { r = true; } }, { label: 'Cancel' }]); d.addEventListener('close', () => ok(r)); }); }
 const savePub = tryIt(async () => {
   app.editor?.stop(); const { bytes, saved, lost } = await makePub(), idle = idleMedia(), name = app.doc.title.replace(/[\\/:*?"<>|]+/g, ' ') + (app.original ? ' (edited).pub' : '.pub'), go = async () => { if (await saveBytes(bytes, name, 'application/x-mspublisher', 'pub')) toast(app.original ? 'Saved a .pub copy. Your original file was not changed.' : 'Saved as .pub.'); };

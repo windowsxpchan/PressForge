@@ -2,8 +2,14 @@
 import { h, icon } from './dom.js';
 const still = () => document.body.classList.contains('still');
 let leaning = null; const level = () => { if (leaning) { leaning.style.removeProperty('--rx'); leaning.style.removeProperty('--ry'); leaning = null; } };
-addEventListener('pointermove', (e) => { const t = e.pointerType !== 'touch' && !e.buttons && !still() ? e.target.closest?.('.size,.cat,.tile,.combo,.fan') : null; if (t !== leaning) level(); if (!t) return; leaning = t; const r = t.getBoundingClientRect(); t.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 16).toFixed(1)}deg`); t.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * 16).toFixed(1)}deg`); }, { passive: true });
-addEventListener('pointerdown', (e) => { const b = e.target.closest?.('.primary,.share,.cat,.size,.addtext,.chips button,#rail button'); if (!b || still()) return; const r = b.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2, w = h('i', { class: 'ripple', style: `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px` }); b.append(w); setTimeout(() => w.remove(), 620); }, { passive: true });
+addEventListener('pointermove', (e) => { const t = e.pointerType !== 'touch' && !e.buttons && !still() ? e.target.closest?.('.size,.cat,.tile,.combo,.fan,.kind,.newscard') : null; if (t !== leaning) level(); if (!t) return; leaning = t; const r = t.getBoundingClientRect(); t.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`); t.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`); t.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 16).toFixed(1)}deg`); t.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * 16).toFixed(1)}deg`); }, { passive: true });
+addEventListener('pointerdown', (e) => { const b = e.target.closest?.('.primary,.share,.cat,.size,.kind,.addtext,.chips button,#rail button'); if (!b || still()) return; const r = b.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2, w = h('i', { class: 'ripple', style: `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px` }); b.append(w); setTimeout(() => w.remove(), 620); }, { passive: true });
+
+/** A little confetti from where something was chosen. */
+export function burst(e) {
+  if (still() || !e?.clientX) return; const box = h('div', { class: 'burst', 'aria-hidden': 'true', style: `left:${e.clientX}px;top:${e.clientY}px` }); document.body.append(box); setTimeout(() => box.remove(), 1100);
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = 70 + Math.random() * 190, x = Math.cos(a) * r, y = Math.sin(a) * r * 0.8, p = h('i', { 'data-c': String(i % 9), class: i % 3 ? '' : 'dot' }); box.append(p); p.animate({ transform: ['translate(0,0) scale(.3)', `translate(${x}px,${y - 40}px) rotate(${Math.random() * 500 - 250}deg)`, `translate(${x * 1.15}px,${y + 110}px) rotate(${Math.random() * 900 - 450}deg) scale(.7)`], opacity: [1, 1, 0] }, { duration: 750 + Math.random() * 300, easing: 'cubic-bezier(.15,.7,.4,1)', fill: 'both' }); }
+}
 
 /** A row that slides: arrows, wheel over the arrows, or drag it and let go. */
 export function slider(items, label) {
