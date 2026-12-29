@@ -1,0 +1,52 @@
+# What works with .pub files
+
+Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
+
+It was tested on 22 real sample files from Apache POI. Changed files were read back and checked by PressForge. **No saved file has been opened in Microsoft Publisher yet**, so keep your originals.
+
+## Opening
+
+| Publisher version | Opens | Edits can go back into a .pub |
+|---|---|---|
+| 2002 to 2010 (later versions use the same kind of file, but none were in the samples) | Text, styles, pictures, shapes, tables, WordArt, groups, linked boxes, master pages | Yes, including new objects, pages and pictures |
+| 98 and 2000 | Same, with simpler styling | Text and positions |
+| 97 | Text and basic layout | No |
+
+Known differences:
+
+- WordArt is bent into Publisher's text shapes, but the curves are PressForge's own and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
+- TIFF and Mac PICT pictures are not shown.
+- Fonts that are not installed are replaced, so lines can break in other places. PressForge names the missing fonts.
+- Mail merge fields, forms, hyphenation settings and BorderArt are not supported.
+
+## Saving
+
+"Save" writes a `.pforge` file: a ZIP with JSON, the pictures, the version history and the untouched original .pub. Everything is kept.
+
+"Save as .pub" works for files from Publisher 2002 and later, and for designs started in PressForge. It writes real Publisher records and leaves everything you did not change as it was:
+
+- new, changed and deleted text boxes, shapes, lines, pictures, tables, groups and WordArt (with its shape, fill, outline and shadow)
+- new, deleted and reordered pages, master pages and the page size
+- stacking order, linked text boxes, rotation, fills, gradients, lines, shadows and cropping
+- text styles, any font, bullets, numbering and line spacing
+
+After writing, PressForge opens the new file again and compares every page, object, position and word. If anything differs, nothing is saved.
+
+What a .pub does not get yet. The save window lists each case before you save:
+
+- table lines and cell colours
+- hyperlinks in new text (the words stay)
+- transparency of a whole object, soft shadow edges and picture effects
+- hidden layers (they become visible), highlighting, strikethrough and letter spacing
+- SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
+- an infinite canvas cannot be saved as .pub, because Publisher pages have a size
+
+For files from Publisher 98 and 2000, only text and positions can be saved. Files from Publisher 97 can only be opened.
+
+## Exporting
+
+PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). An infinite canvas can export everything, the selected area or what is on screen.
+
+## Not in PressForge yet
+
+Find and replace, mail merge, CMYK or spot colours, bleed and crop marks.

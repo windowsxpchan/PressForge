@@ -1,0 +1,109 @@
+/* Browser-run checks over real Publisher files. Open /tests/ on the local server. SPDX-License-Identifier: AGPL-3.0-only */
+import { importPub } from '../app/js/pub/import.js';
+import { exportPub } from '../app/js/pub/export.js';
+import { readCfb, writeCfb } from '../app/js/pub/cfb.js';
+import { readQuill, writeQuill } from '../app/js/pub/quill.js';
+import { zip, unzip } from '../app/js/zip.js';
+import * as M from '../app/js/model.js';
+import { shapePath, hasShape } from '../app/js/shapes.js';
+import { SHAPE_TYPES } from '../app/js/pub/shapes-data.js';
+import pubWrite from './pub-write-tests.js';
+import { renderPage, splitAt } from '../app/js/render.js';
+
+const GOOD = ['51318', '60685', 'LinkAt0And10', 'LinkAt10', 'LinkAt10And20And30', 'LinkAt10And20And30And40', 'LinkAt10Longer', 'LinkAt20', 'Sample', 'Sample2', 'Sample2000', 'Sample2_2010', 'Sample3', 'Sample3_2010', 'Sample4', 'Sample4_2010', 'Sample98', 'SampleBrochure', 'SampleNewsletter', 'Sample_2010', 'Simple', 'fdo59355-1'];
+const MODERN = GOOD.filter((f) => !['Sample2000', 'Sample98', 'fdo59355-1'].includes(f));
+const FUZZ = ['4701121678278656', '4918886059278336', '6325615354773504'].map((n) => 'clusterfuzz-testcase-minimized-POIHPBFFuzzer-' + n);
+const load = async (f, ext = 'pub') => new Uint8Array(await (await fetch(`fixtures/${f}.${ext}`)).arrayBuffer());
+const eq = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${m}: got ${x?.slice(0, 160)}, wanted ${y?.slice(0, 160)}`); };
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const same8 = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const objs = (d) => M.allPages(d).flatMap((p) => [...M.walk(p.objects)]);
+const slim = (d) => objs(d).map((o) => [o.pub?.seq, o.type, ...[o.x, o.y, o.w, o.h, o.rot].map((v) => Math.round(v * 20) / 20)]);
+const texts = (d) => Object.fromEntries(Object.entries(d.stories).map(([k, s]) => [k, M.plain(s.paras)]));
+const cells = (d) => objs(d).filter((o) => o.cells).map((o) => o.cells.map((c) => M.plain(c.paras)));
+// The .pub files hold a "#" and a page number ("12") that the reference text files leave out.
+const squash = (s) => s.replace(/[\s\u00a0#]+/g, '').replace('page12', 'page');
+const tests = [];
+const T = (name, fn) => tests.push({ name, fn });
+
+for (const f of GOOD) T(`${f}: container survives a rewrite`, async () => {
+  const a = readCfb(await load(f)), b = readCfb(writeCfb(a)); eq([...b.streams.keys()].sort(), [...a.streams.keys()].sort(), 'streams');
+  for (const [k, v] of a.streams) ok(same8(v, b.streams.get(k)), 'stream differs: ' + k);
+});
+for (const f of GOOD) T(`${f}: opens and draws every page`, async () => {
+  const { doc } = await importPub(await load(f)); ok(doc.pages.length, 'no pages');
+  for (const p of doc.pages) { const e = renderPage(doc, p, () => 'data:,'); ok(!/NaN|undefined/.test(e.outerHTML), 'bad numbers in the drawing'); }
+});
+for (const f of GOOD.filter((x) => x !== 'fdo59355-1')) T(`${f}: text stream rebuild keeps all meaning`, async () => {
+  const q = readQuill(readCfb(await load(f)).streams.get('Quill/QuillSub/CONTENTS'));
+  const out = readQuill(writeQuill(q, { text: q.text, stories: q.stories.map((s) => ({ len: s.len, cellEnds: s.cellEnds, linkStarts: s.links?.map((l) => l.start) })), chars: q.chars, paras: q.paras }));
+  for (const k of ['text', 'stories', 'fonts', 'colors', 'charDefaults', 'paraDefaults']) eq(out[k], q[k], k);
+  for (const k of ['chars', 'paras']) eq(out[k].map((e) => [e.end, [...e.blob]]), q[k].map((e) => [e.end, [...e.blob]]), k);
+  // Every chunk that is not a page table must be byte-identical.
+  const body = (z) => z.chunks.filter((c) => !/^(FDP|BTE)/.test(c.name)).map((c) => [c.name, c.id, [...z.u8.subarray(c.at, c.at + c.len)].join()]).sort(); eq(body(out), body(q), 'chunks');
+});
+for (const f of ['Sample', 'Sample2', 'Sample3', 'Sample4']) T(`${f}: text matches the reference extraction`, async () => {
+  const { doc } = await importPub(await load(f)), want = squash(new TextDecoder().decode(await load(f, 'txt')));
+  const got = [...Object.values(texts(doc)), ...cells(doc).flat()].map(squash).filter(Boolean); for (const g of got) for (const part of g.match(/.{1,60}/g)) ok(want.includes(part), 'not in the reference: ' + part);
+  ok(got.join('').length > 0.9 * want.length, `only ${got.join('').length} of ${want.length} characters`);
+});
+for (const f of GOOD) T(`${f}: unchanged save is an identical design`, async () => {
+  const b = await load(f), { doc } = await importPub(b), r = await exportPub(b, doc); eq(r.lost, [], 'lost'); eq(r.saved, [], 'saved');
+  const x = readCfb(b), y = readCfb(r.bytes); for (const [k, v] of x.streams) ok(same8(v, y.streams.get(k)), 'stream changed: ' + k);
+});
+for (const f of GOOD.filter((x) => x !== 'fdo59355-1')) T(`${f}: moves and resizes are written`, async () => {
+  const b = await load(f), { doc } = await importPub(b); let n = 0;
+  for (const p of doc.pages) for (const o of p.objects) { if (o.type === 'group') { o.x += 9; M.scaleContent({ ...doc, stories: {} }, o, 1.25, 0.8); o.children[0].x += 4; } else { o.x += 10; o.y -= 5.5; if (o.type !== 'table') { o.w *= 1.1; o.h *= 0.9; } } n++; }
+  const want = slim(doc), r = await exportPub(b, doc); if (n) ok(r.saved.includes('positions and sizes'), 'nothing written: ' + r.lost);
+  const got = slim((await importPub(r.bytes)).doc); got.forEach((g, i) => g.forEach((v, k) => ok(typeof v !== 'number' || Math.abs(v - want[i][k]) < 0.11, `object ${g[0]} field ${k}: ${v} instead of ${want[i][k]}`)));
+});
+for (const f of GOOD.filter((x) => x !== 'fdo59355-1')) T(`${f}: text edits are written`, async () => {
+  const b = await load(f), { doc } = await importPub(b); let i = 0;
+  for (const s of Object.values(doc.stories)) { const p = s.paras[0]; p.runs[0].t = 'Žluťoučký kůň ' + i++ + ' ' + p.runs[0].t; s.paras.push(M.clone(p)); }
+  for (const o of objs(doc)) if (o.cells) o.cells[1].paras[0].runs[0].t = 'New cell text';
+  const t = texts(doc), c = cells(doc), r = await exportPub(b, doc), back = (await importPub(r.bytes)).doc; eq(texts(back), t, 'text'); eq(cells(back), c, 'cells'); ok(r.saved.includes('text'), 'not saved');
+});
+for (const f of MODERN) T(`${f}: text formatting is written`, async () => {
+  const b = await load(f), { doc } = await importPub(b), st = Object.entries(doc.stories).find(([, s]) => M.plain(s.paras).length > 4); if (!st) return 'no text';
+  const r0 = st[1].paras[0].runs[0], want = { b: !r0.b, i: !r0.i, size: 33, color: '#12ab9f', u: r0.u ? 0 : 1 }; Object.assign(r0, want); st[1].paras[0].align = 'center'; st[1].paras[0].before = 7;
+  const res = await exportPub(b, doc), p = (await importPub(res.bytes)).doc.stories[st[0]].paras[0], g = p.runs[0]; eq([!!g.b, !!g.i, g.size, g.color, g.u ? 1 : 0, p.align, p.before], [want.b, want.i, 33, want.color, want.u, 'center', 7], 'style'); eq(res.lost, [], 'lost');
+});
+T('Long text grows past one property page and survives', async () => {
+  const b = await load('SampleNewsletter'), { doc } = await importPub(b), s = Object.values(doc.stories)[0], base = s.paras[0];
+  for (let i = 0; i < 400; i++) { const p = M.clone(base); p.runs = [0, 1, 2].map((k) => ({ ...base.runs[0], t: `word${i}-${k} `, size: 8 + ((i + k) % 40), b: k === 1 })); s.paras.push(p); }
+  const t = texts(doc), r = await exportPub(b, doc), back = (await importPub(r.bytes)).doc; eq(texts(back), t, 'text'); const id = Object.keys(doc.stories)[0]; eq(back.stories[id].paras.at(-1).runs.map((x) => x.size), s.paras.at(-1).runs.map((x) => x.size), 'sizes');
+});
+T('Edits a .pub cannot hold are listed, never dropped silently', async () => {
+  const b = await load('Sample'), { doc } = await importPub(b); doc.pages[0].objects[0].opacity = 0.5; doc.pages[0].objects[1].hidden = true; let r = await exportPub(b, doc); for (const w of ['transparency', 'hidden']) ok(r.lost.some((l) => l.includes(w)), `not reported: ${w} (${r.lost})`);
+  const o = await load('Sample2000'), old = (await importPub(o)).doc; old.pages[0].objects.push(M.newShape(1, { x: 0, y: 0, w: 10, h: 10 })); old.pages[1].objects.shift(); old.pages.push(M.newPage()); r = await exportPub(o, old); for (const w of ['New object', 'deleted here', 'added page']) ok(r.lost.some((l) => l.includes(w)), `not reported: ${w} (${r.lost})`);
+});
+for (const f of FUZZ) T(`Damaged file ${f.slice(-8)} is handled`, async () => { try { const { doc } = await importPub(await load(f)); ok(doc.pages.length, 'no pages'); return 'opened'; } catch (e) { ok(/file|document/i.test(e.message), 'unclear message: ' + e.message); return e.message; } });
+T('Cut-off and scrambled files never hang', async () => {
+  const b = await load('SampleBrochure'); let opened = 0;
+  for (let i = 0; i < 24; i++) { const c = i % 2 ? b.slice(0, Math.floor((b.length * i) / 25)) : b.slice(); if (!(i % 2)) for (let k = 0; k < 40; k++) c[(k * 7919 * (i + 1)) % c.length] ^= 0x5a; const t = performance.now(); try { await importPub(c); opened++; } catch { /* an error is fine */ } ok(performance.now() - t < 4000, 'took too long'); }
+  return opened + ' of 24 still opened';
+});
+T('Scaling content scales type, strokes, insets and children', () => {
+  const d = M.newDoc({ w: 200, h: 100 }), t = M.newText(d, [M.para('Hi', { size: 20 }, { before: 4 })], { x: 10, y: 10, w: 50, h: 30 }), s = M.newShape(1, { x: 60, y: 10, w: 40, h: 40 }, { line: { color: '#000000', w: 2 } }), g = M.group([t, s]);
+  M.scaleContent(d, g, 2, 2); const c = g.children; eq([g.w, g.h, d.stories[t.story].paras[0].runs[0].size, d.stories[t.story].paras[0].before, c[0].inset[0], c[1].line.w, c[1].x, c[1].w], [180, 80, 40, 8, 6, 4, 100, 80], 'scaled');
+});
+T('Page resize scales everything to fit', () => {
+  const d = M.newDoc({ w: 100, h: 200 }); d.pages[0].objects.push(M.newShape(1, { x: 0, y: 0, w: 100, h: 200 }), M.newText(d, [M.para('A', { size: 10 })], { x: 25, y: 50, w: 50, h: 20 }));
+  M.resizePage(d, 400, 400); const [bg, t] = d.pages[0].objects; eq([bg.x, bg.w, bg.h, t.x, t.y, t.w, d.stories[t.story].paras[0].runs[0].size], [0, 400, 400, 150, 100, 100, 20], 'fit');
+});
+T('Ungrouping a rotated group leaves children where they were', () => {
+  const g = { x: 0, y: 0, w: 100, h: 100, rot: 90, children: [{ id: 'a', x: 0, y: 0, w: 20, h: 20, rot: 0 }] }, [o] = M.ungroup(g); eq([o.x, o.y, o.rot].map(Math.round), [80, 0, 90], 'placed');
+});
+T('Every preset shape has a clean outline', () => { let n = 0; for (const [k, t] of Object.entries(SHAPE_TYPES)) if (hasShape(t)) { n++; ok(!/NaN|undefined|Infinity/.test(shapePath(t, null, null, 80, 50).d), k); } return n + ' shapes'; });
+T('Linked text splits without losing a character', () => {
+  const ps = Array.from({ length: 12 }, (_, i) => M.para(`Paragraph ${i} ` + 'lorem ipsum dolor '.repeat(6), { size: 11 })), [a, b] = splitAt(ps, 140, 200); ok(a.length && b.length, 'did not split');
+  eq(M.plain(a) + (b[0].cont ? '' : '\n') + M.plain(b), M.plain(ps), 'text');
+});
+T('ZIP round trip', async () => { const f = { 'a.json': '{"x":1}', 'b/c.bin': Uint8Array.from({ length: 5000 }, (_, i) => i * i) }, u = await unzip(await zip(f, true)); eq(new TextDecoder().decode(u['a.json']), f['a.json'], 'text'); ok(same8(u['b/c.bin'], f['b/c.bin']), 'bytes'); });
+
+pubWrite(T, { load, eq, ok }, MODERN);
+const extra = await import('./app-tests.js').then((m) => m.default, () => null); if (extra) extra(T, { load, eq, ok, texts, slim });
+const t0 = performance.now(), res = await Promise.all(tests.map(async (t) => { try { return { ...t, note: await t.fn() }; } catch (e) { return { ...t, err: e.message }; } }));
+const bad = res.filter((r) => r.err); globalThis.results = { total: res.length, failed: bad.map((r) => r.name + ' → ' + r.err), ms: Math.round(performance.now() - t0) };
+document.getElementById('sum').textContent = `${res.length - bad.length} of ${res.length} passed in ${results.ms} ms`;
+for (const r of [...bad, ...res.filter((x) => !x.err)]) { const li = document.createElement('li'); li.className = r.err ? 'bad' : 'ok'; li.textContent = r.name + (r.err ? ' → ' + r.err : r.note ? ` (${r.note})` : ''); document.getElementById('out').append(li); }

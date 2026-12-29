@@ -1,0 +1,123 @@
+/* Opening, saving, recovery copies and exports. SPDX-License-Identifier: AGPL-3.0-only */
+import { app, emit, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
+import { zip, unzip, isZip } from './zip.js';
+import { importPub } from './pub/import.js';
+import { exportPub } from './pub/export.js';
+import { isCfb } from './pub/cfb.js';
+import { renderPage } from './render.js';
+import { allPages, bounds, stripPub, union, walk } from './model.js';
+import { exportPptx } from './pptx.js';
+
+const desk = globalThis.pressforgeDesktop; // present in the desktop program only
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
+const MEDIA = 'application/vnd.pressforge';
+const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 100) || 'design';
+
+// ---- .pforge: a ZIP with JSON, pictures, revisions and (if any) the original .pub --------------
+export async function packDoc(doc = app.doc, original = app.original) {
+  const files = { mimetype: MEDIA }, images = {}, used = JSON.stringify([doc, doc.revisions.map((r) => r.data)], (k, v) => (k === 'images' ? undefined : v));
+  for (const [id, im] of Object.entries(doc.images)) { if (!used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
+  files['document.json'] = JSON.stringify({ ...doc, images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
+  for (const r of doc.revisions) files[`revisions/${r.id}.json`] = r.data;
+  if (original) files['original.pub'] = original;
+  return zip(files, true);
+}
+export async function unpackDoc(u8) {
+  const f = await unzip(u8), dec = new TextDecoder(); if (!f['document.json']) throw new Error('This is not a PressForge file.');
+  const doc = JSON.parse(dec.decode(f['document.json'])); if (doc.app !== 'pressforge' || !Array.isArray(doc.pages) || !doc.pages.length) throw new Error('This is not a PressForge file.');
+  if (doc.version > 1) throw new Error('This file was made with a newer version of PressForge.');
+  for (const im of Object.values(doc.images)) { im.data = f[im.path] ?? new Uint8Array(0); delete im.path; }
+  doc.revisions = (doc.revisions ?? []).map((r) => ({ ...r, data: dec.decode(f[`revisions/${r.id}.json`] ?? new Uint8Array(0)) })).filter((r) => r.data);
+  return { doc, original: f['original.pub'] ?? null };
+}
+
+export async function openBytes(u8, name = '', handle = null) {
+  const title = name.replace(/\.[^.]+$/, '');
+  if (isZip(u8)) { const { doc, original } = await unpackDoc(u8); openDoc(doc, { original, handle }); return doc; }
+  if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; openDoc(doc, { original: u8 }); addRevision('Opened from .pub'); emit('opened-pub', doc.warnings ?? []); return doc; }
+  throw new Error('PressForge opens .pub and .pforge files.');
+}
+export async function pickFile(accept) {
+  return new Promise((done) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => done(i.files[0] ?? null); i.oncancel = () => done(null); i.click(); });
+}
+export async function openDialog() {
+  if (desk) { const f = await desk.open(); return f && openBytes(new Uint8Array(f.data), f.name, f.path); }
+  if (window.showOpenFilePicker && !app.embed) { let h; try { [h] = await showOpenFilePicker({ types: [{ description: 'Publications', accept: { 'application/x-mspublisher': ['.pub'], [MEDIA]: ['.pforge'] } }] }); } catch (e) { if (e.name === 'AbortError') return null; } if (h) { const f = await h.getFile(); return openBytes(new Uint8Array(await f.arrayBuffer()), f.name, /\.pforge$/i.test(f.name) ? h : null); } }
+  const f = await pickFile('.pub,.pforge'); return f && openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+}
+
+/** Offers a save dialog where the browser has one, otherwise a normal download. Returns the file handle, true, or null if cancelled. */
+export async function saveBytes(data, name, type, ext, handle = null) {
+  const blob = new Blob([data], { type });
+  if (desk) return desk.save({ name, ext, data: new Uint8Array(await blob.arrayBuffer()), path: handle });
+  if (app.embed) { emit('embed-save', { name, ext, type, data: blob }); return true; }
+  try { if (!handle && window.showSaveFilePicker) handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase() + ' file', accept: { [type]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return null; handle = null; }
+  if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); return handle; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
+}
+export async function save(as = false) {
+  app.editor?.stop(); addRevision('Saved'); const r = await saveBytes(await packDoc(), safeName(app.doc.title) + '.pforge', MEDIA, 'pforge', as ? null : app.handle);
+  if (!r) return false; if (r !== true) app.handle = r; app.dirty = false; app.savedAt = Date.now(); emit('saved'); return true;
+}
+/** The design as .pub bytes. One that did not start as a .pub is written into a blank publication. */
+export async function makePub(doc = app.doc, original = app.original) {
+  if (original) return exportPub(original, doc);
+  const blank = new Uint8Array(await (await fetch(new URL('../blank.pub', import.meta.url))).arrayBuffer()), { doc: base } = await importPub(blank);
+  const { images, revisions, ...rest } = doc, copy = { ...JSON.parse(JSON.stringify(rest)), images }; for (const s of Object.values(copy.stories)) { delete s.pub; stripPub(s.paras); }
+  for (const p of allPages(copy)) { delete p.pub; for (const o of walk(p.objects)) { delete o.pub; o.cells?.forEach((c) => stripPub(c.paras)); } }
+  if (!copy.masters.length) copy.masters = base.masters; else copy.masters[0].pub = base.masters[0]?.pub; copy.pages[0].pub = base.pages[0].pub; return exportPub(blank, copy);
+}
+
+// ---- pictures of pages -------------------------------------------------------------------------
+const dataUrls = new WeakMap();
+const toData = async (im) => { let u = dataUrls.get(im); if (!u) { u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(new Blob([im.data], { type: im.mime })); }); dataUrls.set(im, u); } return u; };
+/** The area an export covers: the page, or on an infinite canvas its content. */
+export function exportArea(pg, doc = app.doc) { if (!doc.page.infinite) return { x: 0, y: 0, w: doc.page.w, h: doc.page.h }; const b = union(pg.objects.filter((o) => !o.hidden).map(bounds)); return b ? { x: b.x - 24, y: b.y - 24, w: b.w + 48, h: b.h + 48 } : { x: 0, y: 0, w: 400, h: 300 }; }
+export async function pageSvg(pg, { area = exportArea(pg), scale = 1, transparent = false, doc = app.doc } = {}) {
+  const ids = new Set(); renderPage(doc, pg, (id) => { ids.add(id); return ''; }); const map = {}; for (const id of ids) if (doc.images[id]) map[id] = await toData(doc.images[id]);
+  const e = renderPage(doc, pg, (id) => map[id] ?? null); if (transparent && !doc.page.infinite) e.firstChild.style.background = 'none';
+  const hold = document.createElement('div'); hold.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); hold.style.cssText = `position:absolute;left:0;top:0;width:${area.w}px;height:${area.h}px;overflow:hidden;${doc.page.infinite && !transparent ? 'background:#fff' : ''}`;
+  const shift = document.createElement('div'); shift.style.cssText = `position:absolute;left:${-area.x}px;top:${-area.y}px`; shift.append(e); hold.append(shift);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w * scale}" height="${area.h * scale}" viewBox="0 0 ${area.w} ${area.h}"><foreignObject x="0" y="0" width="${area.w}" height="${area.h}">${new XMLSerializer().serializeToString(hold)}</foreignObject></svg>`;
+}
+export async function pagePng(pg, opts = {}) {
+  const area = opts.area ?? exportArea(pg, opts.doc), max = 12000, scale = Math.min(opts.scale ?? 2, max / area.w, max / area.h), im = new Image();
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await pageSvg(pg, { ...opts, area, scale })); await im.decode();
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(area.w * scale)); c.height = Math.max(1, Math.round(area.h * scale)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, 'image/png'))).arrayBuffer());
+}
+/** PDF goes through the browser's print engine, which keeps text and shapes as vectors. */
+/** All pages as one print document, each sheet with its own paper size. Text and shapes stay vectors. */
+export async function printHtml(pages, { title = app.doc.title, area = null } = {}) {
+  const ids = new Set(), map = {}, K = 96 / 72, esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); pages.forEach((p) => renderPage(app.doc, p, (id) => { ids.add(id); return ''; })); for (const id of ids) if (app.doc.images[id]) map[id] = await toData(app.doc.images[id]);
+  const areas = pages.map((p) => area ?? exportArea(p)), css = areas.map((a, i) => `@page p${i}{size:${a.w}pt ${a.h}pt;margin:0}.p${i}{page:p${i}}`).join('') + 'html,body{margin:0;padding:0}.sheet{position:relative;overflow:hidden;break-after:page;break-inside:avoid}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  const body = pages.map((p, i) => { const a = areas[i], s = document.createElement('div'), z = document.createElement('div'); s.className = 'sheet p' + i; s.style.cssText = `width:${a.w * K}px;height:${a.h * K - 0.5}px`; z.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(${K}) translate(${-a.x}px,${-a.y}px)`; z.append(renderPage(app.doc, p, (id) => map[id] ?? null)); s.append(z); return s.outerHTML; }).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(safeName(title))}</title><style>${css}</style></head><body>${body}</body></html>`;
+}
+export async function printPages(pages, area) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'; f.srcdoc = await printHtml(pages, { area }); const ready = new Promise((ok) => { f.onload = ok; }); document.body.append(f); await ready;
+  f.contentWindow.onafterprint = () => setTimeout(() => f.remove(), 500); f.contentWindow.focus(); f.contentWindow.print(); return f;
+}
+export async function exportAs(kind, { pages = [app.doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null } = {}) {
+  app.editor?.stop(); const name = safeName(app.doc.title), many = pages.length > 1;
+  if (kind === 'pdf' || kind === 'print') return !desk ? printPages(pages, area) : desk[kind]({ name: name + ".pdf", html: await printHtml(pages, { area }) });
+  if (kind === 'pptx') return saveBytes(await exportPptx(app.doc, (p) => area ?? exportArea(p)), name + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx');
+  const make = async (p) => (kind === 'png' ? pagePng(p, { scale, transparent, area: area ?? exportArea(p) }) : new TextEncoder().encode(await pageSvg(p, { transparent, area: area ?? exportArea(p) }))), type = kind === 'png' ? 'image/png' : 'image/svg+xml';
+  if (!many) return saveBytes(await make(pages[0]), `${name}.${kind}`, type, kind);
+  const files = {}; for (const [i, p] of pages.entries()) files[`${name}-${i + 1}.${kind}`] = await make(p); return saveBytes(await zip(files), name + '.zip', 'application/zip', 'zip');
+}
+
+// ---- recovery copies in this browser ------------------------------------------------------------
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('pressforge', 1); r.onupgradeneeded = () => r.result.createObjectStore('docs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const q = fn(d.transaction('docs', mode).objectStore('docs')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
+export const recents = async () => (await tx('readonly', (s) => s.getAll())).sort((a, b) => b.time - a.time);
+export const forget = (id) => tx('readwrite', (s) => s.delete(id));
+let timer = null, last = '';
+export function autosave() {
+  if (app.embed) return; clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const snap = snapshot(); if (snap === last) return;
+    try { const doc = app.doc, file = await packDoc(), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / exportArea(doc.pages[0]).w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); last = snap; emit('autosaved'); } catch (e) { console.warn('Recovery copy failed', e); emit('autosave-failed'); }
+  }, 1500);
+}
+export async function openRecent(r) { const { doc, original } = await unpackDoc(r.file); openDoc(doc, { original }); }

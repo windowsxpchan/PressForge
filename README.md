@@ -1,0 +1,93 @@
+<p align="center"><img src="docs/images/banner.png" alt="PressForge: open source page layout that opens and saves Microsoft Publisher files" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/windowsxpchan/PressForge/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/windowsxpchan/PressForge/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=cf3816&label=release"></a>
+  <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-cf3816"></a>
+  <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-17181f">
+  <img alt="Reads .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-ffc53d">
+  <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-17181f?logo=electron&logoColor=white">
+</p>
+
+<p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
+<a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
+
+![The editor with the Layers panel open](docs/images/editor.png)
+
+## What it does
+
+- **Publisher files.** Opens `.pub`, and saves new and changed text, shapes, pictures, tables, groups and pages back to `.pub`.
+- **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
+- **69 templates.** Flyers, posters, invitations, business cards, calendars, greeting cards, menus, certificates, newsletters, tickets and more. Calendars fill in the right dates.
+- **WordArt.** 78 ready styles and 34 text shapes, from gold and chrome to arches, waves and badges.
+- **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
+- **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
+- **Free clipart.** Search Wikimedia Commons and Openverse, add pictures as PNG, and keep each maker and licence.
+- **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
+
+| Templates | WordArt |
+|---|---|
+| ![The template gallery on the start screen](docs/images/templates.png) | ![The WordArt gallery beside a page of examples](docs/images/wordart.png) |
+
+| Infinite canvas | Dark theme |
+|---|---|
+| ![Several designs side by side on an infinite canvas](docs/images/infinite.png) | ![The Elements panel in the dark theme](docs/images/dark.png) |
+
+## Get it
+
+PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search.
+
+1. Download the ZIP from [Releases](https://github.com/windowsxpchan/PressForge/releases) and unpack it, or [build it yourself](#build-and-test).
+2. Open `PressForge.exe`.
+3. Optional: to add it to the Start menu and to "Open with" for `.pub` files, run this in the unpacked folder. It installs for your user only.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+The program is not code-signed, so Windows may show a warning the first time.
+
+## Publisher files
+
+Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
+
+> [!WARNING]
+> Saved files are read back and checked by PressForge, but none has been opened in Microsoft Publisher yet. Keep your originals. If you have Publisher, [telling us how a saved file opens](https://github.com/windowsxpchan/PressForge/issues) would help a lot.
+
+| | Publisher 2002 to 2010 | 98 and 2000 | 97 |
+|---|---|---|---|
+| Open | Yes | Yes, simpler styling | Text and basic layout |
+| Save changes to text and positions | Yes | Yes | No |
+| Save new objects, pages and pictures | Yes | No | No |
+
+Table lines, cell colours and a few effects cannot be saved to `.pub` yet. PressForge lists what will be missing before it saves, and its own `.pforge` format keeps everything. The full list is in [What works](docs/COMPATIBILITY.md).
+
+## Build and test
+
+You need only Windows PowerShell. The build downloads Electron (159 MB), checks it against the published checksum and writes `dist\PressForge`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+```
+
+With an unpacked Electron, run the two test sets. Each writes `report.json` to its folder.
+
+```powershell
+electron desktop\test.cjs engine out\engine
+electron desktop\test.cjs ui out\ui
+```
+
+| Folder | What is in it |
+|---|---|
+| `app/` | The editor: plain JavaScript modules, no build step |
+| `app/js/pub/` | The `.pub` reader and writer |
+| `app/api.js` | Embedding, in the style of the Euro Office DocsAPI |
+| `desktop/` | The program window, file access, printing and tests |
+| `tests/` | File checks and sample files |
+| `tools/` | Build, install, icon and README pictures |
+
+## Licence and credits
+
+[AGPL 3.0](LICENSE). The `.pub` code is MPL 2.0 and based on libmspub. The look and icons build on [Euro Office](https://github.com/Euro-Office) and ONLYOFFICE. Details are in [NOTICE.md](NOTICE.md).
+
+PressForge is not made or endorsed by Microsoft, Euro Office or ONLYOFFICE.

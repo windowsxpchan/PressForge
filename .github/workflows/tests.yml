@@ -1,0 +1,28 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Electron
+        shell: pwsh
+        run: |
+          $v = '45.8.2'; $zip = "electron-v$v-win32-x64.zip"
+          Invoke-WebRequest "https://github.com/electron/electron/releases/download/v$v/$zip" -OutFile "$env:RUNNER_TEMP\$zip"
+          if ((Get-FileHash "$env:RUNNER_TEMP\$zip" -Algorithm SHA256).Hash -ne '995589212D0DACEB6E37E828DCC565765C343ABA9BF2B7ACBC4F912C8B1BE3B3') { throw 'Electron does not match its checksum' }
+          Expand-Archive "$env:RUNNER_TEMP\$zip" "$env:RUNNER_TEMP\electron"
+      - name: Run the file checks
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out\engine | Out-Null
+          $p = Start-Process "$env:RUNNER_TEMP\electron\electron.exe" 'desktop\test.cjs', 'engine', 'out\engine' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'The checks did not finish' }
+          Get-Content out\engine\report.json
+          if ($p.ExitCode) { exit 1 }
