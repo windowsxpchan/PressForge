@@ -6,12 +6,12 @@ app.setName('PressForge'); app.setAppUserModelId('org.pressforge.PressForge');
 const docArg = (argv) => argv.slice(1).find((a) => !a.startsWith('-') && files.isDoc(a) && fs.existsSync(a));
 let win = null, dirty = false, closing = false, first = docArg(process.argv);
 const trusted = (e) => win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith('pressforge://app/app/');
-const bar = (dark) => ({ color: dark ? '#7a4048' : '#b9606d', symbolColor: '#ffffff', height: 47 });
+const bar = (dark) => ({ color: '#00000000', symbolColor: dark ? '#f2f1f7' : '#1c1a24', height: 46 });
 const placeFile = () => path.join(app.getPath('userData'), 'window.json');
 
 function create() {
   let b = { width: 1360, height: 860 }; try { b = { ...b, ...JSON.parse(fs.readFileSync(placeFile(), 'utf8')) }; } catch { /* first run */ }
-  win = new BrowserWindow({ width: b.width, height: b.height, minWidth: 720, minHeight: 520, show: false, title: 'PressForge', backgroundColor: nativeTheme.shouldUseDarkColors ? '#262628' : '#ebebee', titleBarStyle: 'hidden', titleBarOverlay: bar(nativeTheme.shouldUseDarkColors), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true } });
+  win = new BrowserWindow({ width: b.width, height: b.height, minWidth: 720, minHeight: 520, show: false, title: 'PressForge', backgroundColor: nativeTheme.shouldUseDarkColors ? '#121117' : '#edecf2', titleBarStyle: 'hidden', titleBarOverlay: bar(nativeTheme.shouldUseDarkColors), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true } });
   if (b.max) win.maximize(); win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault()); win.webContents.on('will-attach-webview', (e) => e.preventDefault());

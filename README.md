@@ -23,6 +23,7 @@
 - **Content that scales.** Drag a corner to scale a box with its text and lines. Drag a side to reflow. Change the page size and the design follows.
 - **Layers and versions.** Reorder, hide, lock and rename layers. Name a version and go back to it at any time.
 - **Free clipart.** Search Wikimedia Commons and Openverse, add pictures as PNG, and keep each maker and licence.
+- **Yours to set up.** Light or dark, six accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint.
 
 | Templates | WordArt |
@@ -32,6 +33,10 @@
 | Infinite canvas | Dark theme |
 |---|---|
 | ![Several designs side by side on an infinite canvas](docs/images/infinite.png) | ![The Elements panel in the dark theme](docs/images/dark.png) |
+
+| Start screen | Settings |
+|---|---|
+| ![The start screen with page sizes](docs/images/start.png) | ![The Settings window](docs/images/settings.png) |
 
 ## Get it
 
@@ -81,13 +86,13 @@ electron desktop\test.cjs ui out\ui
 |---|---|
 | `app/` | The editor: plain JavaScript modules, no build step |
 | `app/js/pub/` | The `.pub` reader and writer |
-| `app/api.js` | Embedding, in the style of the Euro Office DocsAPI |
+| `app/api.js` | Embedding in other web pages, with calls in the style of the ONLYOFFICE DocsAPI |
 | `desktop/` | The program window, file access, printing and tests |
 | `tests/` | File checks and sample files |
 | `tools/` | Build, install, icon and README pictures |
 
 ## Licence and credits
 
-[AGPL 3.0](LICENSE). The `.pub` code is MPL 2.0 and based on libmspub. The look and icons build on [Euro Office](https://github.com/Euro-Office) and ONLYOFFICE. Details are in [NOTICE.md](NOTICE.md).
+[AGPL 3.0](LICENSE). The `.pub` code is MPL 2.0 and based on libmspub. Details are in [NOTICE.md](NOTICE.md).
 
 PressForge is not made or endorsed by Microsoft, Euro Office or ONLYOFFICE.

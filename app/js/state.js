@@ -44,7 +44,7 @@ export function addRevision(label, auto = false) {
   const autos = list.filter((x) => x.auto); for (const x of autos.slice(0, Math.max(0, autos.length - KEEP_AUTO))) list.splice(list.indexOf(x), 1);
   emit('revisions'); return r;
 }
-function autoRevision() { const last = app.doc.revisions.at(-1); if (!last || Date.now() - last.time > AUTO_EVERY) addRevision('', true); }
+function autoRevision() { const last = app.doc.revisions.at(-1), every = app.prefs ? app.prefs.versions * 60e3 : AUTO_EVERY; if (every && (!last || Date.now() - last.time > every)) addRevision('', true); }
 export function restoreRevision(r) { addRevision('Before going back', true); restore(r.data); commit(); emit('change'); emit('select'); }
 
 export function openDoc(doc, { original = null, handle = null } = {}) {

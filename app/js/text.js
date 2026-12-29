@@ -23,7 +23,7 @@ export class TextEditor {
       if (this.linked) { this.parts = parts.map((p) => clone(p)); this.index = i; this.cont = this.paras[0]?.cont; }
     }
     if (!this.paras.length) this.paras = [{ align: 'left', runs: [{ ...(app.doc.stories[this.o.story]?.paras.at(-1)?.runs.at(-1) ?? { font: 'Segoe UI', size: 12, color: '#000000' }), t: '' }] }];
-    const e = this.host; e.contentEditable = 'true'; e.spellcheck = true; e.style.outline = 'none'; e.style.cursor = 'text'; e.style.minHeight = '1em'; e.style.userSelect = 'text';
+    const e = this.host; e.contentEditable = 'true'; e.spellcheck = app.prefs?.spell !== false; e.style.outline = 'none'; e.style.cursor = 'text'; e.style.minHeight = '1em'; e.style.userSelect = 'text';
     this.ac = new AbortController(); const at = (n, f) => e.addEventListener(n, f.bind(this), { signal: this.ac.signal });
     at('input', () => { if (!this.composing) this.read(); }); at('compositionstart', () => { this.composing = true; }); at('compositionend', () => { this.composing = false; this.read(); });
     at('beforeinput', this.before); at('paste', this.paste); at('keydown', this.key); at('drop', (ev) => ev.preventDefault());

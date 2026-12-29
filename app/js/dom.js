@@ -12,13 +12,19 @@ export const btn = (ic, title, onclick, opts = {}) => h('button', { type: 'butto
 export const $ = (s, r = document) => r.querySelector(s);
 
 let open = null;
-export function closePop() { open?.remove(); open = null; }
+const calm = () => document.body.classList.contains('still');
+export function closePop() { const p = open; open = null; if (!p) return; if (calm()) return p.remove(); p.classList.add('bye'); setTimeout(() => p.remove(), 140); }
+/** Redraws a list and lets what stayed in it glide to its new place. */
+export function flip(box, sel, key, draw) {
+  if (calm()) return draw(); const at = new Map([...box.querySelectorAll(sel)].map((e) => [key(e), e.getBoundingClientRect()])); draw(); if (!at.size) return;
+  for (const e of box.querySelectorAll(sel)) { const a = at.get(key(e)), b = e.getBoundingClientRect(); if (!a) e.animate({ opacity: [0, 1], scale: [0.85, 1] }, { duration: 260, easing: 'cubic-bezier(.34,1.45,.5,1)' }); else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2) e.animate({ translate: [`${a.left - b.left}px ${a.top - b.top}px`, '0 0'] }, { duration: 280, easing: 'cubic-bezier(.2,.85,.25,1)' }); }
+}
 /** A popover under (or above) an anchor. Clicking elsewhere or Escape closes it. */
 export function pop(anchor, content, cls = '') {
   const again = open?.anchor === anchor; closePop(); if (again) return null;
   const p = h('div', { class: 'pop ' + cls, role: 'dialog' }, content); p.anchor = anchor; document.body.append(p); open = p;
-  const a = anchor.getBoundingClientRect(), b = p.getBoundingClientRect(); p.style.left = Math.max(8, Math.min(innerWidth - b.width - 8, a.left)) + 'px'; p.style.top = (a.bottom + 6 + b.height > innerHeight && a.top > b.height ? a.top - b.height - 6 : Math.max(8, Math.min(a.bottom + 6, innerHeight - b.height - 8))) + 'px';
-  return p;
+  const a = anchor.getBoundingClientRect(), b = { width: p.offsetWidth, height: p.offsetHeight }; p.style.left = Math.max(8, Math.min(innerWidth - b.width - 8, a.left)) + 'px'; p.style.top = (a.bottom + 6 + b.height > innerHeight && a.top > b.height ? a.top - b.height - 6 : Math.max(8, Math.min(a.bottom + 6, innerHeight - b.height - 8))) + 'px';
+  p.style.setProperty('--ox', a.left + a.width / 2 - parseFloat(p.style.left) + 'px'); p.style.setProperty('--oy', parseFloat(p.style.top) < a.top ? '100%' : '0'); return p;
 }
 addEventListener('pointerdown', (e) => { if (open && !open.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { closePop(); e.stopPropagation(); } }, true);
@@ -26,9 +32,9 @@ export const menu = (items) => h('div', { class: 'menu', role: 'menu' }, items.m
 
 export function modal(title, body, actions = [], cls = '') {
   const d = h('dialog', { class: 'modal ' + cls }, title && h('header', {}, h('h2', {}, title), h('button', { type: 'button', class: 'x', title: 'Close', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))), h('div', { class: 'body' }, body), actions.length > 0 && h('footer', {}, actions.map((a) => h('button', { type: 'button', class: a.primary ? 'primary' : 'plain', onclick: async () => { if ((await a.run?.()) !== false) d.close(); } }, a.label))));
-  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); return d;
+  d.addEventListener('close', () => (calm() ? d.remove() : setTimeout(() => d.remove(), 300))); document.body.append(d); d.showModal(); return d;
 }
-export function toast(text, ms = 4000) { document.querySelectorAll('.toast').forEach((t) => t.remove()); const t = h('div', { class: 'toast', role: 'status' }, text); document.body.append(t); setTimeout(() => t.remove(), ms); }
+export function toast(text, ms = 4000) { document.querySelectorAll('.toast').forEach((t) => t.remove()); const t = h('div', { class: 'toast', role: 'status' }, text); document.body.append(t); setTimeout(() => { if (calm()) return t.remove(); t.classList.add('bye'); setTimeout(() => t.remove(), 240); }, ms); }
 export function num(label, value, oninput, o = {}) {
   const i = h('input', { type: 'number', value: String(Math.round(value * 100) / 100), step: String(o.step ?? 1), min: o.min === undefined ? null : String(o.min), max: o.max === undefined ? null : String(o.max), 'aria-label': label, onchange: () => { let v = parseFloat(i.value); if (!Number.isFinite(v)) v = value; v = Math.min(o.max ?? 1e6, Math.max(o.min ?? -1e6, v)); i.value = String(v); oninput(v); } });
   return h('label', { class: 'field' }, h('span', {}, label), i);

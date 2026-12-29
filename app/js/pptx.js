@@ -1,4 +1,4 @@
-/* PowerPoint export, so a design can continue in Euro Office, ONLYOFFICE, LibreOffice or PowerPoint. SPDX-License-Identifier: AGPL-3.0-only */
+/* PowerPoint export, so a design can continue in PowerPoint or LibreOffice. SPDX-License-Identifier: AGPL-3.0-only */
 import { lineOf } from './model.js';
 import { zip } from './zip.js';
 import { PPT_WARP } from './wordart.js';
