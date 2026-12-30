@@ -26,7 +26,7 @@ import { listOf } from './mailmerge.js';
 import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
 import { openBytes, openDialog, save, makePub, saveBytes, autosave, watchAutosave, packDoc, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.14.1';
+export const VERSION = '0.14.2';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
