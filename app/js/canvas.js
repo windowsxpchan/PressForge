@@ -136,7 +136,7 @@ function hit(e, deep = false) {
   if (deep) return best.at(-1); return best.find((id) => app.sel.has(id)) ?? best[0];
 }
 function near(o, x, y, t) { const [dx, dy] = rot(x - o.x - o.w / 2, y - o.y - o.h / 2, -(o.rot ?? 0)); if (Math.abs(dx) > o.w / 2 + t || Math.abs(dy) > o.h / 2 + t) return false; if (!isLine(o)) return true; const s = !!o.flipH === !!o.flipV ? 1 : -1, l = Math.hypot(o.w, o.h) || 1; return Math.abs(dx * o.h * s - dy * o.w) / l < t; }
-function hover(e) { if (drag) return; if (app.nodes) { stage.style.cursor = space ? 'grab' : ''; return; } stage.style.cursor = space ? 'grab' : hit(e) ? 'move' : ''; }
+function hover(e) { if (drag) return; if (app.nodes) { stage.style.cursor = space ? 'var(--c-grab)' : ''; return; } stage.style.cursor = space ? 'var(--c-grab)' : hit(e) ? 'var(--c-move)' : ''; }
 
 function down(e) {
   if (e.target.closest('#hud')) return; settleView(); const handle = e.target.dataset?.h, r = stage.getBoundingClientRect();

@@ -97,7 +97,9 @@ const img = (src, w, h) => Object.assign(new Image(w, h), { src: file(src), alt:
       el.animate([{ opacity: 0, transform: `translateY(${card ? 90 : 34}px) rotate(${tilt}deg) scale(${card ? 0.93 : 1})` }, { opacity: 1, transform: 'none' }], { duration: card ? 850 : 620, delay: n++ * 80, easing: card ? 'cubic-bezier(.2,1.25,.4,1)' : OUT, fill: 'backwards' });
     }
   }, { rootMargin: '0px 0px -8% 0px' });
-  if (motion.on) for (const el of $$('.head, .card, .more > div, .files, .own li, .faq details, .panel, .last, .pub .in > div:first-child > *')) if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('wait'); arrive.observe(el); }
+  const thin = matchMedia('(max-width: 600px)').matches;
+  // On a phone, cards sit in rows to swipe: those off to the side are simply there.
+  if (motion.on) for (const el of $$(thin ? '.head, .bento, .more, .files, .own li, .panel, .last' : '.head, .card, .more > div, .files, .own li, .faq details, .panel, .last, .pub .in > div:first-child > *')) if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('wait'); arrive.observe(el); }
   motion.watch((on) => { if (!on) $$('.wait').forEach((el) => el.classList.remove('wait')); });
 
   const tint = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) document.body.style.setProperty('--tint', `var(--t${e.target.dataset.tint})`); }, { rootMargin: '-50% 0px -50% 0px' });

@@ -105,3 +105,11 @@
   .pf-piece-2 { left: 0; top: 66.95%; width: 35.355%; }
   .pf-piece-3 { left: 38.355%; top: 66.95%; width: 61.645%; }
 }
+
+@media (max-width: 600px) {
+  .pf-cats { justify-content: flex-start; }
+  .pf-cat { flex: 0 0 auto; min-width: 84px; padding-inline: 6px; white-space: nowrap; }
+  /* Three lines of professions that slide sideways, so the designs stay close by. */
+  .pf-chips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); justify-content: start; gap: 8px; height: auto !important; margin-inline: -24px; padding: 6px 24px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .pf-chip { min-height: 44px; font-size: 15px; white-space: nowrap; }
+}
