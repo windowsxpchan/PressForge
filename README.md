@@ -29,7 +29,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
 - **2,111 templates you can search.** Search them right from the start screen: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos. 172 slideshows cover 49 topics, from a sales pitch to a wedding, in modern, classic and fun looks.
-- **1,000 designs for each of more than 50 professions.** That makes over 50,000 more, for doctors, lawyers, shops, consultants, removals, debt advice, bankers, IT, cleaners, magicians and many others. They are put together from layouts, colour themes and wording written for each trade, so change the names, prices and details to your own. The firms and customer quotes in them are made up: swap the quotes for real ones before you publish anything.
+- **1,000 designs for each of more than 50 professions.** That makes over 50,000 more, for doctors, lawyers, shops, consultants, removals, debt advice, bankers, IT, cleaners, magicians, witches and many others. They are put together from layouts, colour themes and wording written for each trade, so change the names, prices and details to your own. The firms and customer quotes in them are made up: swap the quotes for real ones before you publish anything.
 - **WordArt.** 198 ready styles and 34 text shapes, from gold and chrome to neon, candy, game, sport and holiday looks.
 - **Google Fonts.** Pick from nearly 2,000 more fonts. The ones you use are kept on your computer and inside the design, so they work offline and for the people you share it with.
 - **Things that belong together.** Move a box and the words, icon or picture on it come along. Make text longer and what is below makes room. Hold Ctrl to move something on its own.
@@ -58,7 +58,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 
 | Made for your work | Recolour clipart |
 |---|---|
-| ![The start screen with a tile for each of 56 professions](docs/images/work.png) | ![The Recolour window with a plant and its colours](docs/images/recolour.png) |
+| ![The start screen with a tile for each of 57 professions](docs/images/work.png) | ![The Recolour window with a plant and its colours](docs/images/recolour.png) |
 
 | Booklets | Mail merge |
 |---|---|

@@ -6,13 +6,14 @@ import { FORMS } from './work/forms.js';
 import { ADS } from './work/ads.js';
 import a from './work/people1.js';
 import b from './work/people2.js';
+import c from './work/people3.js';
 
 const KINDS = [...ADS, ...FORMS], EACH = KINDS.reduce((n, k) => n + k[2], 0), CALM = THEMES.filter((t) => t.mood && !/Script|Print|Comic|Gabriola/.test(t.hf));
-export const WORK = [...a, ...b].sort((x, y) => x.group.localeCompare(y.group)), WORK_TOTAL = WORK.length * EACH, WORK_EACH = EACH, WORK_KINDS = KINDS.map((k) => k[0]);
+export const WORK = [...a, ...b, ...c].sort((x, y) => x.group.localeCompare(y.group)), WORK_TOTAL = WORK.length * EACH, WORK_EACH = EACH, WORK_KINDS = KINDS.map((k) => k[0]);
 const byGroup = new Map(WORK.map((p) => [p.group, p])), made = new Map(), themes = new Map();
 export const isWork = (g) => byGroup.has(g);
-/** The colour themes that suit a profession, starting at a different one for each. */
-function themesOf(p) { let l = themes.get(p); if (!l) { const fit = (t) => [...p.moods].some((m) => t.mood.includes(m)); l = [...WORK_THEMES.filter((t) => fit(t) || t.mood.includes('c')), ...CALM.filter(fit)]; while (l.length % 7 === 0 || l.length % 2 === 0) l.pop(); themes.set(p, l); } return l; }
+/** The colour themes that suit a profession (its own list, or those of its moods), starting at a different one for each. */
+function themesOf(p) { let l = themes.get(p); if (!l && p.themes) themes.set(p, (l = p.themes.map((n) => [...THEMES, ...WORK_THEMES].find((t) => t.name === n)))); if (!l) { const fit = (t) => [...p.moods].some((m) => t.mood.includes(m)); l = [...WORK_THEMES.filter((t) => fit(t) || t.mood.includes('c')), ...CALM.filter(fit)]; while (l.length % 7 === 0 || l.length % 2 === 0) l.pop(); themes.set(p, l); } return l; }
 /** A number that stays with a profession when others are added, so a favourite keeps its look. */
 const seed = (p) => [...p.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
 class Design {
