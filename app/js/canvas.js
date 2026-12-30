@@ -164,7 +164,7 @@ function* ids(o) { if (o.story) yield o.story; for (const c of o.children ?? [])
 function putBack(o, s) { for (const k of Object.keys(o)) delete o[k]; const c = clone(s); Object.assign(o, c.o); Object.assign(app.doc.stories, c.stories); }
 function startHandle(k) {
   const objs = selected(); if (objs.length > 1) { const b = union(objs.map((o) => pageBounds(o.id))); const ids = new Set(objs.map((o) => o.id)), more = objs.flatMap((o) => followers(o, page().objects, ids).map((f) => (ids.add(f.o.id), f.o))); return { kind: 'multi', k, b, items: [...objs, ...more].map((o) => ({ o, s: stateOf(o) })) }; }
-  const o = objs[0], w = worldBox(o.id); return k === 'rot' ? { kind: 'rotate', o, w, r0: o.rot ?? 0, near: capture(o) } : { kind: isLine(o) ? 'line' : 'resize', k, o, w, s: stateOf(o), near: isLine(o) || app.cropping === o.id ? null : capture(o) };
+  const o = objs[0], w = worldBox(o.id); return k === 'rot' ? { kind: 'rotate', o, w, r0: o.rot ?? 0, near: capture(o) } : { kind: isLine(o) ? 'line' : 'resize', k, o, w, text: o.chart?.text, s: stateOf(o), near: isLine(o) || app.cropping === o.id ? null : capture(o) };
 }
 
 function move(e) {
@@ -219,6 +219,7 @@ function finish(e) {
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
   if (!d.moved && d.prior) { app.sel = new Set(d.prior); select(d.hit, true); return; } // Ctrl+click adds to the selection or takes away
   if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
+  if (d.moved && d.kind === 'resize') for (const { o } of d.items ?? [d]) if (o?.qr || o?.chart) { emit('maker-fit', o, d.k.length === 1 ? d.text : null); redraw(); }
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
 }
@@ -242,7 +243,7 @@ function wheel(e) {
 
 export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (app.entry !== null) { app.entry = null; draw(); emit('entry'); } if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
 function dbl(e) {
-  if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; select(id);
+  if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; const made = find(id).path.find((g) => g.qr || g.chart); if (made) { select(made.id); return emit('maker', made); } select(id);
   if (o.type === 'table') { const c = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-cell]')).find(Boolean); if (c) { edit(id, +c.dataset.cell); caretAt(e); } }
   else if (o.story) { edit(id); caretAt(e); } else if (o.type === 'image') { app.cropping = app.cropping === id ? null : id; emit('select-soft'); overlay(); }
   else if (o.type === 'shape' && !isLine(o)) { const s = uid('s'); app.doc.stories[s] = { paras: [{ align: 'center', runs: [{ t: '', font: 'Segoe UI', size: Math.max(6, Math.round(Math.min(o.w, o.h) / 6)), color: dark(o.fill) ? '#ffffff' : '#17181f' }] }] }; o.story = s; o.inset = [3, 3, 3, 3]; o.valign = 'middle'; draw(); edit(id); }

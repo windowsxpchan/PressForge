@@ -128,18 +128,19 @@ export function swapText(ids, style = null) {
     const ps = words ? had : [para('Your text', { size: Math.max(6, Math.round(Math.min(b.w, b.h) / 5)) }, { align: 'center' })], t = newText(app.doc, ps, b, { ...hid, valign: 'middle' }); t.h = Math.max(b.h, textHeight(ps, b.w - 6) + 6); return t; });
 }
 /** Asks what should take the place of the selected objects. `more` brings the parts the side panels own. */
-export function replaceDialog({ shapes, styles, clipart }) {
+export function replaceDialog({ shapes, styles, clipart, photos }) {
   const objs = selected(); if (!objs.length) return; if (objs.every((o) => o.locked)) return toast('Unlock it first, then replace it.');
   const ids = objs.map((o) => o.id), body = h('div', { class: 'reppage' }), frame = objs.some((o) => o.type === 'image' || (o.type === 'shape' && !isLine(o))); let whole = !frame, d;
   const done = (fn) => { d.close(); fn(); }, picture = async (id, all = whole) => { d.close(); try { await swapPicture(ids, id, all); } catch (e) { toast(e.message); } };
   const PAGES = {
     media: () => { const g = grid((id) => picture(id), { empty: () => h('p', { class: 'empty' }, 'Your gallery is empty. Choose a picture from this computer.') }), pick = async () => { const l = await importMedia(await pickPictures()); if (l.length === 1) picture(l[0]); else g.refresh(); };
       return [h('div', { class: 'reptop' }, h('button', { type: 'button', class: 'primary', onclick: pick }, 'Choose from this computer'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: whole, onchange: (e) => { whole = e.target.checked; } }), 'Show the whole picture')), ...g.parts]; },
+    photos: () => photos(async (data, mime, info) => { const id = await addMedia(data, mime, info); await picture(id); }),
     clipart: () => clipart(async (data, mime, info) => { const id = await addMedia(data, mime, info); await picture(id, true); }),
     shapes: () => shapes((k) => done(() => swapShape(ids, k))),
     text: () => [h('button', { type: 'button', class: 'addtext', onclick: () => done(() => swapText(ids)) }, 'Plain text box'), ...styles((s) => done(() => swapText(ids, s)))],
   };
-  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Replace with' }, [['media', 'Your media'], ['clipart', 'Clipart'], ['shapes', 'Shapes'], ['text', 'Text and WordArt']].map(([k, t]) => h('button', { type: 'button', 'data-k': k, onclick: () => go(k) }, t)));
+  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Replace with' }, [['media', 'Your media'], ['photos', 'Photos'], ['clipart', 'Clipart'], ['shapes', 'Shapes'], ['text', 'Text and WordArt']].map(([k, t]) => h('button', { type: 'button', 'data-k': k, onclick: () => go(k) }, t)));
   const go = (k) => { for (const b of tabs.children) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', String(b.dataset.k === k)); } body.replaceChildren(...PAGES[k]().flat(3).filter(Boolean)); body.scrollTop = 0; };
   d = modal(objs.length > 1 ? `Replace ${objs.length} items` : 'Replace with', [h('p', { class: 'note' }, 'The new one takes the same place, angle and layer. Words are kept where they fit.'), tabs, body], [], 'repdlg'); go('media');
 }

@@ -13,6 +13,7 @@ import printTests from './print-tests.js';
 import cmykTests from './cmyk-tests.js';
 import recolourTests from './recolour-tests.js';
 import workTests from './work-tests.js';
+import makeTests from './make-tests.js';
 import { renderPage, splitAt } from '../app/js/render.js';
 
 const GOOD = ['51318', '60685', 'LinkAt0And10', 'LinkAt10', 'LinkAt10And20And30', 'LinkAt10And20And30And40', 'LinkAt10Longer', 'LinkAt20', 'Sample', 'Sample2', 'Sample2000', 'Sample2_2010', 'Sample3', 'Sample3_2010', 'Sample4', 'Sample4_2010', 'Sample98', 'SampleBrochure', 'SampleNewsletter', 'Sample_2010', 'Simple', 'fdo59355-1'];
@@ -119,7 +120,7 @@ T('Locked PDFs: every kind of lock, right, wrong and missing passwords', async (
   eq((await I.importAi(await I.readPdf(await L.lockedPdf(6, '', 'o', { P: -4 })), 'x', { flow: true })).doc.warnings.length, 0, 'free to change');
 });
 T('Slideshows: every deck draws, and PowerPoint files are well formed', async () => {
-  const { TEMPLATES } = await import('../app/js/templates.js'), { templateDoc } = await import('../app/js/panels.js'), { exportPptx } = await import('../app/js/pptx.js'), { unzip } = await import('../app/js/zip.js'), S = await import('../app/js/slides.js'), decks = TEMPLATES.filter((t) => t.slides); ok(decks.length === 172 && new Set(decks.map((t) => t.name)).size === 172, decks.length + ' decks');
+  const { TEMPLATES } = await import('../app/js/templates.js'), { templateDoc } = await import('../app/js/panels.js'), { exportPptx } = await import('../app/js/pptx.js'), { unzip } = await import('../app/js/zip.js'), S = await import('../app/js/slides.js'), decks = TEMPLATES.filter((t) => t.slides); ok(decks.length === 192 && new Set(decks.map((t) => t.name)).size === 192, decks.length + ' decks');
   for (const t of decks) { const d = templateDoc(t); eq(d.pages.length, t.pages, t.name); ok(d.slides && d.pages.every((p) => p.notes && p.trans && p.objects.length), t.name); ok(!/undefined|NaN/.test(JSON.stringify(d)), t.name + ' has gaps'); const deep = (l) => { for (const o of l) { ok(!o.line || o.line.w > 0, t.name + ': a line without thickness'); if (o.children) deep(o.children); } }; for (const p of d.pages) deep(p.objects); { const z = await unzip(await exportPptx(d, () => ({ x: 0, y: 0, w: 960, h: 540 }))); for (const n of Object.keys(z)) if (/slide\d+\.xml$/.test(n)) ok(!/NaN|undefined|Infinity/.test(new TextDecoder().decode(z[n])), t.name + ': ' + n); } for (const s of Object.values(d.stories)) for (const p of s.paras) for (const r of p.runs) ok(r.size >= 13 || !isNaN(r.t), t.name + ': ' + r.size + ' pt ' + r.t); }
   const d = templateDoc(decks[0]), o = d.pages[1].objects.filter((x) => x.story); Object.keys(S.ANIMS).forEach((k, i) => { const q = d.pages[2 + (i % 3)].objects[i]; q.anim = { type: k, on: i % 2 ? 'auto' : 'click', ms: 400 }; }); Object.keys(S.TRANS).forEach((k, i) => { d.pages[i].trans = { type: k, ms: 700 }; }); d.pages[3].auto = 4; d.pages[4].skip = true; d.loop = true; o[0].anim = { type: 'fade', on: 'click' };
   const z = await unzip(await exportPptx(d, () => ({ x: 0, y: 0, w: 960, h: 540 }))), text = (n) => new TextDecoder().decode(z[n]), names = Object.keys(z); for (const n of names) if (/\.(xml|rels)$/.test(n)) ok(!new DOMParser().parseFromString(text(n), 'text/xml').querySelector('parsererror'), n);
@@ -147,6 +148,7 @@ printTests(T, { eq, ok });
 recolourTests(T, { eq, ok });
 cmykTests(T, { eq, ok });
 workTests(T, { eq, ok });
+makeTests(T, { eq, ok });
 const extra = await import('./app-tests.js').then((m) => m.default, () => null); if (extra) extra(T, { load, eq, ok, texts, slim });
 T('.pub: turned and mirrored shapes, points outside the box, very detailed outlines', async () => {
   const { makePub } = await import('../app/js/files.js'), { turnOf } = await import('../app/js/pub/build.js'), C = await import('../app/js/curves.js');

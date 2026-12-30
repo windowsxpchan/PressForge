@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('pressforgeDesktop', {
   create: { state: () => ipc.invoke('create-state'), install: (m) => ipc.invoke('create-install', m), make: (o) => ipc.invoke('create-make', o), remove: (m) => ipc.invoke('create-remove', m), stop: () => ipc.send('create-stop'), onProgress: (f) => { ipc.removeAllListeners('create-progress'); ipc.on('create-progress', (_e, p) => f(p)); } },
   fonts: { call: (what, f) => ipc.invoke('fonts', what, f) },
   cloud: { call: (what, ...a) => ipc.invoke('cloud', what, ...a) },
+  photoKey: (k) => ipc.invoke('photo-key', k),
   inkProfiles: (name) => ipc.invoke('ink-profiles', name),
   screens: () => ipc.invoke('screens'),
   onOpenFile: (f) => ipc.on('open-file', (_e, x) => f(x)), onCloseRequest: (f) => ipc.on('close-request', () => f()),

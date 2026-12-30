@@ -28,7 +28,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **Slideshows.** Make widescreen slides, choose how they change and how things appear, and present them full screen. With a second screen, the audience sees the slides while you see your notes, the next slide and a clock. See [how to present](#presenting-a-slideshow).
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
-- **59,111 templates you can search.** Search them right from the start screen. 57,000 are made for professions (see below), and 2,111 are for everything else: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos. 172 slideshows cover 49 topics, from a sales pitch to a wedding, in modern, classic and fun looks.
+- **59,411 templates you can search.** Search them right from the start screen. 57,000 are made for professions (see below), and 2,411 are for everything else: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos. 192 slideshows cover 59 topics, from a sales pitch to a wedding, in modern, classic and fun looks.
 - **1,000 designs for each of 57 professions.** That makes 57,000, for doctors, lawyers, shops, consultants, removals, debt advice, bankers, IT, cleaners, magicians, witches and many others. They are put together from layouts, colour themes and wording written for each trade, so change the names, prices and details to your own. The firms and customer quotes in them are made up: swap the quotes for real ones before you publish anything.
 - **WordArt.** 198 ready styles and 34 text shapes, from gold and chrome to neon, candy, game, sport and holiday looks.
 - **Google Fonts.** Pick from nearly 2,000 more fonts. The ones you use are kept on your computer and inside the design, so they work offline and for the people you share it with.
@@ -42,6 +42,11 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **Work together.** Share a design through Nextcloud and change it at the same time. Everyone's changes arrive within several seconds, you see who else is there, and undo only takes back your own work.
 - **Saves by itself.** Every 5 minutes, into the design's own file. You can change how often in Settings.
 - **Free clipart.** Search Openclipart and Iconify together, or Wikimedia Commons and Openverse, with no account. Add pictures as PNG, and keep each maker and licence.
+- **Free photos.** Search Wikimedia Commons, StockSnap (through Openverse), iNaturalist and NASA with no account, or add your own free Pexels key. The maker and licence stay with your design. See [what to expect](docs/COMPATIBILITY.md#photos).
+- **300 designs with QR codes and charts.** Business cards, menus, flyers, tickets, invitations, posts, one-page reports and slideshows. Double-click a code or a chart to put in your own address or numbers.
+- **QR codes.** For a website, text, your guest Wi-Fi, a contact, an email or a phone number. Pick the colours and squares or dots, and change it later. They are made on your own computer and never expire.
+- **Charts.** Type numbers, paste them from Excel, or open an Excel or CSV file. Choose columns, bars, stacked columns, lines, an area, a pie or a ring, and edit the numbers whenever you like.
+- **One design, many sizes.** Turn a poster into a square post, a story, a banner and more in one go. PressForge arranges it again for each shape, and you get new designs or picture files.
 - **Favourite templates.** Press the heart on a template and it waits for you on the first screen.
 - **Recolour clipart.** Change the colours of a clipart picture to your own.
 - **Mail merge.** Bring in a list from Excel or a text file and make letters, labels, badges or certificates with a name on each. Look at every entry before you print, or get a separate PDF for each one.
@@ -54,7 +59,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **Points you can move.** Change any shape point by point, with handles for the curves. The **Simplify** slider takes points away and calms the line, and sliding back brings them back.
 - **Yours to set up.** Light or dark, seven accent colours, how much things move, units, rulers, snapping, spelling and more, all in Settings.
 - **Updates.** PressForge looks for new versions once a day and asks before it installs one. You can turn that off in Settings.
-- **Export.** PDF with real text, PNG up to 300 dpi, SVG and PowerPoint. Slideshows take their slide changes, animations, timing and notes along to PowerPoint.
+- **Export.** PDF with real text, PNG and JPG up to 300 dpi, SVG and PowerPoint. Slideshows take their slide changes, animations, timing and notes along to PowerPoint.
 
 | Made for your work | Recolour clipart |
 |---|---|
@@ -83,6 +88,14 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 | Templates | WordArt |
 |---|---|
 | ![The template gallery on the start screen](docs/images/templates.png) | ![The WordArt gallery beside a page of examples](docs/images/wordart.png) |
+
+| Charts from your numbers | QR codes |
+|---|---|
+| ![The chart window with a table of numbers and a live picture](docs/images/chart.png) | ![The QR code window with a dotted code for a menu](docs/images/qr.png) |
+
+| One design in many sizes | Free photos |
+|---|---|
+| ![One poster arranged again for posts, stories and banners](docs/images/sizes.png) | ![Photo search results beside a design](docs/images/photos.png) |
 
 | Clipart | Infinite canvas |
 |---|---|
@@ -121,6 +134,8 @@ Open the **Create** panel, pick a quality and choose **Download** once. After th
 | Licence | [CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license), with some uses not allowed | Apache 2.0 |
 
 ### Presenting a slideshow
+
+Select anything on a slide and press **Animate** above it to choose how it appears. With nothing selected, press **Slide change** there instead. Every choice shows a small moving preview.
 
 Start with a slideshow template or the **Slideshow** page size, then open the **Slides** panel. There you add slides from 13 layouts, write notes and choose how each slide changes. Fade, push, cover, wipe, split, zoom and circle are there, or no change at all. Things on a slide can fade in, rise up, fly in, zoom in or wipe in, on a click or by themselves. Slides can move on after a set time, start again after the last one, or be left out of the show.
 

@@ -12,6 +12,9 @@ import { keeping, closing, ties, followers } from './relate.js';
 import { googleReady, catalogue, getFont, sampleOf, keptFonts } from './gfonts.js';
 import { removeBackground, putBack } from './cutout.js';
 import { recolourDialog, oldColours } from './recolour.js';
+import { makerOf, openMaker } from './makers.js';
+import { animatable, animPop, transPop } from './animate.js';
+import { transOf } from './slides.js';
 
 const FONTS = ['Arial', 'Arial Black', 'Bahnschrift', 'Book Antiqua', 'Calibri', 'Cambria', 'Candara', 'Century Gothic', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Franklin Gothic Medium', 'Garamond', 'Georgia', 'Gill Sans MT', 'Helvetica', 'Impact', 'Ink Free', 'Lato', 'Lucida Sans Unicode', 'Montserrat', 'Open Sans', 'Palatino Linotype', 'Poppins', 'Roboto', 'Segoe Print', 'Segoe Script', 'Segoe UI', 'Sitka Text', 'Sylfaen', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
 let installed = null, extra = [];
@@ -19,16 +22,18 @@ const has = (() => { const c = document.createElement('canvas').getContext('2d')
 export const fontList = () => { installed ??= FONTS.filter(has); const used = new Set(); for (const s of Object.values(app.doc.stories)) for (const p of s.paras) for (const r of p.runs) used.add(r.font); return [...new Set([...used, ...installed, ...extra, ...keptFonts()])].sort((a, b) => a.localeCompare(b)); };
 
 let bar; export function initToolbar() { bar = $('#ctx'); for (const n of ['select', 'select-soft', 'change', 'caret', 'open', 'page']) on(n, refresh); on('hud', drawHud); }
-const each = (fn) => { const w = (o) => { fn(o); o.children?.forEach(w); }; selected().forEach(w); commit(); emit('redraw'); };
-const live = (fn) => { const w = (o) => { fn(o); o.children?.forEach(w); }; selected().forEach(w); emit('redraw'); };
+// QR codes and charts look after their own parts.
+const each = (fn) => { const w = (o) => { fn(o); if (!o.qr && !o.chart) o.children?.forEach(w); }; selected().forEach(w); commit(); emit('redraw'); };
+const live = (fn) => { const w = (o) => { fn(o); if (!o.qr && !o.chart) o.children?.forEach(w); }; selected().forEach(w); emit('redraw'); };
 const sep = () => h('span', { class: 'sep' });
 
 function refresh() {
   if (!app.doc) return; if (app.nodes) { bar.replaceChildren(...pointTools()); return; } if (bar.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return;
-  const objs = selected(), o = objs[0], one = objs.length === 1, st = currentStyle(objs), all = [...walk(objs)], out = [];
-  if (!o) { bar.replaceChildren(colorBtn('Page background', page().bg, (f) => { page().bg = f; commit(); }, { fill: true, none: true, live: (f) => { page().bg = f; emit('redraw'); } }), h('span', { class: 'hint' }, app.masterId ? 'You are editing a master page' : 'Select something to change it'), app.masterId ? btn(null, 'Finish editing the master page', () => emit('leave-master'), { text: 'Done', class: 'txt' }) : ''); return; }
+  const objs = selected(), o = objs[0], one = objs.length === 1, made = one && makerOf(o), st = made ? null : currentStyle(objs), all = [...walk(objs)], out = [];
+  if (!o) { bar.replaceChildren(colorBtn('Page background', page().bg, (f) => { page().bg = f; commit(); }, { fill: true, none: true, live: (f) => { page().bg = f; emit('redraw'); } }), h('span', { class: 'hint' }, app.masterId ? 'You are editing a master page' : 'Select something to change it'), app.doc.slides && !app.masterId ? btn('slides', 'How this slide arrives', (e) => transPop(e.currentTarget), { text: 'Slide change', class: 'txt hot', on: transOf(page()).type !== 'none' }) : '', app.masterId ? btn(null, 'Finish editing the master page', () => emit('leave-master'), { text: 'Done', class: 'txt' }) : ''); return; }
   if (all.some((x) => x.locked)) { bar.replaceChildren(h('span', { class: 'hint' }, 'This is locked'), btn('lock', 'Unlock', () => each((x) => delete x.locked), { text: 'Unlock', class: 'txt' })); return; }
-  const shapes = all.filter((x) => x.type === 'shape' || (x.type === 'text' && x.fill) || x.type === 'wordart'), pic = one && o.type === 'image', table = one && o.type === 'table';
+  const shapes = made ? [] : all.filter((x) => x.type === 'shape' || (x.type === 'text' && x.fill) || x.type === 'wordart'), pic = one && o.type === 'image', table = one && o.type === 'table';
+  if (made) out.push(btn(o.qr ? 'qr' : 'chart', made, () => openMaker(o), { text: made, class: 'txt' }));
   if (shapes.length || (one && o.type === 'text')) out.push(colorBtn('Fill', (shapes[0] ?? o).fill, (f) => each((x) => { if (x.type !== 'image' && x.type !== 'group' && x.type !== 'table') x.fill = clone(f); }), { fill: true, none: true, live: (f) => live((x) => { if (x.type !== 'image' && x.type !== 'group') x.fill = clone(f); }) }));
   if (!table && o.type !== 'group' && !st || pic || shapes.length) out.push(btn('border-out', 'Outline', (e) => pop(e.currentTarget, linePanel(o))));
   if (one && o.shape === 2 && o.type !== 'text') out.push(btn('border-style', 'Corner roundness', (e) => pop(e.currentTarget, slider('Roundness', Math.round(((o.adj?.[0] ?? 3600) / 10800) * 100), 0, 100, 1, (v) => { o.adj = [Math.round(v * 108)]; emit('redraw'); }, commit))));
@@ -38,6 +43,7 @@ function refresh() {
   if (st) out.push(out.length && sep(), ...textTools(st, objs));
   if (table) out.push(sep(), btn('rows-and-columns', 'Rows and columns', (e) => pop(e.currentTarget, menu(tableMenu(o)))), colorBtn('Cell colour', cellOf(o)?.fill ? { type: 'solid', color: cellOf(o).fill } : null, (f) => { for (const c of cellsOf(o)) c.fill = f?.color ?? null; commit(); emit('redraw'); }, { none: true }), btn('border-all', 'Table lines', (e) => pop(e.currentTarget, h('div', { class: 'grid2' }, num('Thickness', o.grid?.w ?? 0, (v) => { setGrid(o, { color: o.grid?.color ?? '#8a8c98', w: v ?? 0 }); commit(); }, { min: 0, max: 20, step: 0.25 }), swatches(o.grid?.color, (c) => { setGrid(o, { w: o.grid?.w || 0.75, color: c }); commit(); }))))); 
   out.push(sep(), btn(null, 'Position', (e) => pop(e.currentTarget, positionPanel(objs)), { text: 'Position', class: 'txt' }), btn(null, 'Effects', (e) => pop(e.currentTarget, effectsPanel(objs)), { text: 'Effects', class: 'txt' }));
+  if (animatable().length) out.unshift(btn('animate', 'How this appears in the show', (e) => animPop(e.currentTarget), { text: 'Animate', class: 'txt hot', on: !!o.anim }), sep());
   if (objs.length > 1) out.unshift(btn('shape-group', 'Group (Ctrl+G)', groupSel, { text: 'Group', class: 'txt' })); else if (o.type === 'group') out.push(btn('shape-ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSel, { text: 'Ungroup', class: 'txt' }));
   bar.replaceChildren(...out.filter(Boolean));
 }

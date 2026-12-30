@@ -73,6 +73,7 @@ export function scaleContent(doc, o, kx, ky, opts = {}) {
   if (o.shadow) { o.shadow.x *= k; o.shadow.y *= k; if (o.shadow.blur) o.shadow.blur *= k; }
   if (o.inset) o.inset = o.inset.map((v) => v * k);
   if (o.gap) o.gap *= k;
+  if (o.chart) o.chart.text *= k;
   if (o.cols && o.type === 'table') { o.cols = o.cols.map((v) => v * kx); o.rows = o.rows.map((v) => v * ky); o.cells.forEach((c) => scaleParas(c.paras, k)); }
   if (o.story && doc.stories[o.story] && !opts.seen?.has(o.story)) { opts.seen?.add(o.story); if (opts.seen || framesOf(doc, o.story).length < 2) scaleParas(doc.stories[o.story].paras, k); }
   o.children?.forEach((c) => { c.x *= kx; c.y *= ky; scaleContent(doc, c, kx, ky, opts); });

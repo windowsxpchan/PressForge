@@ -5,9 +5,16 @@ import { slider } from './lively.js';
 import { WORK } from './template-work.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.14';
+export const EDITION = '0.15';
 const KEY = 'pf-news';
 const CARDS = [
+  ['qr', 'QR codes', 'For a website, your guest Wi-Fi, a contact or an email. Pick the colours, and scan it to check.', 'Make a QR code', { panel: 'elements' }],
+  ['chart', 'Charts from your numbers', 'Type them, paste them or bring an Excel file, and pick columns, lines, a pie and more.', 'Make a chart', { panel: 'elements' }],
+  ['animate', 'Animations in plain sight', 'Select anything on a slide and press Animate, or press Slide change when nothing is selected.', 'Start a slideshow', { page: 'Slideshows' }],
+  ['template', '300 designs with codes and charts', 'Menus, cards, tickets, reports, posts and slideshows. Double-click a code or chart to make it yours.', 'See the reports', { page: 'Reports' }],
+  ['sizes', 'One design, many sizes', 'Turn a poster into a square post, a story and a banner in one go.', 'Open the Design panel', { panel: 'design' }],
+  ['camera', 'Free photos', 'Search open photo libraries without an account. The maker and licence stay with your design.', 'Find a photo', { panel: 'photos' }],
+  ['download', 'Export as JPG', 'Smaller files for designs with photos, ready to send or post.', 'Pick a design', { panel: 'templates' }],
   ['print', 'Work in CMYK', 'Mix colours as inks, see them the way they print, and export a CMYK PDF for your printing company.', 'Set the colour mode', { panel: 'design' }],
   ['idcard', `Designs for ${WORK.length} professions`, '1,000 for each, from dentists and lawyers to cleaners and magicians, with fitting words in place.', 'Find yours', { page: 'work' }],
   ['heart', 'Keep your favourites', 'Press the heart on any template and it waits for you on this screen.', 'Browse templates', { page: 'Flyers' }],
@@ -17,7 +24,7 @@ const CARDS = [
   ['crop', 'Bleed and crop marks', 'Let colour run past the page edge and add marks, the way printing companies ask for it.', 'Set the bleed', { panel: 'design' }],
   ['search', 'Find and replace', 'Press Ctrl+F to look through every page, and Ctrl+H to change a word everywhere at once.', 'See all shortcuts', { settings: 'keys' }],
   ['open', 'Open PowerPoint slideshows', 'Your .pptx and .ppt files open with words, shapes, tables, notes and animations you can change.', 'Open a file', { open: true }],
-  ['slides', 'Make a slideshow', 'Start from 172 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
+  ['slides', 'Make a slideshow', 'Start from 192 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
   ['open', 'Open a PDF and change it', 'Words, shapes and pictures become things you can edit. Locked files ask for their password.', 'Open a file', { open: true }],
   ['trace', 'Turn a picture into outlines', 'Trace a logo or drawing, then move its points, fill it or cut the picture to shape.', 'Add a picture', { panel: 'media' }],
   ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],

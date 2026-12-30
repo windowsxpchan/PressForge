@@ -39,7 +39,10 @@ else {
     const art = creator({ fetch: (u, o) => net.fetch(u, o), dir: path.join(process.env.LOCALAPPDATA ?? app.getPath('userData'), 'PressForge', 'ai') }), tell = (p) => win?.webContents.send('create-progress', p); app.on('will-quit', () => art.stop());
     ipcMain.handle('create-state', (e) => { mine(e); return art.state(); }); ipcMain.handle('create-install', (e, m) => { mine(e); return art.install(m, tell); }); ipcMain.handle('create-make', (e, o) => { mine(e); return art.make(o ?? {}, tell); }); ipcMain.handle('create-remove', (e, m) => { mine(e); return art.remove(m); }); ipcMain.on('create-stop', (e) => { if (trusted(e)) art.stop(); });
     google.register(ipcMain, trusted, google.fonts({ fetch: (u, o) => net.fetch(u, o), dir: path.join(app.getPath('userData'), 'fonts') }));
-    const locked = safeStorage.isEncryptionAvailable(); nextcloud.register(ipcMain, trusted, nextcloud.cloud({ fetch: (u, o) => net.fetch(u, o), dir: app.getPath('userData'), seal: locked ? (s) => safeStorage.encryptString(s) : null, unseal: (b) => safeStorage.decryptString(b), show: (u) => shell.openExternal(u) }));
+    const locked = safeStorage.isEncryptionAvailable(), keyFile = path.join(app.getPath('userData'), 'photos.key'); let photoKey = null;
+    // A person's own key for a photo library, kept encrypted by Windows. Without that it is only remembered until PressForge closes.
+    ipcMain.handle('photo-key', (e, k) => { mine(e); if (typeof k === 'string' && k.length < 200) { photoKey = k; if (!k) fs.rmSync(keyFile, { force: true }); else if (locked) fs.writeFileSync(keyFile, safeStorage.encryptString(k)); } else if (photoKey === null) try { photoKey = safeStorage.decryptString(fs.readFileSync(keyFile)); } catch { photoKey = ''; } return photoKey; });
+    nextcloud.register(ipcMain, trusted, nextcloud.cloud({ fetch: (u, o) => net.fetch(u, o), dir: app.getPath('userData'), seal: locked ? (s) => safeStorage.encryptString(s) : null, unseal: (b) => safeStorage.decryptString(b), show: (u) => shell.openExternal(u) }));
     create();
   });
   app.on('window-all-closed', () => app.quit());

@@ -129,11 +129,13 @@ export async function pageSvg(pg, { area = exportArea(pg), scale = 1, transparen
   const shift = document.createElement('div'); shift.style.cssText = `position:absolute;left:${-area.x}px;top:${-area.y}px`; shift.append(e); hold.append(shift);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w * scale}" height="${area.h * scale}" viewBox="0 0 ${area.w} ${area.h}"><style>${await fontCss(some(doc, pg))}</style><foreignObject x="0" y="0" width="${area.w}" height="${area.h}">${new XMLSerializer().serializeToString(hold)}</foreignObject></svg>`;
 }
-export async function pagePng(pg, opts = {}) {
+export const pagePng = (pg, opts) => pagePicture(pg, opts);
+/** A page as PNG, or as JPEG with a quality from 0 to 1. */
+export async function pagePicture(pg, opts = {}, mime = 'image/png', quality) {
   const area = opts.area ?? exportArea(pg, opts.doc), max = 12000, scale = Math.min(opts.scale ?? 2, max / area.w, max / area.h), im = new Image();
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await pageSvg(pg, { ...opts, area, scale })); await im.decode();
-  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(area.w * scale)); c.height = Math.max(1, Math.round(area.h * scale)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-  return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, 'image/png'))).arrayBuffer());
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(area.w * scale)); c.height = Math.max(1, Math.round(area.h * scale)); const g = c.getContext('2d'); if (mime === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(im, 0, 0, c.width, c.height);
+  const b = await new Promise((ok) => c.toBlob(ok, mime, quality)); if (!b) throw new Error('That picture is too large to make. Choose a lower sharpness.'); return new Uint8Array(await b.arrayBuffer());
 }
 /** All pages as one print document. Without a layout every page gets a sheet of its own size. Text and shapes stay vectors.
  * `url` gives the address of a picture by its id; without it, pictures are written into the document. */
@@ -160,7 +162,7 @@ export async function printPages(pages, opts) {
   f.contentWindow.onafterprint = () => setTimeout(() => f.remove(), 500); f.contentWindow.focus(); f.contentWindow.print(); return f;
 }
 /** names: what to call the picture of each page. each: write a separate PDF for every so many pages. */
-export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null, layout = null, bleed = 0, names = null, each = 0, cmyk = null } = {}) {
+export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null, layout = null, bleed = 0, names = null, each = 0, cmyk = null, quality = 0.88 } = {}) {
   app.editor?.stop(); const name = safeName(app.doc.title), many = pages.length > 1, opts = { doc, area, layout }, zipped = async (files) => saveBytes(await zip(files), name + '.zip', 'application/zip', 'zip');
   /** A finished PDF, its colours turned into inks where that is asked for. */
   const inked = async (job) => { const b = await desk.pdfBytes(job); if (!cmyk) return b; const [{ inkPdf }, { kitFor }] = await Promise.all([import('./inkpdf.js'), import('./inks.js')]), r = await inkPdf(new Uint8Array(b), { kit: await kitFor(doc), inks: doc.inks, dark: cmyk.dark !== false }); if (r.left) toast(`${r.left === 1 ? 'One picture or fill' : `${r.left} pictures or fills`} could not be turned into inks and kept screen colours.`, 9000); return r.bytes; };
@@ -168,15 +170,27 @@ export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pag
   if (kind === 'pdf' && cmyk && desk) { toast('Turning the colours into inks\u2026', 60000); const b = await inked(await printJob(pages, opts)); document.querySelectorAll('.toast').forEach((t) => t.remove()); return saveBytes(b, name + '.pdf', 'application/pdf', 'pdf'); }
   if (kind === 'pdf' || kind === 'print') return !desk ? printPages(pages, opts) : desk[kind]({ name: name + ".pdf", ...(await printJob(pages, opts)) });
   if (kind === 'pptx') return saveBytes(await exportPptx(doc === app.doc ? doc : { ...doc, pages }, (p) => area ?? exportArea(p, doc)), name + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx');
-  const span = (p) => { const a = area ?? exportArea(p, doc); return bleed ? { x: a.x - bleed, y: a.y - bleed, w: a.w + 2 * bleed, h: a.h + 2 * bleed } : a; }, make = async (p) => (kind === 'png' ? pagePng(p, { doc, scale, transparent, area: span(p), bleed }) : new TextEncoder().encode(await pageSvg(p, { doc, transparent, area: span(p), bleed }))), type = kind === 'png' ? 'image/png' : 'image/svg+xml';
+  const span = (p) => { const a = area ?? exportArea(p, doc); return bleed ? { x: a.x - bleed, y: a.y - bleed, w: a.w + 2 * bleed, h: a.h + 2 * bleed } : a; }, make = async (p) => (kind === 'jpg' ? pagePicture(p, { doc, scale, area: span(p), bleed }, 'image/jpeg', quality) : kind === 'png' ? pagePng(p, { doc, scale, transparent, area: span(p), bleed }) : new TextEncoder().encode(await pageSvg(p, { doc, transparent, area: span(p), bleed }))), type = kind === 'jpg' ? 'image/jpeg' : kind === 'png' ? 'image/png' : 'image/svg+xml';
   if (!many) return saveBytes(await make(pages[0]), `${name}.${kind}`, type, kind);
   const files = {}; for (const [i, p] of pages.entries()) files[`${safeName(names?.[i] ?? `${name}-${i + 1}`)}.${kind}`] = await make(p); return zipped(files);
+}
+
+/** Saves copies of a design in several sizes: one file, or a ZIP of them. list: [{name, doc, px}]. */
+export async function exportSizes(list, kind) {
+  const files = {}, base = app.doc.title, put = (n, d) => { let k = safeName(n), i = 2; while (files[`${k}.${kind}`]) k = `${safeName(n)} ${i++}`; files[`${k}.${kind}`] = d; }, type = { png: 'image/png', jpg: 'image/jpeg', pdf: 'application/pdf' }[kind];
+  for (const [n, { name, doc, px }] of list.entries()) {
+    toast(`Making size ${n + 1} of ${list.length}\u2026`, 60000); if (kind === 'pdf') { put(`${base}, ${name}`, new Uint8Array(await desk.pdfBytes(await printJob(doc.pages, { doc })))); continue; }
+    const scale = px ? 4 / 3 : Math.min(300 / 72, 6000 / Math.max(doc.page.w, doc.page.h)); for (const [i, p] of doc.pages.entries()) put(`${base}, ${name}${doc.pages.length > 1 ? ` ${i + 1}` : ''}`, await pagePicture(p, { doc, scale }, type, 0.9));
+  }
+  document.querySelectorAll('.toast').forEach((t) => t.remove()); const l = Object.entries(files); return l.length === 1 ? saveBytes(l[0][1], l[0][0], type, kind) : saveBytes(await zip(files), safeName(base) + ' sizes.zip', 'application/zip', 'zip');
 }
 
 // ---- recovery copies in this browser ------------------------------------------------------------
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pressforge', 1); r.onupgradeneeded = () => r.result.createObjectStore('docs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const q = fn(d.transaction('docs', mode).objectStore('docs')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
 export const recents = async () => (await tx('readonly', (s) => s.getAll())).sort((a, b) => b.time - a.time);
+/** Puts another design among the recent ones on the start screen, without opening it. */
+export async function keepAs(doc) { const file = await packDoc(doc, null), a = exportArea(doc.pages[0], doc), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / a.w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); }
 export const forget = (id) => tx('readwrite', (s) => s.delete(id));
 let timer = null, last = '';
 export function autosave() {

@@ -8,7 +8,7 @@ PressForge is free software under the [GNU AGPL, version 3 only](LICENSE), witho
 | `tests/fixtures/` (except `slides*`), `app/blank.pub` | Sample files, and an empty publication made from one of them, from [Apache POI](https://github.com/apache/poi) | Apache 2.0 |
 | `PressForge.exe` and its libraries | [Electron](https://github.com/electron/electron) and Chromium | MIT and others, see `LICENSE.electron.txt` and `LICENSES.chromium.html` beside the program |
 
-Clipart found in the program belongs to its makers. PressForge records the maker and licence of each picture in your design and lists them under Uploads, Picture credits.
+Clipart and photos found in the program belong to their makers. Openverse, Wikimedia, iNaturalist, NASA, StockSnap and Pexels do not endorse PressForge. PressForge records the maker and licence of each picture in your design and lists them under Uploads, Picture credits.
 
 The interface and its icons were made for PressForge and are covered by its own licence. Versions up to 0.3.0 used icons and theme values from Euro Office and ONLYOFFICE; their credits are in the `NOTICE.md` of those versions.
 

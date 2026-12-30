@@ -4,6 +4,7 @@ import { newPage } from './model.js';
 import { collections } from './template-sets.js';
 import { socials } from './template-social.js';
 import { decks } from './template-slides.js';
+import { codeDesigns } from './template-codes.js';
 import { WORK_TOTAL, findWork, workList, isWork } from './template-work.js';
 import { kit, face, blend, monthName, calYear } from './template-kit.js';
 
@@ -96,7 +97,7 @@ const D = [
   ['Social and screen', 'Title slide', WIDE, (k) => { k.r(RED, 0, 0, 0.03, 1); k.t('Presentation title', 11, 0.09, 0.32, 0.82, 0.17, { b: true }); k.t('A short line that says what this is about', 5, 0.09, 0.52, 0.8, 0.1, { color: GREY }); k.hl(SUN, 0.09, 0.67, 0.1, 0.9); k.t('Your name, date', 3.8, 0.09, 0.73, 0.8, 0.08); }],
   ['Social and screen', 'Shop banner', BANNER, (k) => { k.q(60, SUN, 0.84, 0.5, 0.86); k.t('20%\noff', 17, 0.74, 0.24, 0.2, 0.52, { font: B, align: 'center', valign: 'middle', sp: 0.85 }); k.wa('Offset', 'GRAND OPENING', 0.04, 0.18, 0.64, 0.38, { fill: { type: 'solid', color: W, alpha: 1 } }); k.t('This Saturday from 9 am. Come and say hello.', 9, 0.04, 0.68, 0.64, 0.18, { color: W, b: true }); return RED; }],
 ];
-export const TEMPLATES = [...D.map(([group, name, size, make, pages = 1]) => ({ group, name, size, make, pages, words: '' })), ...decks(), ...socials(), ...collections()];
+export const TEMPLATES = [...D.map(([group, name, size, make, pages = 1]) => ({ group, name, size, make, pages, words: '' })), ...decks(), ...socials(), ...collections(), ...codeDesigns()];
 for (const t of TEMPLATES) t.words = `${t.name} ${t.group} ${t.words}`.toLowerCase();
 /** Templates whose name, wording, colours or kind contain every word typed. */
 export const search = (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (t, x) => t.words.includes(x) || (x.length > 3 && x.endsWith('s') && t.words.includes(x.slice(0, -1))); return w.length ? [...TEMPLATES.filter((t) => w.every((x) => hit(t, x))), ...findWork(w, hit)] : []; };
@@ -121,4 +122,4 @@ function widest(r) {
   const font = `${r.i ? 'italic ' : ''}${r.b ? 'bold ' : ''}${r.size}px "${r.font}"`, id = `${font}|${r.t}`; let w = widths.get(id); if (w !== undefined) return w;
   pen ??= document.createElement('canvas').getContext('2d'); pen.font = font; w = Math.max(...r.t.split(/\s+/).map((x) => pen.measureText(x).width)); if (widths.size > 20000) widths.clear(); widths.set(id, w); return w;
 }
-function fitText(paras, o) { const max = o.w * 0.98, wide = () => paras.some((p) => p.runs.some((r) => { const f = face(r.font, r.b, r.i), n = Math.max(...r.t.split(/\s+/).map(f.wide)) * r.size; return n > max * 1.04 || (n > max * 0.96 && widest(r) > max); })); for (let i = 0; i < 25 && (wide() || textHeight(paras, o.w) > o.h + 1); i++) for (const p of paras) for (const r of p.runs) r.size = Math.max(3, Math.round(r.size * 9.3) / 10); }
+export function fitText(paras, o) { const max = o.w * 0.98, wide = () => paras.some((p) => p.runs.some((r) => { const f = face(r.font, r.b, r.i), n = Math.max(...r.t.split(/\s+/).map(f.wide)) * r.size; return n > max * 1.04 || (n > max * 0.96 && widest(r) > max); })); for (let i = 0; i < 25 && (wide() || textHeight(paras, o.w) > o.h + 1); i++) for (const p of paras) for (const r of p.runs) r.size = Math.max(3, Math.round(r.size * 9.3) / 10); }

@@ -1,6 +1,6 @@
 # What works with .pub files
 
-Also on this page: [printing](#printing), [CMYK](#cmyk), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
+Also on this page: [printing](#printing), [CMYK](#cmyk), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows), [tracing](#tracing), [charts and QR codes](#charts-and-qr-codes), [other sizes](#other-sizes) and [photos](#photos).
 
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
@@ -62,6 +62,7 @@ After writing, PressForge opens the new file again and compares every page, obje
 
 What a .pub does not get yet. The save window lists each case before you save:
 
+- the numbers behind a chart and the contents of a QR code. Both arrive as ordinary shapes, look the same and still scan, but only `.pforge` keeps them editable
 - hyperlinks in new text (the words stay)
 - pictures in the media gallery that are not on any page
 - transparency of a whole object, soft shadow edges and picture effects
@@ -83,7 +84,29 @@ For files from Publisher 98 and 2000, only text and positions can be saved. File
 
 ## Exporting
 
-PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). Outlines can be saved as SVG or DXF from the right-click menu. An infinite canvas can export everything, the selected area or what is on screen.
+PDF (real text and vectors), PNG and JPG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). Outlines can be saved as SVG or DXF from the right-click menu. An infinite canvas can export everything, the selected area or what is on screen.
+
+## Charts and QR codes
+
+- A chart holds up to 40 rows and 8 series. A pie or ring shows the first series.
+- Double-click a chart or code to change it. After **Ungroup** it is only shapes and words.
+- Charts opened from PowerPoint files are shapes, not PressForge charts, so their numbers cannot be edited.
+- QR codes were read back by a separate decoder and by an independent online reader, also from a page drawn by Publisher 2010. Scan yours with a phone before you print many, above all with your own colours or the dotted style.
+
+## Other sizes
+
+**Make other sizes** keeps your design and makes copies. Things that fill the page stretch, pictures are trimmed instead of squeezed, and words keep their proportions. Very different shapes, such as a poster made into a web banner, are split into two halves. Look at each result: crowded designs may need a few things moved.
+
+## Photos
+
+| Library | What to know |
+|---|---|
+| Wikimedia Commons | Searched by topic, because its own search often refuses programs. Simple words work best |
+| StockSnap and Openverse | Reached through Openverse, which allows about 10 searches a day without an account. StockSnap photos come 960 pixels wide |
+| Nature and Space | iNaturalist and NASA |
+| Pexels | Needs your own free key. Windows encrypts it on your computer. This library has not been tried with a real key yet |
+
+Licences differ, and many ask you to name the maker. Media, Picture credits lists what you used. Unsplash is not included: its rules do not fit an open source program that keeps photos inside your files.
 
 ## Printing
 
@@ -114,7 +137,7 @@ What is limited:
 
 - The PDFs were checked by reading them back and comparing them on screen, not in a print shop. They are not certified as PDF/X, so ask for a proof before a large print run.
 - Transparency stays in the file and is not flattened. Overprint and trapping are left to the printing company.
-- The **Print** button sends screen colours, because printer drivers expect them. PNG, SVG and PowerPoint use screen colours too.
+- The **Print** button sends screen colours, because printer drivers expect them. PNG, JPG, SVG and PowerPoint use screen colours too.
 - There are no spot colours, such as Pantone.
 - Things copied into another design keep their screen colour, but not their exact mix.
 - CMYK PDFs need the PressForge program and cannot be made inside another web page.

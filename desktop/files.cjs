@@ -2,7 +2,7 @@
 const { ipcMain, dialog, BrowserWindow, app, shell } = require('electron'), fs = require('fs/promises'), path = require('path'), crypto = require('crypto'), { addBoxes } = require('./pdfbox.cjs');
 const pages = new Map(), allowed = new Set(); let lastDir;
 exports.pages = pages;
-const NAMES = { pforge: 'PressForge design', pub: 'Publisher file', pdf: 'PDF', png: 'PNG picture', svg: 'SVG picture', pptx: 'PowerPoint presentation', zip: 'ZIP archive' };
+const NAMES = { pforge: 'PressForge design', pub: 'Publisher file', pdf: 'PDF', png: 'PNG picture', jpg: 'JPG picture', svg: 'SVG picture', pptx: 'PowerPoint presentation', zip: 'ZIP archive' };
 exports.isDoc = (f) => /\.(pub|pptx|potx|ppsx|pptm|ppt|pot|pps|pdf|ai|pforge)$/i.test(f);
 exports.read = async (file) => { const data = await fs.readFile(file); lastDir = path.dirname(file); app.addRecentDocument(file); const pf = /\.pforge$/i.test(file); if (pf) allowed.add(path.resolve(file)); return { name: path.basename(file), path: pf ? path.resolve(file) : null, data }; };
 /** Writes beside the target first, so a crash or full disk never leaves half a file. */
