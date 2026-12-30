@@ -15,7 +15,7 @@
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
 Make flyers, cards, calendars, posters and slideshows, with free tools that run on your own PC.<br><br>
 <a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br><br>
-<a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
+<a href="https://windowsxpchan.github.io/PressForge/"><b>Website</b></a> · <a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
 
 ![The editor with the Layers panel open](docs/images/editor.png)
 
@@ -182,8 +182,9 @@ electron desktop\test.cjs show out\show
 | `app/js/ai/` | The Illustrator and PDF file reader |
 | `app/api.js` | Embedding in other web pages, with calls in the style of the ONLYOFFICE DocsAPI |
 | `desktop/` | The program window, file access, printing, updates, picture models and tests |
+| `docs/` | The website, its pictures and [what works](docs/COMPATIBILITY.md) |
 | `tests/` | File checks and sample files |
-| `tools/` | Build, setup program, icon and README pictures. `get-ai.ps1` fetches the background remover, and the build runs it for you |
+| `tools/` | Build, setup program, icon and README pictures. `site.cjs` makes the pictures of the website. `get-ai.ps1` fetches the background remover, and the build runs it for you |
 
 ## Licence and credits
 

@@ -1,0 +1,107 @@
+/* PressForge homepage: category row, design strip and profession picker. SPDX-License-Identifier: AGPL-3.0-only */
+
+/* Space held until the script fills these in */
+#cats:empty { min-height: 126px; }
+#strip:empty { min-height: 396px; }
+#jobs:empty { min-height: 470px; }
+@media (max-width: 900px) { #jobs:empty { min-height: 880px; } }
+@media (max-width: 600px) { #strip:empty { min-height: 316px; } #jobs:empty { min-height: 930px; } }
+
+/* Categories */
+.pf-cats { display: flex; justify-content: safe center; gap: 4px; padding: 10px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; }
+.pf-cats::-webkit-scrollbar { display: none; }
+.pf-cat { display: flex; flex-direction: column; align-items: center; flex: 0 1 112px; min-width: 88px; margin: 0; padding: 8px 2px 6px; border: 0; border-radius: 18px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.pf-cat-tile { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; background: var(--c); color: #fff; transition: transform .18s ease, box-shadow .18s ease; }
+.pf-cat-tile svg { width: 32px; height: 32px; }
+.pf-cat-name { display: block; color: var(--soft); transition: color .18s; }
+.pf-cat:hover .pf-cat-tile { transform: translateY(-3px); }
+.pf-cat:hover .pf-cat-name, .pf-cat[aria-selected=true] .pf-cat-name { color: var(--ink); }
+.pf-cat[aria-selected=true] .pf-cat-tile { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--c); }
+.pf-cat:focus-visible { outline: 3px solid var(--blue); outline-offset: -1px; }
+.pf-cats.is-dragging, .pf-cats.is-dragging .pf-cat { cursor: grabbing; }
+.pf-cats.more-left { mask-image: linear-gradient(90deg, #0000, #000 36px); }
+.pf-cats.more-right { mask-image: linear-gradient(270deg, #0000, #000 36px); }
+.pf-cats.more-left.more-right { mask-image: linear-gradient(90deg, #0000, #000 36px calc(100% - 36px), #0000); }
+
+/* Strip. Set --pf-bleed on #strip to run the row out past its container. */
+.pf-strip { --h: 300px; --edge: calc(var(--pf-bleed, 0px) + 12px); min-width: 0; }
+.pf-stage { position: relative; margin-inline: calc(-1 * var(--edge)); }
+.pf-view { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--edge); scrollbar-width: none; padding-block: 18px 14px; cursor: grab; }
+.pf-view::-webkit-scrollbar { display: none; }
+.pf-view.is-dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.pf-view:focus { outline: none; }
+.pf-stage:has(.pf-view:focus-visible) { outline: 3px solid var(--blue); outline-offset: -3px; border-radius: 18px; }
+.pf-view.more-left { mask-image: linear-gradient(90deg, #0000, #000 20px); }
+.pf-view.more-right { mask-image: linear-gradient(270deg, #0000, #000 20px); }
+.pf-view.more-left.more-right { mask-image: linear-gradient(90deg, #0000, #000 20px calc(100% - 20px), #0000); }
+.pf-designs { display: flex; gap: 20px; width: max-content; min-width: 100%; box-sizing: border-box; margin: 0; padding: 0 var(--edge); list-style: none; }
+.pf-design { flex: none; width: calc(var(--h) * var(--r)); margin: 0; scroll-snap-align: start; }
+.pf-sheet { display: block; height: var(--h); border-radius: 14px; overflow: hidden; background: var(--wash); box-shadow: 0 1px 2px rgb(12 36 56 / .12), 0 8px 22px rgb(12 36 56 / .14); transition: transform .2s ease, box-shadow .2s ease; }
+.pf-sheet img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; object-fit: cover; user-select: none; }
+.pf-design:hover .pf-sheet { transform: translateY(-5px); box-shadow: 0 2px 4px rgb(12 36 56 / .14), 0 14px 26px rgb(12 36 56 / .2); }
+.pf-label { display: block; margin-top: 14px; padding: 0 2px; color: var(--soft); font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-count { margin: 6px 0 0; color: var(--soft); font-size: 16px; line-height: 1.5; text-align: center; }
+.pf-arrow { position: absolute; top: calc(18px + var(--h) / 2); display: grid; place-items: center; width: 48px; height: 48px; margin: -24px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 4px 16px rgb(12 36 56 / .22); cursor: pointer; transition: opacity .18s, visibility .18s, transform .18s; }
+.pf-arrow svg { width: 22px; height: 22px; }
+.pf-arrow:hover { transform: scale(1.07); }
+.pf-arrow:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.pf-arrow.is-off { opacity: 0; visibility: hidden; }
+.pf-prev { left: 4px; }
+.pf-next { right: 4px; }
+
+/* Professions: always on a dark navy panel */
+.pf-jobs { --on: #fff; --on-soft: #b4cddd; --rim: rgb(255 255 255 / .26); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(32px, 5vw, 72px); align-items: center; color: var(--on); text-align: left; }
+.pf-pick, .pf-result { min-width: 0; }
+.pf-find-label { display: block; margin: 0 0 10px; color: var(--on); font-size: 17px; font-weight: 600; line-height: 1.4; }
+.pf-find-wrap { position: relative; }
+.pf-find-wrap svg { position: absolute; left: 18px; top: 50%; width: 22px; height: 22px; margin-top: -11px; color: #3f5b73; pointer-events: none; }
+.pf-find { display: block; box-sizing: border-box; width: 100%; height: 54px; margin: 0; padding: 0 16px 0 52px; border: 0; border-radius: 27px; background: #fff; color: #122c44; color-scheme: light; font: inherit; font-size: 17px; appearance: none; }
+.pf-find::placeholder { color: #56708a; opacity: 1; }
+.pf-chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; margin: 16px -6px 0; padding: 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .35) transparent; box-sizing: border-box; }
+.pf-chip { margin: 0; padding: 0 16px; min-height: 40px; border: 1px solid var(--rim); border-radius: 20px; background: rgb(255 255 255 / .07); color: var(--on); font: inherit; font-size: 15px; line-height: 1.2; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.pf-chip:hover { background: rgb(255 255 255 / .17); }
+.pf-chip[aria-pressed=true] { background: #fff; border-color: #fff; color: #0c2438; }
+.pf-find:focus-visible, .pf-chip:focus-visible { outline: 3px solid #7cc0ff; outline-offset: 3px; }
+.pf-chip:focus-visible { outline-offset: 2px; }
+.pf-none { margin: 6px 0; color: var(--on); font-size: 16px; line-height: 1.5; }
+.pf-note { margin: 10px 0 0; color: var(--on-soft); font-size: 14px; line-height: 1.5; }
+.pf-job-name { margin: 0; color: var(--on); font-size: clamp(24px, 2.4vw, 32px); font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
+.pf-job-about { margin: 6px 0 0; color: var(--on-soft); font-size: 17px; line-height: 1.5; }
+.pf-pile { position: relative; max-width: 640px; aspect-ratio: 100 / 62.842; margin-top: 24px; }
+.pf-piece { position: absolute; border-radius: 12px; overflow: hidden; background: #1d3b53; box-shadow: 0 3px 10px rgb(0 0 0 / .28); }
+.pf-piece img { display: block; width: 100%; height: auto; max-width: none; margin: 0; }
+/* Widths worked out from the four page shapes, so every edge lines up. */
+.pf-piece-1 { left: 0; top: 0; width: 44.289%; }
+.pf-piece-2 { left: 46.589%; top: 0; width: 29.91%; }
+.pf-piece-4 { left: 78.799%; top: 0; width: 21.201%; }
+.pf-piece-3 { left: 46.589%; top: 51.256%; width: 53.411%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-new .pf-design > * { animation: pf-in .18s calc(var(--i) * 16ms) ease-out backwards; }
+  .is-new .pf-piece { animation: pf-in .22s calc(var(--i) * 25ms) ease-out backwards; }
+  @keyframes pf-in { from { opacity: 0; transform: translateX(18px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-cat-tile, .pf-sheet, .pf-arrow, .pf-chip { transition: none; }
+  .pf-cat:hover .pf-cat-tile, .pf-design:hover .pf-sheet, .pf-arrow:hover { transform: none; }
+}
+@media (max-width: 900px) {
+  .pf-jobs { grid-template-columns: minmax(0, 1fr); }
+  .pf-pile { margin-inline: auto; }
+}
+@media (max-width: 600px) {
+  .pf-strip { --h: 220px; }
+  .pf-designs { gap: 14px; align-items: center; min-height: 253px; }
+  /* Landscape designs are a little shorter, so a whole one fits on a phone. */
+  .pf-designs.is-wide { --h: min(220px, calc((100vw - 72px) / 1.78)); }
+  .pf-arrow { width: 44px; height: 44px; margin-top: -22px; }
+  .pf-chips { gap: 8px; }
+  .pf-chip { padding: 0 13px; font-size: 14px; }
+  .pf-job-about { font-size: 16px; min-height: 3em; }
+  .pf-pile { aspect-ratio: 100 / 106.975; }
+  .pf-piece { border-radius: 9px; }
+  .pf-piece-1 { width: 48.36%; }
+  .pf-piece-4 { left: 51.36%; top: 0; width: 48.64%; }
+  .pf-piece-2 { left: 0; top: 66.95%; width: 35.355%; }
+  .pf-piece-3 { left: 38.355%; top: 66.95%; width: 61.645%; }
+}

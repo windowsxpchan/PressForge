@@ -20,6 +20,11 @@ export default (T, { eq, ok }) => {
     const r = await fetch(new URL('../README.md', import.meta.url)).then((x) => x.text()), n = (v) => v.toLocaleString('en-US');
     for (const s of [`each of ${WORK.length} professions.**`, `That makes ${n(WORK.length * 1000)}, for`, `**${n(TOTAL)} templates`, `${n(WORK.length * 1000)} are made for professions`, `and ${n(TEMPLATES.length)} are for everything else`, `for each of ${WORK.length} professions]`, `${n(WORK.length * 1000)} profession designs`]) ok(r.includes(s), `README without: ${s}`);
   });
+  T('website: the page and its lists give the right counts', async () => {
+    const at = (p) => new URL('../docs/' + p, import.meta.url), n = (v) => v.toLocaleString('en-US'), page = await fetch(at('index.html')).then((x) => x.text()), data = (await import(at('site/data.js').href)).default;
+    for (const s of [`from ${n(TOTAL)} templates`, `each of ${WORK.length} professions`, `${inGroup('Slideshows').length} slideshow templates`]) ok(page.includes(s), `website without: ${s}`);
+    eq(data.total, TOTAL); eq(data.work.map((w) => w[1]).join(), WORK.map((w) => w.group).sort((a, b) => a.localeCompare(b)).join());
+  });
   T('professions: search finds them quickly', () => {
     const t = performance.now(); ok(search('plumber invoice').length >= 10); ok(search('barber price list').length >= 10); ok(search('hairdresser').some((x) => x.group === 'Hairdressers')); ok(search('beautician voucher').length >= 10); ok(search('witchcraft').length >= 1000); ok(search('tarot').some((x) => x.group === 'Witchcraft')); eq(search('zzqx').length, 0); eq(search(' ').length, 0); ok(performance.now() - t < 1500, `${Math.round(performance.now() - t)} ms`);
     ok(isWork(WORK[0].group)); eq(inGroup(WORK[0].group).length, 1000); ok(inGroup('Flyers').length > 100);
