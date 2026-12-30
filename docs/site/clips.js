@@ -1,5 +1,7 @@
 /* Plays the short clips of the page. The picture under each clip stays for people without scripts. SPDX-License-Identifier: AGPL-3.0-only */
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), slow = navigator.connection?.saveData;
+import { motion } from './motion.js';
+
+const slow = navigator.connection?.saveData;
 const NS = 'http://www.w3.org/2000/svg', ICONS = { pause: 'M8 5v14M16 5v14', play: 'M8 5.500v13l10.500-6.500z' };
 const clips = new Map();
 
@@ -11,7 +13,7 @@ function icon() {
 function make(box) {
   const img = box.querySelector('img'), video = document.createElement('video'), button = document.createElement('button');
   // `held` is what the visitor chose; without a choice, clips play by themselves unless motion or data should be saved.
-  const c = { box, video, seen: false, held: calm.matches || !!slow };
+  const c = { box, video, seen: false, held: !motion.on || !!slow };
   Object.assign(video, { muted: true, loop: true, playsInline: true, disablePictureInPicture: true, preload: 'none', width: img.width, height: img.height });
   video.setAttribute('aria-hidden', 'true'); video.tabIndex = -1;
   button.type = 'button'; button.className = 'hold'; button.append(icon());
@@ -38,4 +40,4 @@ const watch = new IntersectionObserver((list) => {
 
 const start = () => document.querySelectorAll('[data-clip]').forEach(make);
 if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
-calm.addEventListener('change', () => clips.forEach((c) => c.set(calm.matches)));
+motion.watch((on) => clips.forEach((c) => c.set(!on)));

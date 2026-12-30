@@ -1,9 +1,9 @@
 /* PressForge homepage: category row, design strip and profession picker. SPDX-License-Identifier: AGPL-3.0-only */
 import data from './data.js';
+import { motion, pulse, loop } from './motion.js';
 
 const pic = (dir, name) => new URL(`./${dir}/${name}.webp`, import.meta.url).href;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const glide = () => (still.matches ? 'instant' : 'smooth');
+const glide = () => (motion.on ? 'smooth' : 'instant');
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -132,6 +132,19 @@ function browse(row, panel) {
     dragRow(row);
   }
   pick(0);
+  if (!panel) return;
+  const view = panel.querySelector('.pf-view'), hands = new AbortController(); let x = 0, wait = 1.5;
+  const over = () => panel.matches(':hover') || panel.contains(document.activeElement) || row?.contains(document.activeElement);
+  const stop = () => { hands.abort(); view.classList.remove('is-gliding'); };
+  for (const el of [panel, row]) for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) el?.addEventListener(t, e => { if (t !== 'wheel' || Math.abs(e.deltaX) > Math.abs(e.deltaY)) stop(); }, { signal: hands.signal, passive: true });
+  loop(panel, dt => {
+    if (hands.signal.aborted || over()) { x = view.scrollLeft; return; }
+    view.classList.add('is-gliding');
+    if (wait > 0) { wait -= dt; return; }
+    const end = view.scrollWidth - view.clientWidth;
+    if (x < end - 1) { x = Math.min(end, x + 62 * dt); view.scrollLeft = x; if (x >= end - 1) wait = 1.2; return; }
+    pick((now + 1) % data.cats.length); x = 0; wait = 1.6;
+  });
 }
 
 function strip(panel) {
@@ -297,6 +310,12 @@ function jobs(box) {
   });
   fill(chosen, false);
   list();
+
+  /* Goes through the professions until the visitor chooses one. */
+  const said = name.parentElement; said.setAttribute('aria-live', 'off');
+  const end = pulse(box, 3400, () => choose(first[(first.indexOf(chosen) + 1) % first.length]), () => !box.matches(':hover') && !box.contains(document.activeElement));
+  const mine = () => { end(); said.setAttribute('aria-live', 'polite'); };
+  for (const t of ['pointerdown', 'keydown']) box.addEventListener(t, mine, { once: true });
 }
 
 const at = id => document.getElementById(id);
