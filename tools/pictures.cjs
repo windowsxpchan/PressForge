@@ -8,6 +8,14 @@ app.whenReady().then(async () => {
   const w = new BrowserWindow({ width: 1280, height: 800, useContentSize: true, x: 0, y: 0, webPreferences: { sandbox: true, backgroundThrottling: false } }); await w.loadURL('pressforge://app/app/index.html'); await wait(900);
   const shot = async (n) => { await wait(900); w.webContents.invalidate(); await wait(300); fs.writeFileSync(path.join(OUT, n + '.png'), (await w.webContents.capturePage()).toPNG()); };
   const S = (code) => w.webContents.executeJavaScript(`(async()=>{const st=await import('pressforge://app/app/js/state.js'),app=st.app,M=await import('pressforge://app/app/js/model.js'),C=await import('pressforge://app/app/js/canvas.js'),P=await import('pressforge://app/app/js/panels.js'),T=await import('pressforge://app/app/js/templates.js'),by=(n)=>T.TEMPLATES.find(t=>t.name===n),mk=(n,d,w,h)=>T.buildTemplate(by(n),d,w,h);${code}})()`, true);
+  // The three with numbers of templates in them. PF_ONLY=start makes only these: retake them when templates are added.
+  if (process.env.PF_ONLY === 'start') {
+    await S("localStorage.clear();document.body.classList.remove('dark');(await import('pressforge://app/app/js/start.js')).startScreen();await new Promise(r=>setTimeout(r,900))"); await shot('start');
+    await S("document.querySelectorAll('dialog').forEach(d=>d.close())");
+    await S("st.openDoc(M.newDoc({w:595.28,h:841.89}))"); await S("(await import('pressforge://app/app/js/start.js')).startScreen();await new Promise(r=>setTimeout(r,400));document.querySelector('dialog .tph').scrollIntoView()"); await shot('templates');
+    await S("document.querySelectorAll('dialog').forEach(d=>d.close());(await import('pressforge://app/app/js/start.js')).startScreen();await new Promise(r=>setTimeout(r,300));document.querySelector('dialog [data-go=work]').click()"); await shot('work');
+    return app.exit(0);
+  }
   // The two that need pictures from the Create panel.
   if (process.env.PF_PICS) {
     const pics = [1, 2, 3].map((n) => fs.readFileSync(path.join(process.env.PF_PICS, n + '.png')).toString('base64')), put = (i, x, y, s) => `const b=Uint8Array.from(atob(q[${i}]),c=>c.charCodeAt(0)),id=M.uid();app.doc.images[id]={mime:'image/png',data:b,w:768,h:768,name:'Picture'};st.page().objects.push({id:M.uid(),type:'image',rot:0,shape:1,fill:null,line:null,img:id,x:${x},y:${y},w:${s},h:${s}});`;
