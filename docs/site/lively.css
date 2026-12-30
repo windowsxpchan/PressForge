@@ -80,3 +80,8 @@ section{padding:46px 0}.head{margin-bottom:26px}.head p{font-size:1.06rem;margin
 #opener{margin-top:22px}.own{gap:18px}.own li{padding:13px 0}.panel{padding-block:34px 26px}#names{margin-top:28px}
 footer{padding:20px 0 40px}footer nav{gap:0 22px}footer nav a{padding:12px 0}
 }
+
+/* The new features on phones: closer in, and all the same height */
+@media (max-width:600px){
+#new .card .p{aspect-ratio:5/4;height:auto}#new .card .p.clip :is(img,video){height:100%;object-fit:cover;object-position:16% 0}#new .i-qr .p.clip :is(img,video),#new .i-sizes .p.clip :is(img,video){object-position:50% 0}#new .fan .run img{height:190px;margin-right:14px}
+}

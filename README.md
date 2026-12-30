@@ -25,7 +25,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **PowerPoint files.** Opens `.pptx` and older `.ppt` slideshows with words, shapes, pictures, tables, charts, notes, slide changes and animations. If a file is locked, you type its password. Save the result as `.pforge`, or export a new `.pptx`. See [what works](docs/COMPATIBILITY.md#powerpoint-files).
 - **Illustrator files.** Opens `.ai` files as shapes, words and pictures you can change, with one page for each artboard. See [what works](docs/COMPATIBILITY.md#illustrator-files).
 - **PDF files.** Opens a PDF as a design with words, shapes and pictures you can change. If it is locked, you type its password. If it is long, you choose the pages. Your PDF stays as it is: save the design as `.pforge`, or export a new PDF. See [what works](docs/COMPATIBILITY.md#pdf-files).
-- **Slideshows.** Make widescreen slides, choose how they change and how things appear, and present them full screen. With a second screen, the audience sees the slides while you see your notes, the next slide and a clock. See [how to present](#presenting-a-slideshow).
+- **Slideshows.** Make widescreen slides and present them full screen. Press **Animate** to choose how something appears, or **Slide change** for the whole slide: every choice shows a moving preview. With a second screen, the audience sees the slides while you see your notes, the next slide and a clock. See [how to present](#presenting-a-slideshow).
 - **Pictures from words.** Describe a picture and PressForge draws it on your own computer. There is a fast model (1.8 GB) and a finer one (5.1 GB). Each is an optional download, and nothing you type is sent anywhere.
 - **Any page size, or none.** Start from A4, Letter, a business card, your own size, or an infinite canvas.
 - **59,411 templates you can search.** Search them right from the start screen. 57,000 are made for professions (see below), and 2,411 are for everything else: flyers, posters, invitations, business cards, calendars, menus, certificates, newsletters and more, with sets for the seasons, for holidays such as Christmas, Hanukkah, Eid, Diwali and Holi, and for birthdays, weddings and other life events. Calendars fill in the right dates, and 100 polished social media designs are ready for your own photos. 192 slideshows cover 59 topics, from a sales pitch to a wedding, in modern, classic and fun looks.
@@ -111,7 +111,7 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 
 ## Get it
 
-PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart search, Google Fonts you have not used yet, Nextcloud, the update check and the picture model downloads.
+PressForge runs on 64-bit Windows as its own program. It works offline, apart from clipart and photo search, Google Fonts you have not used yet, Nextcloud, the update check and the picture model downloads.
 
 1. Download `PressForge-Setup` from [Releases](https://github.com/windowsxpchan/PressForge/releases/latest) and run it. It installs for your user only, so it needs no administrator rights.
 2. Open PressForge from the Start menu.
@@ -137,7 +137,7 @@ Open the **Create** panel, pick a quality and choose **Download** once. After th
 
 Select anything on a slide and press **Animate** above it to choose how it appears. With nothing selected, press **Slide change** there instead. Every choice shows a small moving preview.
 
-Start with a slideshow template or the **Slideshow** page size, then open the **Slides** panel. There you add slides from 13 layouts, write notes and choose how each slide changes. Fade, push, cover, wipe, split, zoom and circle are there, or no change at all. Things on a slide can fade in, rise up, fly in, zoom in or wipe in, on a click or by themselves. Slides can move on after a set time, start again after the last one, or be left out of the show.
+Start with a slideshow template or the **Slideshow** page size, then open the **Slides** panel. There you add slides from 14 layouts, write notes and choose how each slide changes. Fade, push, cover, wipe, split, zoom and circle are there, or no change at all. Things on a slide can fade in, rise up, fly in, zoom in or wipe in, on a click or by themselves. Slides can move on after a set time, start again after the last one, or be left out of the show.
 
 Press F5 to present. If a second screen is connected, the slides go there and your own screen shows the notes, the next slide and a clock. With one screen, **Practise** shows the same view.
 
@@ -159,7 +159,7 @@ Press F5 to present. If a second screen is connected, the slides go there and yo
 Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
 
 > [!NOTE]
-> Saved files were tested in Microsoft Publisher 2010: the 1,939 templates that are not slideshows all open there, and so do samples of the 57,000 profession designs and about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
+> Saved files were tested in Microsoft Publisher 2010: 1,939 of the templates all open there, and so do one of each layout of the 280 newer page designs with QR codes and charts, samples of the 57,000 profession designs and about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
 
 | | Publisher 2002 to 2010 | 98 and 2000 | 97 |
 |---|---|---|---|
@@ -167,7 +167,7 @@ Microsoft never published the `.pub` format. PressForge builds on [libmspub](htt
 | Save changes to text and positions | Yes | Yes | No |
 | Save new objects, pages and pictures | Yes | No | No |
 
-Tables keep their lines and cell colours. A few effects cannot be saved to `.pub` yet. PressForge lists what will be missing before it saves, and its own `.pforge` format keeps everything. The full list is in [What works](docs/COMPATIBILITY.md).
+Tables keep their lines and cell colours. QR codes and charts look the same but become ordinary shapes, so keep a `.pforge` copy to change them later. A few effects cannot be saved to `.pub` yet. PressForge lists what will be missing before it saves, and its own `.pforge` format keeps everything. The full list is in [What works](docs/COMPATIBILITY.md).
 
 ## Build and test
 

@@ -79,3 +79,44 @@ exports.cmyk = { size: [1100, 800], out: [840, 612], cam: () => [520, 400, 960],
     await a.click("$('#ctx .colorbtn')"); await a.wait(300); await a.cam([485, 330], 790, 1000); const ink = (n) => label(n + ', slider');
     await a.slide(ink('Cyan'), 0.1, 800); await a.slide(ink('Magenta'), 0.75, 800); await a.slide(ink('Yellow'), 0.35, 700); await a.wait(900);
   } };
+
+// Types over what a field holds.
+const fill = async (a, t, s, ms = 45) => { await a.click(t); await a.js(`${t}.select()`); await a.type(s, ms); };
+
+exports.qr = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: onDialog(760), at: [720, 740],
+  set: (a) => a.js("st.openDoc(P.templateDoc(T.TEMPLATES.find(t=>t.group==='Posters')));P.show(null);C.fit();(await I('makers')).qrDialog()"),
+  async play(a) {
+    await fill(a, "$('.qrdlg [data-f=url]')", 'www.example.com/menu', 48); await a.wait(350); await a.click(inDialog('Dots')); await a.wait(700);
+    for (const c of ['#1d4ed8', '#047857', '#9d174d']) { await a.choose("$('.qrdlg input[type=color]')", c); await a.wait(750); if (c === '#047857') a.still(); }
+    await a.click(inDialog('Squares')); await a.wait(700); await a.click(inDialog('Dots')); await a.wait(700);
+  } };
+
+exports.chart = { dpr: 1.2, size: [1360, 800], out: [1480, 760], cam: onDialog(1130, -72), at: [900, 640],
+  set: (a) => a.js("st.openDoc(M.newDoc({w:842,h:595,title:'Yearly report'}));P.show(null);C.fit();(await I('makers')).chartDialog();const c=$('.mkdlg [data-k=title]');c.value='Visitors by season';c.dispatchEvent(new Event('input'))"),
+  async play(a) {
+    for (const [k, v] of [['1,1', '95'], ['2,1', '180'], ['3,1', '240'], ['4,1', '130']]) { await fill(a, `$('.mkdlg [data-at="${k}"]')`, v, 70); await a.wait(260); }
+    for (const n of ['lines', 'area', 'ring', 'columns']) { await a.click(`$('.mkdlg .chips [data-k=${n}]')`); await a.wait(850); if (n === 'area') a.still(); }
+  } };
+
+exports.sizes = { dpr: 1.2, size: [1280, 730], out: [1200, 684], cam: onDialog(1160), at: [900, 640],
+  set: (a) => a.js("st.openDoc(P.templateDoc(by('Coffee shop')??T.TEMPLATES.find(t=>t.group==='Posters')));P.show(null);C.fit();const d=(await I('sizes')).sizesDialog();for(let i=0;i<100&&!d.dataset.ready;i++)await new Promise(r=>setTimeout(r,100))"),
+  async play(a) {
+    a.still(); await a.wait(500); await a.click("$('.szdlg [data-size=\"Pin\"]')??$$('.szcard')[4]"); await a.wait(450); await a.click("$('.szdlg [data-size=\"Web banner\"]')??$$('.szcard')[7]"); await a.wait(500);
+    await a.scroll("[$('.szdlg'),...$$('.szdlg *')].find(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY))", 420, 1500); await a.wait(700); await a.click("$$('.szcard')[9]"); await a.wait(500);
+    await a.scroll("[$('.szdlg'),...$$('.szdlg *')].find(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY))", 0, 1100); await a.wait(700);
+  } };
+
+// StockSnap pictures are all CC0, so they may be shown on the website.
+exports.photos = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: () => [480, 420, 860], at: [640, 640],
+  set: (a) => a.js("st.openDoc(M.newDoc({w:595.28,h:595.28,title:'Coffee morning'}));P.show('photos');C.fit();await new Promise(r=>setTimeout(r,300));$('#side [data-k=snap]').click()"),
+  async play(a) {
+    await a.click("$('#side input')"); await a.type('coffee', 90); await a.click("txt('#side button','Search')"); await a.wait(300); await a.cut(async () => { await a.until("$$('#side img').filter(i=>i.complete&&i.naturalWidth).length>5"); await a.wait(900); }); await a.wait(700);
+    await a.move("$$('#side img')[1]"); await a.wait(300); await a.cut(async () => { await a.click(); await a.until("st.page().objects.length>0"); await a.js("const o=st.page().objects[0],k=Math.max(595.28/o.w,595.28/o.h);o.w*=k;o.h*=k;o.x=(595.28-o.w)/2;o.y=(595.28-o.h)/2;st.commit();st.emit('redraw')"); await a.wait(600); }); a.cam(null, 860, 1100, 120, 0); await a.wait(1200); a.still(); await a.wait(1100);
+  } };
+
+exports.animate = { size: [1280, 657], out: [1480, 760], at: [900, 560],
+  set: (a) => a.js("Element.prototype.requestFullscreen=async()=>{};st.openDoc(P.templateDoc(by('Startup pitch, Aurora Sea')));for(const p of app.doc.pages){delete p.trans;for(const o of p.objects)delete o.anim}st.commit();P.show(null);C.fit();st.select([st.page().objects.filter(o=>o.story)[0].id])"),
+  async play(a) {
+    await a.click(onBar('Animate')); a.cam("$('.movepop')", 880, 900, 200, 10); await a.wait(900); for (const n of ['rise', 'fly']) { await a.move(`$('.movepop [data-move=${n}]')`); await a.wait(850); } await a.click("$('.movepop [data-move=zoom]')"); await a.wait(1100); a.still(); await a.wait(300);
+    await a.key('Escape'); await a.js("(await I('dom')).closePop();st.select([])"); await a.wait(300); await a.click(onBar('Slide change')); a.cam("$('.movepop')", 880, 900, -160, -10); await a.wait(900); for (const n of ['push', 'split']) { await a.move(`$('.movepop [data-move=${n}]')`); await a.wait(850); } await a.click("$('.movepop [data-move=circle]')"); await a.wait(800); await a.cam(null, 1280, 900); await a.wait(300);
+  } };
