@@ -2,6 +2,7 @@
 import { app, page, find, selected, select, commit, emit, on, urlOf, clone, framesOf } from './state.js';
 import { addMedia, placeMedia } from './media.js';
 import { renderPage } from './render.js';
+import { proof } from './inks.js';
 import { TextEditor, growText } from './text.js';
 import { scaleContent, bounds, union, copyObject, uid } from './model.js';
 import { h, $, icon } from './dom.js';
@@ -31,7 +32,7 @@ export function toWorld(e) { const r = stage.getBoundingClientRect(), v = app.vi
 // ---- drawing -----------------------------------------------------------------------------------
 export function draw() {
   if (!app.doc || app.editor) return overlay(); const p = page(); if (!p) return;
-  const shown = app.entry !== null && app.preview?.(), B = app.showGuides && !app.doc.page.infinite ? app.doc.bleed ?? 0 : 0; pageEl = renderPage(shown?.doc ?? app.doc, shown?.page ?? p, urlOf, { skipMaster: !!app.masterId, bleed: B }); stage.classList.toggle('entry', !!shown); pageEl.classList.add('sheet'); world.replaceChildren(pageEl);
+  const shown = app.entry !== null && app.preview?.(), B = app.showGuides && !app.doc.page.infinite ? app.doc.bleed ?? 0 : 0; pageEl = proof((urls) => renderPage(shown?.doc ?? app.doc, shown?.page ?? p, urls, { skipMaster: !!app.masterId, bleed: B })); stage.classList.toggle('entry', !!shown); pageEl.classList.add('sheet'); world.replaceChildren(pageEl);
   if (app.showGuides && !app.doc.page.infinite) { const m = app.doc.margin, g = h('div', { class: 'margins', style: `left:${m.l}px;top:${m.t}px;right:${m.r}px;bottom:${m.b}px` }); pageEl.append(g); }
   if (B) world.append(h('div', { class: 'trimline', style: `width:${app.doc.page.w}px;height:${app.doc.page.h}px` }), h('div', { class: 'bleedline', style: `left:${-B}px;top:${-B}px;width:${app.doc.page.w + 2 * B}px;height:${app.doc.page.h + 2 * B}px` }));
   for (const [k, list] of Object.entries(app.showGuides ? app.doc.guides : {})) for (const v of list) world.append(h('div', { class: 'guide ' + k, style: k === 'h' ? `top:${v}px` : `left:${v}px` }));

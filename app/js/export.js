@@ -8,6 +8,7 @@ import { listOf, merging, filled, nameOfRow } from './mailmerge.js';
 import { entries } from './words.js';
 import { single, booklet, several, PAPERS, LABELS } from './impose.js';
 import { edgeThings, intoBleed } from './bleed.js';
+import { inkMode, kitFor } from './inks.js';
 
 const desk = window.pressforgeDesktop, MOST = 3000;
 const last = { layout: 'single', marks: false, bleed: true, paper: null, per: 0, label: '', sides: 'both', back: false, same: true, each: false };
@@ -20,7 +21,7 @@ export function sketch(plan, { w, h: hh }, names = (i) => i + 1) {
 }
 export function exportDialog(first = 'pdf', print = false) {
   app.editor?.stop(); const doc = app.doc, inf = doc.page.infinite, master = !!app.masterId, P = doc.pages, list = !master && merging(doc) ? listOf(doc) : null, live = list ? entries(list) : [], areas = { all: () => null, sel: selectionArea, view: viewArea }, credits = creditText(), extra = h('div', { class: 'stack expstack' }), size = { w: doc.page.w, h: doc.page.h };
-  let kind = first, which = P.length > 1 ? 'all' : 'this', scale = 2, clear = false, area = null, areaKind = 'all', who = live.length ? 'all' : 'none'; const s = last; s.paper ??= homePaper();
+  let kind = first, which = P.length > 1 ? 'all' : 'this', scale = 2, clear = false, area = null, areaKind = 'all', who = live.length ? 'all' : 'none', cmyk = inkMode(), dark = doc.cmyk?.dark !== false, press = null; const s = last; s.paper ??= homePaper();
   const rows = () => (who === 'all' ? live : who === 'one' ? [app.entry ?? live[0]] : []), pick = () => (master ? [0] : which === 'all' ? P.map((_, i) => i) : [app.pageIdx]), fancy = () => kind === 'pdf' && !inf && !master;
   const bleed = () => (s.bleed && !inf ? doc.bleed ?? 0 : 0), total = () => pick().length * Math.max(1, rows().length);
   /** Where every page goes. Null means one page on each sheet, just as it is. */
@@ -43,6 +44,10 @@ export function exportDialog(first = 'pdf', print = false) {
     if (book || many || s.marks || bleed()) out.push(sketch(p, size, (i) => (rows().length > 1 ? Math.floor(i / m) + 1 : pick()[i] + 1)));
     out.push(h('p', { class: 'note' }, [`${total()} ${total() === 1 ? 'page' : 'pages'} on ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'}${p.duplex ? ', printed on both sides' : ''}.`, p.k < 0.995 && `Pages come out at ${Math.round(p.k * 100)}% of their size.`, many && p.per > 1 && `Up to ${p.per} on each.`, p.duplex && `Choose printing on both sides, flipped on the ${p.duplex === 'shortEdge' ? 'short' : 'long'} edge.`, book && s.sides === 'both' && 'Then fold the stack in the middle.', book && s.sides !== 'both' && 'Print the outsides first, turn the paper over and print the insides.'].filter(Boolean).join(' '))); return out;
   }
+  function inks() {
+    if (cmyk && !press) { press = {}; kitFor(doc).then((k) => { press = k; draw(); }); }
+    return [pickOne('Colours', cmyk ? 1 : 0, [[0, 'RGB, for screens and home printers'], [1, 'CMYK, for a printing company']], (v) => { cmyk = v === '1'; }), cmyk && tick('Dark text in black ink only, so it stays crisp', dark, (v) => { dark = v; }), cmyk && press?.name !== undefined && h('p', { class: 'note' + (press.missing ? ' warn' : '') }, press.missing ? 'The press profile of this design is not on this computer, so the standard one is used. Load it again under Design.' : press.name ? `Colours are made for "${press.name}".` : 'There is no press profile on this computer, so a simple formula is used. Load one from your printing company under Design.')];
+  }
   const draw = () => {
     const a = area ?? exportArea(page()), B = bleed(), top = extra.parentElement?.scrollTop ?? 0; extra.replaceChildren(...[
       list && live.length > 0 && pickOne('Mail merge', who, [['all', `Every entry (${live.length})`], ['one', `Only ${nameOfRow(list, app.entry ?? live[0])}`], ['none', 'Leave the fields as they are']], (v) => { who = v; }),
@@ -51,6 +56,7 @@ export function exportDialog(first = 'pdf', print = false) {
       kind === 'png' && pickOne('Sharpness', scale, [[1, 'Screen'], [2, 'Sharp'], [4.1667, 'Print (300 dpi)']].map(([v, t]) => [v, `${t}: ${Math.round((a.w + 2 * B) * v)} \u00d7 ${Math.round((a.h + 2 * B) * v)} px`]), (v) => { scale = +v; }),
       ...(fancy() ? printing() : []), kind === 'pdf' && desk && !print && who === 'all' && live.length > 1 && s.layout !== 'many' && tick('A separate PDF for each entry, in a ZIP', s.each, (v) => { s.each = v; }),
       (kind === 'png' || kind === 'svg') && tick('Transparent background', clear, (v) => { clear = v; }), kind === 'png' && !inf && doc.bleed > 0 && tick(`Include the bleed (${round(doc.bleed)} ${app.unit.n})`, s.bleed, (v) => { s.bleed = v; }),
+      ...(kind === 'pdf' && desk && !print ? inks() : []), print && cmyk && h('p', { class: 'note' }, 'Your own printer turns the colours into its inks by itself. Use a CMYK PDF for a printing company.'),
       h('p', { class: 'note' }, { pdf: desk ? 'Text and shapes stay sharp at any size.' : 'Your browser\'s print window opens. Choose "Save as PDF" or a printer.', png: 'A picture for screens, chats and websites.', svg: 'A vector picture for browsers. Other drawing programs may not show the text.', pptx: 'Opens in PowerPoint and LibreOffice for more editing. Some effects are simplified.' }[kind])].filter(Boolean)); if (extra.parentElement) extra.parentElement.scrollTop = top;
   };
   const seg = h('div', { class: 'tabs' }, [['pdf', 'PDF'], ['png', 'PNG'], ['svg', 'SVG'], ['pptx', 'PowerPoint']].map(([k, t]) => h('button', { type: 'button', class: k === kind ? 'on' : '', onclick: (e) => { kind = k; for (const b of seg.children) b.classList.toggle('on', b === e.currentTarget); draw(); } }, t))); draw();
@@ -59,7 +65,7 @@ export function exportDialog(first = 'pdf', print = false) {
     const r = rows(), src = r.length ? filled(doc, r).doc : doc, per = P.length, want = new Set(pick()), pages = master ? [page()] : src.pages.filter((_, i) => want.has(i % per)), names = r.length > 1 ? pages.map((_, i) => { const n = Math.floor(i / want.size); return `${n + 1} ${nameOfRow(list, r[n])}${want.size > 1 ? ` page ${(i % want.size) + 1}` : ''}`; }) : null;
     const each = as === 'pdf' && s.each && r.length > 1 && s.layout !== 'many' && desk ? want.size : 0; let layout = as === 'pdf' || as === 'print' ? plan() : null;
     if (each && layout) { layout = s.layout === 'book' ? booklet(each, { ...size, bleed: bleed(), marks: s.marks, paper: s.paper === 'exact' ? null : s.paper, sides: s.sides, lastOnBack: s.back }) : single(each, { ...size, bleed: bleed(), marks: s.marks }); }
-    const ok = await exportAs(as, { doc: src, pages, scale, transparent: clear, area, layout, bleed: as === 'png' ? bleed() : 0, names, each }); if (total() > 60 && !ok) toast('Nothing was made.', 1200); return ok;
+    const ok = await exportAs(as, { doc: src, pages, scale, transparent: clear, area, layout, bleed: as === 'png' ? bleed() : 0, names, each, cmyk: as === 'pdf' && cmyk ? { dark } : null }); if (total() > 60 && !ok) toast('Nothing was made.', 1200); return ok;
   }, tryIt = (as) => async () => { try { if (as === 'print' && !desk) as = 'pdf'; if ((await run(as)) && as !== 'print' && (as !== 'pdf' || desk)) toast('Exported.'); } catch (e) { console.error(e); toast(String(e.message).replace(/^Error invoking remote method '[\w-]+': (Error: )?/, ''), 8000); return false; } };
   const save = { label: 'Export', primary: !print, run: () => tryIt(kind)() }, paper = (desk || print) && { label: 'Print\u2026', primary: print, run: () => { if (kind !== 'pdf') { kind = 'pdf'; } return tryIt('print')(); } };
   return modal(print ? 'Print' : 'Export', [!print && seg, extra, credits.length > 0 && h('p', { class: 'note' }, `This design uses ${credits.length} online picture${credits.length > 1 ? 's' : ''}. See Media, Picture credits, for the names to mention.`), !inf && !print && h('p', { class: 'note' }, 'For Microsoft Publisher, open the menu and choose Save as .pub.')].filter(Boolean), [...(print ? [paper, { ...save, label: 'Save as PDF', primary: false }] : [save, paper]), { label: 'Cancel' }].filter(Boolean), 'expdlg');

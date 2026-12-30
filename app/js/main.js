@@ -26,7 +26,7 @@ import { listOf } from './mailmerge.js';
 import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
 import { openBytes, openDialog, save, makePub, saveBytes, autosave, watchAutosave, packDoc, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
@@ -52,7 +52,7 @@ function mayLeave() { if (!app.dirty || !app.doc) return true; return new Promis
 const savePub = tryIt(async () => {
   app.editor?.stop(); const { bytes, saved, lost } = await makePub(), idle = idleMedia(), name = app.doc.title.replace(/[\\/:*?"<>|]+/g, ' ') + (app.original ? ' (edited).pub' : '.pub'), go = async () => { if (await saveBytes(bytes, name, 'application/x-mspublisher', 'pub')) toast(app.original ? 'Saved a .pub copy. Your original file was not changed.' : 'Saved as .pub.'); };
   if (idle) lost.push(`Media gallery: ${idle} picture${idle > 1 ? 's' : ''} not on any page`);
-  if (listOf()) lost.push('Mail merge: the list. Fields stay in the text as you see them'); if (app.doc.bleed) lost.push('Bleed: its size. Things that reach over the page edge stay as they are');
+  if (listOf()) lost.push('Mail merge: the list. Fields stay in the text as you see them'); if (app.doc.cmyk) lost.push('CMYK: the exact inks. Publisher gets the matching screen colours'); if (app.doc.bleed) lost.push('Bleed: its size. Things that reach over the page edge stay as they are');
   const carried = fontsIn(app.doc).filter((f) => keptFonts().includes(f)); if (carried.length) lost.push(`Fonts not installed in Windows: ${carried.join(', ')}. Publisher shows another font instead`);
   modal('Save as .pub', [h('p', {}, (app.original ? 'PressForge writes your changes into a copy of the original Publisher file.' : 'PressForge writes this design as a Publisher file.') + ' It has been read back and checked by PressForge, but not opened in Microsoft Publisher.'), saved.length ? h('p', {}, h('b', {}, 'Will be saved: '), saved.join(', ') + '.') : h('p', {}, 'Nothing has changed.'), lost.length > 0 && [h('p', {}, h('b', {}, `Will not be in the .pub (${lost.length}):`)), h('ul', {}, lost.slice(0, 40).map((l) => h('li', {}, l)), lost.length > 40 && h('li', {}, `and ${lost.length - 40} more`)), h('p', { class: 'note' }, 'Save as .pforge to keep everything.')]].flat(), [{ label: 'Save .pub', primary: true, run: go }, ...(lost.length ? [{ label: 'Save as .pforge', run: () => doSave(true) }] : []), { label: 'Cancel' }]);
 });

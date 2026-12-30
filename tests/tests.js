@@ -10,6 +10,7 @@ import { SHAPE_TYPES } from '../app/js/pub/shapes-data.js';
 import pubWrite from './pub-write-tests.js';
 import pptTests from './ppt-tests.js';
 import printTests from './print-tests.js';
+import cmykTests from './cmyk-tests.js';
 import recolourTests from './recolour-tests.js';
 import workTests from './work-tests.js';
 import { renderPage, splitAt } from '../app/js/render.js';
@@ -144,6 +145,7 @@ T('Into a group and out again changes nothing', () => {
 pptTests(T, { load, eq, ok });
 printTests(T, { eq, ok });
 recolourTests(T, { eq, ok });
+cmykTests(T, { eq, ok });
 workTests(T, { eq, ok });
 const extra = await import('./app-tests.js').then((m) => m.default, () => null); if (extra) extra(T, { load, eq, ok, texts, slim });
 T('.pub: turned and mirrored shapes, points outside the box, very detailed outlines', async () => {

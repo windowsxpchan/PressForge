@@ -3,6 +3,7 @@ import { keeping } from './relate.js';
 import { app, emit, commit, page, find, framesOf } from './state.js';
 import { renderParas, partOf, cutPara, textHeight, holesFor, addHoles } from './render.js';
 import { clone } from './model.js';
+import { proof } from './inks.js';
 
 const lenOf = (p) => p.runs.reduce((n, r) => n + r.t.length, 0);
 const styleKey = ({ t, ...s }) => JSON.stringify(s);
@@ -33,7 +34,7 @@ export class TextEditor {
   }
   draw(sel) {
     this.host.textContent = ''; if (this.cell === null) { const i = this.o.inset; addHoles(this.host, holesFor(app.doc, this.o), this.o.w - i[0] - i[2], this.o.h - i[1] - i[3]); }
-    renderParas(this.paras, this.host, { edit: true }); if (sel) this.setRange(sel);
+    proof(() => renderParas(this.paras, this.host, { edit: true })); if (sel) this.setRange(sel);
   }
   divs() { return [...this.host.children].filter((d) => !d.dataset.skip); }
   pos(node, off) {

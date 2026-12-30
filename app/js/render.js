@@ -4,9 +4,12 @@ import { warped, fitted, artLayers } from './wordart.js';
 import { tableLines, framesOf, clone, allPages, bounds } from './model.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-let ids = 0;
-const S = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, v); parent?.append(e); return e; };
-const css = (e, o) => { for (const [k, v] of Object.entries(o)) if (v !== null && v !== undefined && v !== '') e.style.setProperty(k, v); return e; };
+let ids = 0, see = null;
+/** Draws with every colour changed by `by`, which gets and gives "#rrggbb". */
+export function through(by, draw) { const was = see; see = by; try { return draw(); } finally { see = was; } }
+const tint = (v) => (typeof v === 'string' ? v.replace(/(?<!url\(["']?)#([0-9a-f]{6})([0-9a-f]{2})?(?![0-9a-z_-])/gi, (_, c, a = '') => see('#' + c.toLowerCase()) + a) : v);
+const S = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, see && /color|fill|stroke|style|filter/.test(k) ? tint(v) : v); parent?.append(e); return e; };
+const css = (e, o) => { for (const [k, v] of Object.entries(o)) if (v !== null && v !== undefined && v !== '') e.style.setProperty(k, see && /color|background|stroke|shadow|filter|border/.test(k) ? tint(v) : v); return e; };
 const rgba = (hex, a = 1) => (a >= 1 ? hex : hex + Math.round(Math.max(0, a) * 255).toString(16).padStart(2, '0'));
 
 // ---- text ------------------------------------------------------------------------------------

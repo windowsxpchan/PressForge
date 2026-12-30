@@ -22,11 +22,13 @@ const MEDIA = 'application/vnd.pressforge';
 const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 100) || 'design';
 
 // ---- .pforge: a ZIP with JSON, pictures, revisions and (if any) the original .pub --------------
+/** Only the mixes that something in the design still uses. */
+const usedInks = (doc) => { const s = JSON.stringify([doc.pages, doc.masters, doc.stories, doc.palette]).toLowerCase(); return Object.fromEntries(Object.entries(doc.inks).filter(([k]) => s.includes(k))); };
 export async function packDoc(doc = app.doc, original = app.original, extra = {}) {
   const files = { mimetype: MEDIA }, images = {}, used = JSON.stringify([doc, doc.revisions.map((r) => r.data)], (k, v) => (k === 'images' ? undefined : v));
   for (const [id, im] of Object.entries(doc.images)) { if (!(im.media && !im.gone) && !used.includes('"' + id + '"') && !used.includes('\\"' + id + '\\"')) continue; const { data, ...meta } = im, path = `media/${id}.${EXT[im.mime] ?? 'bin'}`; images[id] = { ...meta, path }; files[path] = data; }
   const fonts = fontsIn(doc).flatMap((f, i) => filesOf(f).map((x) => { const path = `fonts/${i}-${x.weight}${x.italic ? 'i' : ''}.ttf`; files[path] = x.data; return { family: f, weight: x.weight, italic: x.italic, path }; }));
-  files['document.json'] = JSON.stringify({ ...doc, ...extra, ...(fonts.length && { fonts }), images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc) }, null, 1);
+  files['document.json'] = JSON.stringify({ ...doc, ...extra, ...(fonts.length && { fonts }), images, revisions: doc.revisions.map(({ data, ...r }) => r), stories: tidyStories(doc), ...(doc.inks && { inks: usedInks(doc) }) }, null, 1);
   for (const r of doc.revisions) files[`revisions/${r.id}.json`] = r.data;
   if (original) files['original.pub'] = original;
   return zip(files, true);
@@ -158,9 +160,12 @@ export async function printPages(pages, opts) {
   f.contentWindow.onafterprint = () => setTimeout(() => f.remove(), 500); f.contentWindow.focus(); f.contentWindow.print(); return f;
 }
 /** names: what to call the picture of each page. each: write a separate PDF for every so many pages. */
-export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null, layout = null, bleed = 0, names = null, each = 0 } = {}) {
+export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null, layout = null, bleed = 0, names = null, each = 0, cmyk = null } = {}) {
   app.editor?.stop(); const name = safeName(app.doc.title), many = pages.length > 1, opts = { doc, area, layout }, zipped = async (files) => saveBytes(await zip(files), name + '.zip', 'application/zip', 'zip');
-  if (kind === 'pdf' && each && desk) { const files = {}, n = pages.length / each; for (let i = 0; i < n; i++) { if (n > 5 && i % 5 === 0) toast(`Making PDF ${i + 1} of ${n}\u2026`, 60000); files[safeName(names?.[i * each]?.replace(/ page 1$/, '') ?? `${name}-${i + 1}`) + '.pdf'] = new Uint8Array(await desk.pdfBytes(await printJob(pages.slice(i * each, (i + 1) * each), opts))); } return zipped(files); }
+  /** A finished PDF, its colours turned into inks where that is asked for. */
+  const inked = async (job) => { const b = await desk.pdfBytes(job); if (!cmyk) return b; const [{ inkPdf }, { kitFor }] = await Promise.all([import('./inkpdf.js'), import('./inks.js')]), r = await inkPdf(new Uint8Array(b), { kit: await kitFor(doc), inks: doc.inks, dark: cmyk.dark !== false }); if (r.left) toast(`${r.left === 1 ? 'One picture or fill' : `${r.left} pictures or fills`} could not be turned into inks and kept screen colours.`, 9000); return r.bytes; };
+  if (kind === 'pdf' && each && desk) { const files = {}, n = pages.length / each; for (let i = 0; i < n; i++) { if (n > 5 && i % 5 === 0) toast(`Making PDF ${i + 1} of ${n}\u2026`, 60000); files[safeName(names?.[i * each]?.replace(/ page 1$/, '') ?? `${name}-${i + 1}`) + '.pdf'] = new Uint8Array(await inked(await printJob(pages.slice(i * each, (i + 1) * each), opts))); } return zipped(files); }
+  if (kind === 'pdf' && cmyk && desk) { toast('Turning the colours into inks\u2026', 60000); const b = await inked(await printJob(pages, opts)); document.querySelectorAll('.toast').forEach((t) => t.remove()); return saveBytes(b, name + '.pdf', 'application/pdf', 'pdf'); }
   if (kind === 'pdf' || kind === 'print') return !desk ? printPages(pages, opts) : desk[kind]({ name: name + ".pdf", ...(await printJob(pages, opts)) });
   if (kind === 'pptx') return saveBytes(await exportPptx(doc === app.doc ? doc : { ...doc, pages }, (p) => area ?? exportArea(p, doc)), name + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx');
   const span = (p) => { const a = area ?? exportArea(p, doc); return bleed ? { x: a.x - bleed, y: a.y - bleed, w: a.w + 2 * bleed, h: a.h + 2 * bleed } : a; }, make = async (p) => (kind === 'png' ? pagePng(p, { doc, scale, transparent, area: span(p), bleed }) : new TextEncoder().encode(await pageSvg(p, { doc, transparent, area: span(p), bleed }))), type = kind === 'png' ? 'image/png' : 'image/svg+xml';

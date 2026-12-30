@@ -65,7 +65,7 @@ export class Pdf {
     }
     for (const v of f.at.values()) { const L = v?.dict?.get('Length'), n = L instanceof Ref ? f.at.get(L.r) : null; if (typeof n === 'number' && n < v.raw.length && v.raw.length - n < 4) v.raw = v.raw.subarray(0, n); }
     for (let i = find(b, 'trailer', 0); i >= 0; i = find(b, 'trailer', i + 7)) try { const d = new Lexer(b, i + 7).next(); if (d instanceof Map) tails.push([i, d]); } catch { /* not a real one */ }
-    const tail = new Map(tails.sort((a, z) => a[0] - z[0]).flatMap(([, d]) => [...d])); if (tail.has('Encrypt')) await f.unlock(tail, place, password);
+    const tail = new Map(tails.sort((a, z) => a[0] - z[0]).flatMap(([, d]) => [...d])); f.tail = tail; if (tail.has('Encrypt')) await f.unlock(tail, place, password);
     for (const s of packed) { try { const u = await f.data(s), n = f.get(s.dict, 'N'), first = f.get(s.dict, 'First'), lx = new Lexer(u); const l = []; for (let i = 0; i < n; i++) l.push([lx.next(), lx.next()]); for (const [num, off] of l) if ((place.get(num)?.[0] ?? -1) < place.get(s.num)[0]) { f.at.set(num, new Lexer(u, first + off).next()); place.set(num, [place.get(s.num)[0], 0]); } } catch { /* the rest may still be fine */ } }
     const root = f.is(tail.get('Root')); f.root = root instanceof Map && root.has('Pages') ? root : [...f.at.values()].filter((v) => v instanceof Map && v.get('Type')?.n === 'Catalog').at(-1); return f;
   }
@@ -117,7 +117,7 @@ const gam = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) **
 const lab = (L, a, b) => { const m = (L + 16) / 116, X = 0.9642 * inv(m + a / 500), Y = inv(m), Z = 0.8249 * inv(m - b / 200); return [3.1339 * X - 1.6169 * Y - 0.4906 * Z, -0.9785 * X + 1.9160 * Y + 0.0333 * Z, 0.0720 * X - 0.2290 * Y + 1.4057 * Z].map(gam); };
 /** A colour space: how many numbers it takes and how they become red, green and blue (0 to 255). */
 export async function space(pdf, v, res, depth = 0) {
-  v = pdf.is(v); const G = { n: 1, first: [0], rgb: (g) => [g * 255, g * 255, g * 255] }, RGB = { n: 3, first: [0, 0, 0], rgb: (r, g, b) => [r * 255, g * 255, b * 255] }, K = { n: 4, first: [0, 0, 0, 1], rgb: cmyk }, by = { 1: G, 3: RGB, 4: K }; if (depth > 6) return G;
+  v = pdf.is(v); const G = { n: 1, first: [0], rgb: (g) => [g * 255, g * 255, g * 255] }, RGB = { n: 3, first: [0, 0, 0], rgb: (r, g, b) => [r * 255, g * 255, b * 255] }, K = { n: 4, first: [0, 0, 0, 1], rgb: (...v) => Object.assign(cmyk(...v), { ink: v }) }, by = { 1: G, 3: RGB, 4: K }; if (depth > 6) return G;
   const n = v instanceof Name ? v.n : pdf.is(v?.[0])?.n;
   if (v instanceof Name) { if (/^(DeviceGray|G|CalGray)$/.test(n)) return G; if (/^(DeviceRGB|RGB|CalRGB)$/.test(n)) return RGB; if (/^(DeviceCMYK|CMYK)$/.test(n)) return K; if (n === 'Pattern') return { pattern: true, n: 0, first: [], rgb: () => [128, 128, 128] }; const own = pdf.get(pdf.get(res, 'ColorSpace'), n); return own ? space(pdf, own, res, depth + 1) : G; }
   if (n === 'ICCBased') return by[pdf.get(v[1], 'N')] ?? RGB; if (n === 'CalRGB') return RGB; if (n === 'CalGray') return G; if (n === 'Pattern') return { pattern: true, base: v[1] && (await space(pdf, v[1], res, depth + 1)), n: 0, first: [], rgb: () => [128, 128, 128] };

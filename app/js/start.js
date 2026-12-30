@@ -3,6 +3,7 @@ import { app, openDoc, emit } from './state.js';
 import { h, modal, toast, ago, num, icon } from './dom.js';
 import { SIZES, UNITS, newDoc } from './model.js';
 import { openDialog, openRecent, recents, forget } from './files.js';
+import { forPrint } from './inks.js';
 import { setUnit, gallery, professions, templateDoc, thumb, show as showPanel } from './panels.js';
 import { TEMPLATES, GROUPS, TOTAL, inGroup } from './templates.js';
 import { WORK, WORK_TOTAL, isWork } from './template-work.js';
@@ -35,7 +36,7 @@ const paper = (w, hh, inf, big = 74) => { const k = big / Math.max(w, hh); retur
 
 /** `at` opens a page of it: 'home', 'sizes', 'cloud', or the name of a kind of template. */
 export async function startScreen(first = false, at = 'home') {
-  let d, n = 0; const stops = [], go = (o, e) => { burst(e); openDoc(newDoc(o)); d.close(); }, use = (t, e) => { burst(e); openDoc(templateDoc(t)); d.close(); };
+  let d, n = 0; const stops = [], go = (o, e) => { burst(e); openDoc(forPrint(newDoc(o))); d.close(); }, use = (t, e) => { burst(e); openDoc(forPrint(templateDoc(t))); d.close(); };
   const card = (t, w, hh, sub, o = {}) => h('button', { type: 'button', class: 'size', style: `--i:${n % 12}`, 'data-c': String(n++ % 5), onclick: (e) => go({ w, h: hh, title: t === 'Infinite canvas' ? 'Untitled canvas' : 'Untitled design', ...o }, e) }, h('span', { class: 'pbox' }, paper(w, hh, o.infinite)), h('b', {}, t), h('small', {}, sub)), endless = () => card('Infinite canvas', 595, 420, 'No edges, any direction', { infinite: true });
   const pickFile = async () => { try { if (await openDialog()) d.close(); } catch (e) { toast(e.message, 7000); } };
 

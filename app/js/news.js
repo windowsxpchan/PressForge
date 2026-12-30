@@ -5,9 +5,10 @@ import { slider } from './lively.js';
 import { WORK } from './template-work.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.13';
+export const EDITION = '0.14';
 const KEY = 'pf-news';
 const CARDS = [
+  ['print', 'Work in CMYK', 'Mix colours as inks, see them the way they print, and export a CMYK PDF for your printing company.', 'Set the colour mode', { panel: 'design' }],
   ['idcard', `Designs for ${WORK.length} professions`, '1,000 for each, from dentists and lawyers to cleaners and magicians, with fitting words in place.', 'Find yours', { page: 'work' }],
   ['heart', 'Keep your favourites', 'Press the heart on any template and it waits for you on this screen.', 'Browse templates', { page: 'Flyers' }],
   ['palette', 'Recolour clipart', 'Swap the colours of a clipart picture for your own, one by one or all at once.', 'Find some clipart', { panel: 'clipart' }],

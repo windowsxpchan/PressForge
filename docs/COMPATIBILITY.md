@@ -1,6 +1,6 @@
 # What works with .pub files
 
-Also on this page: [printing](#printing), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
+Also on this page: [printing](#printing), [CMYK](#cmyk), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
 
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
@@ -69,6 +69,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - outlines with more than 65,535 points lose their finest detail
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
 - the mail merge list (the fields stay in the text as written) and the size of the bleed
+- exact CMYK inks. Publisher gets the matching screen colours
 - slide changes, animations, timing and notes of a slideshow. The slides themselves are saved as pages
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
 
@@ -97,8 +98,26 @@ Bleed is set in the Design panel. Plain rectangles and pictures that stop at the
 What is limited:
 
 - The PDFs were checked by reading them back and looking at them. The **Print** button has not been tried on real paper yet, so make a test print first, above all for printing on both sides.
-- Colours are screen colours (RGB). CMYK and spot colours are missing, so a printing company has to convert them.
+- PDFs use screen colours (RGB) unless you choose CMYK. See below.
 - Without the PressForge program, inside another web page, your browser's own print window decides about paper size and both sides.
+
+## CMYK
+
+Choose **Print (CMYK)** under Design, Colour mode. Settings, Canvas has a switch that starts every new design this way.
+
+- **Mixing.** The colour window gets a slider for each ink, and warns above 300% ink in total. The mix you set is written into the PDF exactly as it is.
+- **Seeing it.** The canvas shows roughly how the colours will print. How close that is depends on your screen, so it does not replace a proof from the printing company. You can switch it off.
+- **Press profile.** Colours and pictures without a mix of their own are converted with an ICC profile. Windows brings one for American web presses (SWOP), which is the standard here. If Adobe programs are installed, their profiles are in the list too. Printing companies in Europe often want a FOGRA profile: load the `.icc` or `.icm` file they give you. The profile stays on your computer and goes into the PDF, but not into the `.pforge` file.
+- **The PDF.** Shapes, text, gradients and pictures are all written as inks. Greys use black ink only, and so does dark text unless you switch that off. Colours beyond what inks can do, such as neon green, come out duller.
+
+What is limited:
+
+- The PDFs were checked by reading them back and comparing them on screen, not in a print shop. They are not certified as PDF/X, so ask for a proof before a large print run.
+- Transparency stays in the file and is not flattened. Overprint and trapping are left to the printing company.
+- The **Print** button sends screen colours, because printer drivers expect them. PNG, SVG and PowerPoint use screen colours too.
+- There are no spot colours, such as Pantone.
+- Things copied into another design keep their screen colour, but not their exact mix.
+- CMYK PDFs need the PressForge program and cannot be made inside another web page.
 
 ## Mail merge
 
@@ -116,7 +135,7 @@ It looks through all pages, master pages, table cells, WordArt and notes, and th
 
 ## Not in PressForge yet
 
-CMYK or spot colours, pictures from a mail merge list, and wildcards in a search.
+Spot colours, pictures from a mail merge list, and wildcards in a search.
 
 ## Slideshows
 
@@ -189,7 +208,7 @@ What is different:
 - all pages get the size of the largest artboard
 - complicated masks and repeating patterns become pictures
 - blend modes, see-through masks and gradient meshes are left out. PressForge says so when it opens such a file
-- printing inks (CMYK and spot colours) become screen colours, so shades can differ a little
+- a file made mostly with CMYK opens in CMYK mode and keeps the exact inks of its shapes and text. CMYK pictures and spot colours become screen colours, so shades can differ a little
 - Illustrator's own live effects, symbols and brushes arrive as plain shapes
 
 What does not open: files saved without "Create PDF Compatible File", files from before Illustrator 9, and files locked with a certificate. PressForge explains why. For a file with a password, it asks you to type it.

@@ -1,4 +1,5 @@
 /* Turns the pages of a PDF or a modern .ai file into a design with real shapes, text and pictures. SPDX-License-Identifier: AGPL-3.0-only */
+import { keepInk } from '../icc.js';
 import { newDoc, newPage, newShape, newText, para, run, uid, group, union, bounds } from '../model.js';
 import { Pdf, Lexer, Name, Ref, Op, END, text as latin, space, fn, css } from './pdf.js';
 import { boxOf, custom } from '../curves.js';
@@ -49,7 +50,9 @@ class Page {
   over(b) { return this.lines.some((l) => meet(b, { x: Math.min(l.x, l.end[0]) - l.px * 0.2, y: Math.min(l.y, l.end[1]) - l.px, w: Math.abs(l.end[0] - l.x) + l.px * 0.4, h: Math.abs(l.end[1] - l.y) + l.px * 1.3 })); }
   async push(o) { const thin = this.flow && o.type === 'shape' && !o.rot && Math.min(o.h, 99) + (o.fill ? 0 : o.line?.w ?? 0) < 3 && o.w > 2; if (thin) { await this.flushRaster(); this.put(o); this.out.at(-1).thin = { y: o.y + o.h / 2, h: o.h + (o.fill ? 0 : o.line?.w ?? 0), x: o.x, e: o.x + o.w }; return; } if (!this.flow || this.over(o)) await this.flushText(); await this.flushRaster(); this.put(o); }
   put(o) { const l = this.layers.filter((x) => x.name).at(-1); this.out.push({ o, layer: l ?? null }); if (++this.count > 30000) throw new Error('This drawing has too many parts for PressForge.'); }
-  color(stroke) { const g = this.g, s = stroke ? g.ss : g.fs, c = stroke ? g.sc : g.fc; return css((s ?? { rgb: (v) => [v * 255, v * 255, v * 255] }).rgb(...c)); }
+  color(stroke) { const g = this.g, s = stroke ? g.ss : g.fs, c = stroke ? g.sc : g.fc; return this.inked((s ?? { rgb: (v) => [v * 255, v * 255, v * 255] }).rgb(...c)); }
+  /** The screen colour for a colour of the file. Inks are written down, so they come out of an export unchanged. */
+  inked(c) { const h = css(c), t = (this.doc.tally ??= { ink: 0, light: 0 }); if (c.ink) { t.ink++; return keepInk((this.doc.inks ??= {}), h, c.ink.map((v) => Math.min(1, Math.max(0, v)) * 100)); } if (new Set([1, 3, 5].map((i) => h.slice(i, i + 2))).size > 1) t.light++; return h; }
   // -- clipping --
   /** What is left of a box after clipping: null for nothing, or the clips that still matter. */
   cuts(b) { const l = []; for (const c of this.g.clips) { if (!meet({ x: c.box.x - 0.01, y: c.box.y - 0.01, w: c.box.w + 0.02, h: c.box.h + 0.02 }, { x: b.x - 0.01, y: b.y - 0.01, w: b.w + 0.02, h: b.h + 0.02 })) return null; if (c.rect && inside(c.box, b)) continue; l.push(c); } return l; }
@@ -91,7 +94,7 @@ class Page {
   }
   async shade(sh, m) {
     const P = this.pdf, type = P.get(sh, 'ShadingType'), cs = await space(P, P.get(sh, 'ColorSpace'), this.res); if (type !== 2 && type !== 3) { this.warn('mesh'); const f = P.get(sh, 'Background'); return f ? { flat: css(cs.rgb(...P.nums(f))) } : null; }
-    const c = P.nums(P.get(sh, 'Coords')), dom = P.nums(P.get(sh, 'Domain')) ?? [0, 1], ext = (P.get(sh, 'Extend') ?? [false, false]).map((v) => P.is(v)), f = await fn(P, P.get(sh, 'Function')), at = (t) => css(cs.rgb(...f(dom[0] + Math.min(1, Math.max(0, t)) * (dom[1] - dom[0])))), N = 24, table = Array.from({ length: N + 1 }, (_, i) => at(i / N));
+    const c = P.nums(P.get(sh, 'Coords')), dom = P.nums(P.get(sh, 'Domain')) ?? [0, 1], ext = (P.get(sh, 'Extend') ?? [false, false]).map((v) => P.is(v)), f = await fn(P, P.get(sh, 'Function')), at = (t) => this.inked(cs.rgb(...f(dom[0] + Math.min(1, Math.max(0, t)) * (dom[1] - dom[0])))), N = 24, table = Array.from({ length: N + 1 }, (_, i) => at(i / N));
     const draw = (x) => { x.transform(...m); const g = type === 2 ? x.createLinearGradient(...c) : x.createRadialGradient(c[0], c[1], c[2], c[3], c[4], c[5]); table.forEach((v, i) => g.addColorStop(i / N, v)); x.fillStyle = g; const i = new DOMMatrix(m).inverse(), q = [[-1e4, -1e4], [2e4, -1e4], [2e4, 2e4], [-1e4, 2e4]].map(([a, b]) => i.transformPoint({ x: a, y: b })); x.beginPath(); q.forEach((k) => x.lineTo(k.x, k.y)); x.closePath(); x.fill(); };
     const thin = (stops) => { const o = [stops[0]]; const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)); for (let i = 1; i < stops.length - 1; i++) { const a = o.at(-1), z = stops[i + 1], t = (stops[i].p - a.p) / (z.p - a.p || 1), A = rgb(a.color), Z = rgb(z.color), M = rgb(stops[i].color); if (M.some((v, k) => Math.abs(v - (A[k] + (Z[k] - A[k]) * t)) > 2)) o.push(stops[i]); } o.push(stops.at(-1)); return o; };
     const grad = (b, alpha = 1) => {
@@ -242,6 +245,7 @@ export async function importAi(pdf, title = 'Illustrator design', { flow = false
     // Illustrator's layers become named groups, so they are easy to find and switch off.
     const page = newPage(), names = new Set(pg.out.map((x) => x.layer)); if (names.size > 1 || pg.out.length > 40) for (let k = 0; k < pg.out.length;) { const l = pg.out[k].layer; let e = k; while (e < pg.out.length && pg.out[e].layer === l) e++; const part = pg.out.slice(k, e).map((x) => x.o); page.objects.push(l && part.length > 1 ? { ...group(part), name: l.name } : { ...part[0], ...(l && { name: l.name }) }, ...(l && part.length > 1 ? [] : part.slice(1))); k = e; } else page.objects = pg.out.map((x) => x.o); doc.pages.push(page);
   }
+  const { ink = 0, light = 0 } = doc.tally ?? {}; delete doc.tally; if (ink > light) { doc.cmyk = {}; (doc.warnings ??= []).push('This file is made for print, so it opens in CMYK mode with its own ink values.'); } else delete doc.inks;
   doc.warnings = [...(doc.warnings ?? []), ...[...said.keys()].filter((k) => k !== 'format' || !said.has('scan')).map((k) => SAY[k]), ...(fonts.size ? [`Similar fonts stand in for ${[...fonts].slice(0, 4).join(', ')}${fonts.size > 4 ? ` and ${fonts.size - 4} more` : ''}.`] : [])]; return { doc, stats: Object.fromEntries(said) };
 }
 Page.prototype.nothing = (u) => u.length < 4000 && /saved without PDF Content/i.test(latin(u));
