@@ -184,7 +184,7 @@ electron desktop\test.cjs show out\show
 | `desktop/` | The program window, file access, printing, updates, picture models and tests |
 | `docs/` | The website, its pictures and [what works](docs/COMPATIBILITY.md) |
 | `tests/` | File checks and sample files |
-| `tools/` | Build, setup program, icon and README pictures. `site.cjs` makes the pictures of the website. `get-ai.ps1` fetches the background remover, and the build runs it for you |
+| `tools/` | Build, setup program, icon and README pictures. `site.cjs` makes the pictures of the website, and `clips.cjs` films its clips in the real program. `get-ai.ps1` fetches the background remover, and the build runs it for you |
 
 ## Licence and credits
 

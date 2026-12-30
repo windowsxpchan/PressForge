@@ -23,6 +23,7 @@ export default (T, { eq, ok }) => {
   T('website: the page and its lists give the right counts', async () => {
     const at = (p) => new URL('../docs/' + p, import.meta.url), n = (v) => v.toLocaleString('en-US'), page = await fetch(at('index.html')).then((x) => x.text()), data = (await import(at('site/data.js').href)).default;
     for (const s of [`from ${n(TOTAL)} templates`, `each of ${WORK.length} professions`, `${inGroup('Slideshows').length} slideshow templates`]) ok(page.includes(s), `website without: ${s}`);
+    const clips = [...page.matchAll(/data-clip="(\w+)"/g)].map((m) => m[1]); ok(clips.length >= 10, 'clips'); await Promise.all(clips.flatMap((c) => ['mp4', 'webp'].map(async (e) => { let b = null; try { b = await fetch(at(`site/v/${c}.${e}`)).then((x) => x.arrayBuffer()); } catch { /* reported below */ } ok(b?.byteLength > 5000, `no clip ${c}.${e}`); })));
     eq(data.total, TOTAL); eq(data.work.map((w) => w[1]).join(), WORK.map((w) => w.group).sort((a, b) => a.localeCompare(b)).join());
   });
   T('professions: search finds them quickly', () => {

@@ -1,0 +1,81 @@
+/* What happens in each clip of the website. `set` prepares, `play` is filmed. SPDX-License-Identifier: AGPL-3.0-only */
+const WORK = 'const W=await I("template-work"),wk=(g,n)=>W.workList(g).find(t=>t.name===n+", "+g);';
+const LOGO = `const c=new OffscreenCanvas(900,900),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,900);g.fillStyle='#17324a';g.beginPath();g.arc(450,430,300,0,7);g.moveTo(698,430);g.arc(450,430,248,Math.PI*2,0,true);g.fill();g.beginPath();g.moveTo(450,660);g.bezierCurveTo(445,560,440,520,450,430);g.lineTo(468,430);g.bezierCurveTo(460,520,466,560,478,660);g.fill();for(const [x,y,r] of [[450,300,0],[350,410,-1],[560,410,1],[380,540,-1.3],[540,540,1.3]]){g.save();g.translate(x,y);g.rotate(r);g.beginPath();g.moveTo(0,80);g.bezierCurveTo(-75,30,-55,-50,0,-95);g.bezierCurveTo(55,-50,75,30,0,80);g.fill();g.restore()}const data=new Uint8Array(await (await c.convertToBlob()).arrayBuffer());`;
+const PLANT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="M50 100h100l-13 78q-1 8-9 8H72q-8 0-9-8z" fill="#c8553d"/><path d="M44 88h112v20H44z" fill="#8f3426"/><path d="M97 88V44h6v44z" fill="#3c7a4b"/><path d="M100 66Q66 66 62 32q36 0 38 34zM100 56q34-2 40-36-38 0-40 36z" fill="#58a868"/><circle cx="100" cy="140" r="16" fill="#f4d58d"/></svg>';
+const put = (i) => `const b=Uint8Array.from(atob(q[${i}]),c=>c.charCodeAt(0)),id=M.uid();app.doc.images[id]={mime:'image/png',data:b,w:768,h:768,name:'Picture'};st.page().objects.push({id:M.uid(),type:'image',rot:0,shape:1,fill:null,line:null,img:id,x:0,y:0,w:595.28,h:595.28});st.commit();`;
+const inDialog = (t) => `txt('dialog button',${JSON.stringify(t)})`, onBar = (t) => `txt('#ctx button',${JSON.stringify(t)})`, label = (t) => `$('[aria-label="${t}"]')`, bar = (box, t) => `$$('${box} label').find(l=>l.textContent.trim().startsWith('${t}')).querySelector('input')`;
+const onDialog = (w, dy = 0) => async (a) => { const p = await a.point("$('dialog[open]')"); return [p[0], p[1] + dy, w]; };
+
+exports.editor = { dpr: 1.15, size: [1440, 737], out: [1440, 737], cursor: 900, rate: 1.3e6, at: [980, 640],
+  set: (a) => a.js("const d=M.newDoc({w:595.28,h:841.89,title:'Summer party'});d.pages=[mk('Event flyer',d,595.28,841.89),mk('Price list',d,595.28,841.89),mk('Invitation',d,595.28,841.89)];st.openDoc(d);P.show('layers');C.fit()"),
+  async play(a) {
+    const [x, y] = await a.point('el(1)'); await a.drag('el(1)', [x - 118, y + 22], 1100); await a.wait(250);
+    await a.cam('el(1)', 1000, 1000, 40, 60); await a.click("$('#ctx .colorbtn')"); await a.wait(400); await a.click(`$$('.colorpop [aria-label="Colour #2563eb"]').at(-1)`); await a.wait(700); await a.key('Escape');
+    a.cam(null, 1440, 1100); await a.click("$$('#strip .pg')[1]"); await a.wait(1000); await a.click("$$('#strip .pg')[2]"); await a.wait(1000); await a.click("$$('#strip .pg')[0]"); await a.wait(700);
+  } };
+
+exports.wordart = { dpr: 1.2, size: [1360, 900], out: [1480, 760], cam: () => [680, 400, 1360], at: [860, 640],
+  set: (a) => a.js("const d=M.newDoc({w:842,h:480,title:'Opening day'});st.openDoc(d);P.show('text');C.fit();await new Promise(r=>setTimeout(r,300));$$('#side h3').filter(e=>/^WordArt/i.test(e.textContent))[1].scrollIntoView();await new Promise(r=>setTimeout(r,900))"),
+  async play(a) {
+    await a.click("$$('#side .combo.art').find(b=>/Gold$/.test(b.ariaLabel??b.title))"); a.cam("$('.wadlg')", 1230, 900, 0, -50); await a.wait(700); await a.js("$('.wadlg textarea').select()"); await a.type('Grand opening', 55); await a.wait(350);
+    for (const n of ['Rainbow', 'Lava']) { await a.click(`$$('.wadlg .styles button').find(b=>/ ${n}$/.test(b.ariaLabel??b.title))`); await a.wait(700); }
+    for (const n of [7, 1]) { await a.click(`$$('.wadlg .warps button')[${n}]`); await a.wait(650); }
+    await a.click(inDialog('Apply')); await a.cam(null, 1360, 900); await a.wait(400); a.still(); await a.wait(800);
+  } };
+
+exports.effects = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: () => [700, 420, 860], at: [760, 700],
+  set: (a) => a.js(`const d=M.newDoc({w:595.28,h:595.28,title:'Garden club'});st.openDoc(d);${put(1)}C.fit();st.select([st.page().objects[0].id])`),
+  async play(a) {
+    await a.click(onBar('Remove background')); await a.wait(900); await a.cut(async () => { await a.until("!!$('.cutstage')&&!$('.cutstage.busy')"); await a.cam("$('.cutdlg')", 800, 0, -80); }); await a.wait(700);
+    await a.click(inDialog('Blur')); await a.wait(800); await a.click(inDialog('Colour')); await a.wait(700); a.still(); await a.wait(200); await a.click(inDialog('Darken')); await a.wait(1100);
+  } };
+
+exports.create = { size: [1100, 840], out: [840, 816], cam: () => [440, 420, 820], at: [560, 640],
+  set: (a) => a.js("window.pressforgeDesktop={setTheme(){},create:{state:async()=>({fast:{ready:true,left:0,size:1.8e9},best:{ready:true,left:0,size:5.1e9}}),onProgress(){},stop(){},make:()=>new Promise(r=>{window.made=()=>r({data:Uint8Array.from(atob(q[0]),c=>c.charCodeAt(0))})})}};st.openDoc(M.newDoc({w:595.28,h:595.28,title:'Balloon day'}));P.show('create');C.fit();await new Promise(r=>setTimeout(r,300));txt('#side .chips button','Best quality').click()"),
+  async play(a) {
+    await a.click("$('#side textarea')"); await a.type('A hot air balloon over green hills at sunrise', 34); await a.wait(200); await a.click("txt('#side .chips button','Flat drawing')"); await a.wait(250); await a.click("$('.makebtn')"); await a.wait(1000);
+    await a.cut(async () => { await a.js("window.made();await new Promise(r=>setTimeout(r,500));$('#side').scrollTop=9999"); }); await a.wait(400); a.cam(null, 860, 1200, 130, 0); await a.click("$('#side .made button')"); await a.wait(1100); a.still(); await a.wait(400);
+  } };
+
+exports.present = { size: [1280, 657], out: [1480, 760], at: [700, 560],
+  set: (a) => a.js("Element.prototype.requestFullscreen=async()=>{};st.openDoc(P.templateDoc(by('Startup pitch, Aurora Sea')));app.pageIdx=0;const n=['Welcome everyone and thank them for coming.\\n\\nSay who you are in one sentence.','Tell the story of the farmer who throws away half a harvest.\\n\\nPause here, then show the number.','Keep this one short.\\n\\nAsk who has seen this at home.','Show how it works, step by step.'];app.doc.pages.forEach((p,i)=>{if(n[i])p.notes=n[i]});(await I('show')).present(0,{notes:true})"),
+  async play(a) {
+    for (let i = 0; i < 3; i++) { await a.click(label('Next (Space)')); await a.wait(i ? 1100 : 1400); }
+    await a.click("$$('#show button').find(b=>b.textContent==='A+')"); await a.wait(300); await a.click(); await a.wait(700); await a.move([620, 600]);
+  } };
+
+exports.trace = { size: [1280, 730], out: [1200, 684], at: [900, 620],
+  set: (a) => a.js(LOGO + "const d=M.newDoc({w:595.28,h:595.28,title:'Garden club logo'});st.openDoc(d);const id=M.uid();app.doc.images[id]={mime:'image/png',data,w:900,h:900,name:'Logo'};const o={id:M.uid(),type:'image',rot:0,shape:1,fill:null,line:null,img:id,x:60,y:60,w:475,h:475};st.page().objects.push(o);st.commit();P.show('media');C.fit();st.select([o.id])"),
+  async play(a) {
+    await a.click(onBar('Trace')); await a.wait(400); await a.cut(async () => { await a.until("!!$('.trpic path')&&!$('.trstage.working')"); await a.wait(300); }); await a.wait(500); await a.slide(bar('.trdlg', 'Smoothness'), 0.85, 700); await a.wait(500);
+    await a.click("$('.trdlg footer .primary')"); await a.wait(700); await a.click(onBar('Edit points')); a.cam("$('#world')", 820, 900, 60, -60); await a.wait(900);
+    const p = await a.js("const b=$('#stage').getBoundingClientRect();return $$('[data-n]').filter(e=>e.classList.contains('pt')).map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).filter(([x])=>x>b.x&&x<b.right).sort((a,b)=>a[1]-b[1])[0]");
+    if (!p) throw Error('no points'); await a.drag(p, [p[0] + 26, p[1] - 34], 900); await a.wait(1000);
+  } };
+
+exports.recolour = { dpr: 1, size: [1330, 760], out: [1200, 684], cam: onDialog(1330), at: [820, 520],
+  set: (a) => a.js(`const d=M.newDoc({w:500,h:500});st.openDoc(d);await C.insertImage(new TextEncoder().encode(${JSON.stringify(PLANT)}),'image/svg+xml',{name:'Plant'});C.fit();(await I('recolour')).recolourDialog(st.page().objects[0])`),
+  async play(a) {
+    await a.click(inDialog('Shuffle')); await a.wait(700); await a.click(inDialog('Design colours')); await a.wait(800); await a.click(inDialog('One colour')); await a.wait(700);
+    const hue = bar('.rctools', 'Shift'); await a.slide(hue, 0.8, 1100); await a.slide(hue, 0.25, 1100); await a.wait(700); await a.click(inDialog('Reset')); await a.wait(600);
+  } };
+
+exports.booklet = { size: [1100, 900], out: [840, 612], desk: true, cam: onDialog(760), at: [700, 700],
+  set: (a) => a.js(WORK + "const d=P.templateDoc(wk('Barbers','Flyer 2'));d.title='Barber programme';for(const n of ['Flyer 1','Flyer 4','Flyer 5'])d.pages.push(...T.buildPages(wk('Barbers',n),d,d.page.w,d.page.h));st.openDoc(d);C.fit();(await I('export')).exportDialog('pdf')"),
+  async play(a) {
+    const how = "$$('.expdlg select').find(x=>[...x.options].some(o=>o.value==='book'))"; await a.choose(how, 'book'); await a.wait(1300);
+    await a.click("$$('.expdlg .marks label').find(l=>l.textContent.includes('Crop marks'))"); await a.wait(1300); await a.choose(how, 'many'); await a.wait(1500);
+  } };
+
+exports.merge = { size: [1100, 800], out: [840, 612], cam: () => [640, 400, 960], at: [760, 660],
+  set: (a) => a.js("st.openDoc(M.newDoc({w:420,h:298,title:'Invitation'}));const X=await I('words');app.doc.merge=X.makeList('Guests.csv',X.parseCsv('First name,Last name,Town\\nAnna,Berg,Oslo\\nSam,Reed,Leeds\\nMaya,Stone,Bath\\nLeo,Park,York'));st.touched();C.insert(M.newText(app.doc,[M.para('Dear «First name»,',{size:34,b:true,color:'#14577a'}),M.para('you are invited to our summer open day in «Town».',{size:20})],{x:36,y:70,w:348,h:150},{auto:false}));st.select([]);P.show('merge');C.fit()"),
+  async play(a) {
+    await a.click("$('#side .check')"); await a.wait(400); for (let i = 0; i < 3; i++) { await a.click(label('Next entry')); await a.wait(600); if (!i) a.still(); await a.wait(350); }
+  } };
+
+exports.cmyk = { size: [1100, 800], out: [840, 612], cam: () => [520, 400, 960], at: [760, 700],
+  set: (a) => a.js(WORK + "st.openDoc(P.templateDoc(W.workList('Florists').find(t=>t.name.startsWith('Flyer 2'))));const N=await I('inks');N.setInkMode(true);P.show(null);C.fit();await new Promise(r=>setTimeout(r,500));const c=st.page().objects.find(o=>o.type==='shape'&&o.fill?.type==='solid'&&!/^#f|^#e/i.test(o.fill.color)).fill.color;st.select(st.page().objects.filter(o=>o.type==='shape'&&o.fill?.color===c).map(o=>o.id));Object.assign(app.view,{z:0.93,x:125,y:120});C.place()"),
+  async play(a) {
+    await a.click("$('#ctx .colorbtn')"); await a.wait(300); await a.cam([485, 330], 790, 1000); const ink = (n) => label(n + ', slider');
+    await a.slide(ink('Cyan'), 0.1, 800); await a.slide(ink('Magenta'), 0.75, 800); await a.slide(ink('Yellow'), 0.35, 700); await a.wait(900);
+  } };
