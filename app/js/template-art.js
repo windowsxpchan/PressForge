@@ -36,7 +36,19 @@ const RAW = [
   ['Lucky red', '', '#c4161c', '#fff3d2', '#ffd45c', '#ffffff', '#d93a35', 'serif', 'Gold', 'red gold'], ['Spooky', '', '#1a1426', '#fff1de', '#ff8a1f', '#a06bff', '#30254a', 'tall', 'Lava', 'black orange purple'], ['Clover', '', '#f3fbf0', '#123d22', '#24803f', '#e6b52e', '#d3efcf', 'classic', 'Two tone', 'green gold'], ['Spring meadow', '', '#f7fbef', '#2f3a1a', '#d9548a', '#f2c230', '#dfeecb', 'candara', 'Berry', 'pink green'],
   ['Pride', '', '#ffffff', '#26213f', '#e63946', '#2f80ed', '#fff0b8', 'heavy', 'Rainbow', 'rainbow'], ['Ivory lace', '', '#fffbf4', '#3d3327', '#a68a4e', '#d9c7a0', '#f3ead9', 'script', 'Gold', 'cream gold white'], ['Dusty rose', '', '#fbf1ef', '#4d2b30', '#b0626c', '#d9b08c', '#f1dad6', 'serif', 'Rose gold', 'pink'], ['Quiet grey', '', '#f5f5f3', '#33363d', '#5f6b7a', '#b3a58c', '#e4e5e4', 'book', 'Silver', 'grey'],
 ];
-export const THEMES = RAW.map(([name, mood, bg, ink, a, b, s, font, wa, words]) => ({ name, mood, bg, ink, a, b, s, hf: F[font][0], bf: F[font][1], wa, words, dark: lum(bg) < 0.2, at: on(bg, a, ink), bt: on(bg, b, a, ink), onA: on(a, bg, ink), onB: on(b, bg, ink), onS: on(s, ink), mute: contrast(bg, a) > 4.5 ? a : ink }));
+const asTheme = ([name, mood, bg, ink, a, b, s, font, wa, words]) => ({ name, mood, bg, ink, a, b, s, hf: F[font][0], bf: F[font][1], wa, words, dark: lum(bg) < 0.2, at: on(bg, a, ink), bt: on(bg, b, a, ink), onA: on(a, bg, ink), onB: on(b, bg, ink), onS: on(s, ink), mute: contrast(bg, a) > 4.5 ? a : ink });
+export const THEMES = RAW.map(asTheme);
+/** Calmer themes for shops, offices and trades. */
+export const WORK_THEMES = [
+  ['Harbour', 'c', '#ffffff', '#14263d', '#1d4e89', '#f2a541', '#e4ecf5', 'bold', 'Steel', 'navy blue orange'], ['Sea glass', 'c', '#f6fbfa', '#17363a', '#1c7c7d', '#f08a5d', '#d6ecea', 'tech', 'Ice', 'teal'], ['Brick', 'c', '#fbf7f4', '#2d1d18', '#a63d2f', '#e0a458', '#eedfd6', 'franklin', 'Copper', 'red brown'],
+  ['Ink and lime', 'cd', '#16202c', '#f4f7f2', '#b8e04a', '#6fa8dc', '#263445', 'bold', 'Pop', 'dark lime'], ['Cornflower', 'cf', '#f5f7ff', '#1c2350', '#4c63d2', '#ff9b71', '#dfe4fb', 'soft', 'Pop blue', 'blue violet'], ['Sand', 'ce', '#faf5ec', '#2f2a22', '#8a6d3b', '#3f6c7a', '#ece0c8', 'serif', 'Copper', 'beige gold'],
+  ['Forest office', 'ce', '#f7f8f3', '#1f2d24', '#2f5d46', '#d8973c', '#dfe7dc', 'book', 'Two tone', 'green'], ['Coral reef', 'cf', '#fff8f5', '#26343c', '#e4572e', '#17a2b8', '#fde0d5', 'soft', 'Punchline', 'coral orange'], ['Steel blue', 'c', '#f2f5f8', '#1b2733', '#33658a', '#f26419', '#d5e0ea', 'heavy', 'Steel', 'blue grey'],
+  ['Midnight', 'ced', '#0f1a2b', '#eef3fa', '#5bb8f0', '#f6c667', '#1e2d45', 'tech', 'Silver', 'navy dark'], ['Aubergine', 'ce', '#faf6fa', '#2c1a2e', '#6b2d5c', '#e8a87c', '#ebdce8', 'classic', 'Berry', 'purple'], ['Mint', 'cf', '#f3fcf8', '#143a30', '#13866a', '#ffb84c', '#cdeee2', 'candara', 'Ice', 'green mint'],
+  ['Espresso', 'ed', '#231a16', '#f7efe6', '#d9a066', '#8fb1a8', '#382b25', 'serif', 'Copper', 'brown dark'], ['Paper and red', 'c', '#fdfcfa', '#191919', '#c1272d', '#1e3d58', '#ececea', 'heavy', 'Letterpress', 'red black'], ['Glacier', 'ce', '#f4f9fc', '#10324a', '#2589bd', '#94c5cc', '#d9eaf3', 'candara', 'Sapphire', 'light blue'],
+  ['Petrol', 'cd', '#0b3c49', '#f1f7f7', '#ffb627', '#7cc6c3', '#175161', 'bold', 'Caption yellow', 'teal dark yellow'], ['Stone and teal', 'c', '#f3f2ee', '#22282a', '#0f6b6b', '#c97b4a', '#dedcd4', 'tech', 'Two tone', 'grey teal'], ['Rosewood', 'ce', '#fdf7f6', '#33191d', '#8c2f39', '#c9ada7', '#f0dcda', 'classic', 'Ruby', 'wine red'],
+  ['Sunrise', 'cf', '#fffaf0', '#33271a', '#f28f1c', '#2d728f', '#ffe6bd', 'bold', 'Sticker', 'orange blue'], ['Charcoal', 'cd', '#24272b', '#f5f5f4', '#4fc3a1', '#f4b860', '#363a40', 'franklin', 'Silver', 'black green'], ['Lilac office', 'ce', '#f9f8fe', '#242042', '#5a4fcf', '#f4a5ae', '#e3e0fa', 'soft', 'Dusk', 'purple'],
+  ['Heritage', 'ec', '#f8f4ea', '#1d2a3a', '#23395b', '#b08d57', '#e6dfcd', 'serif', 'Gold', 'navy gold'], ['Clean sky', 'cf', '#ffffff', '#123047', '#0a84c6', '#ffd166', '#dceffb', 'bold', 'Pop blue', 'sky blue yellow'], ['Olive press', 'ce', '#f8f7ee', '#2b2d1c', '#6b7030', '#c8553d', '#e5e6cd', 'book', 'Two tone', 'olive green'],
+].map(asTheme);
 
 /** Draws a small picture centred at cx, cy (fractions of the page) in two or three theme colours. */
 export function icon(k, name, cx, cy, size, c1, c2, c3 = c2) {
@@ -44,7 +56,7 @@ export function icon(k, name, cx, cy, size, c1, c2, c3 = c2) {
   (ICONS[name] ?? ICONS.star)(S, L, c1, c2, c3);
 }
 const petals = (S, n, c, r, w, h) => { for (let i = 0; i < n; i++) { const a = (i * 2 * Math.PI) / n; S(3, c, Math.sin(a) * r, -Math.cos(a) * r, w, h, { rot: (i * 360) / n }); } };
-const ICONS = {
+export const ICONS = {
   star: (S, L, a, b) => { S(12, a, 0, 0, 1, 1); S(12, b, 0, 0.02, 0.5, 0.5); }, heart: (S, L, a, b) => { S(74, a, 0, 0, 1, 0.95); S(74, b, 0, -0.04, 0.55, 0.5); }, sun: (S, L, a, b) => { S(183, a, 0, 0, 1, 1); S(3, b, 0, 0, 0.38, 0.38); },
   moon: (S, L, a, b) => { S(184, a, -0.1, 0, 0.45, 0.95); S(12, b, 0.25, -0.25, 0.26, 0.26); S(12, b, 0.32, 0.12, 0.16, 0.16); S(12, b, 0.1, 0.34, 0.12, 0.12); }, bolt: (S, L, a, b) => { S(3, b, 0, 0, 1, 1); S(73, a, 0, 0, 0.7, 0.7); },
   balloon: (S, L, a, b, c) => { [[-0.28, -0.12, a], [0.28, -0.16, b], [0, -0.26, c]].forEach(([x, y, q]) => { L(q, x * 0.6, 0.27, 0.015, 0.46, x * 40); S(3, q, x, y, 0.36, 0.44); }); },
@@ -84,4 +96,3 @@ const ICONS = {
   dove: (S, L, a, b) => { S(3, a, 0, 0.08, 0.62, 0.3, { rot: -12 }); S(3, a, 0.29, -0.06, 0.22, 0.2); S(5, b, 0.43, -0.05, 0.08, 0.12, { rot: 90 }); S(3, a, -0.08, -0.16, 0.2, 0.5, { rot: -28 }); S(3, a, 0.07, -0.18, 0.18, 0.44, { rot: -8 }); S(5, a, -0.36, 0.17, 0.2, 0.26, { rot: 70 }); },
   plus: (S, L, a, b) => { S(3, b, 0, 0, 1, 1); S(11, a, 0, 0, 0.58, 0.58); }, screen: (S, L, a, b) => { S(2, a, 0, -0.1, 1, 0.64); L(b, 0, -0.1, 0.88, 0.5); L(a, 0, 0.29, 0.14, 0.16); L(a, 0, 0.38, 0.46, 0.06); }, bike: (S, L, a, b) => { [-0.29, 0.29].forEach((x) => S(23, a, x, 0.14, 0.44, 0.44, { adj: [2200] })); L(b, -0.15, 0, 0.045, 0.34, 28); L(b, 0.18, -0.02, 0.045, 0.4, -32); L(b, 0.04, -0.13, 0.34, 0.045); L(b, 0, 0.14, 0.3, 0.045); L(a, -0.09, -0.2, 0.18, 0.05); L(a, 0.1, -0.24, 0.17, 0.05); },
 };
-export const ICON_NAMES = Object.keys(ICONS);

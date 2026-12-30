@@ -115,7 +115,7 @@ export async function swapPicture(ids, id, whole = null) {
   const im = await sized(id); swap(ids, (o) => {
     const frame = o.type === 'image' || (o.type === 'shape' && !isLine(o)), all = whole ?? !frame, was = app.doc.images[o.img]?.name, box = boxOf(o), b = all ? inside(box, im.w, im.h) : box, crop = all ? null : trim(im, b);
     const keep = frame ? clone(o) : { shape: 1, fill: null, line: null, ...(o.hidden && { hidden: true }) }; if (o.type !== 'image') { for (const k of ['story', 'inset', 'valign', 'auto', 'columns', 'gap', 'frame', 'pub', 'name']) delete keep[k]; keep.id = uid(); keep.fill = null; }
-    for (const k of ['crop', 'fit', 'uncut', 'cutfx']) delete keep[k]; if (!keep.name || keep.name === was) { delete keep.name; if (im.name) keep.name = im.name; } return { ...keep, type: 'image', img: id, ...b, ...(crop && { crop }) };
+    for (const k of ['crop', 'fit', 'uncut', 'cutfx', 'recol']) delete keep[k]; if (!keep.name || keep.name === was) { delete keep.name; if (im.name) keep.name = im.name; } return { ...keep, type: 'image', img: id, ...b, ...(crop && { crop }) };
   });
 }
 export function swapShape(ids, k) {

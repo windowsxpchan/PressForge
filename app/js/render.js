@@ -256,12 +256,12 @@ export function renderObject(doc, o, urls, depth = 0) {
   return e;
 }
 
-/** A whole page, master included. Infinite canvases have no box of their own. */
-export function renderPage(doc, page, urls, { skipMaster = false } = {}) {
+/** A whole page, master included. Infinite canvases have no box of their own. With `bleed`, that much shows beyond the edges too. */
+export function renderPage(doc, page, urls, { skipMaster = false, bleed = 0 } = {}) {
   const e = document.createElement('div'), inf = doc.page.infinite;
-  css(e, { position: 'relative', width: (inf ? 0 : doc.page.w) + 'px', height: (inf ? 0 : doc.page.h) + 'px', overflow: inf ? 'visible' : 'hidden', 'text-align': 'left' });
+  css(e, { position: 'relative', width: (inf ? 0 : doc.page.w) + 'px', height: (inf ? 0 : doc.page.h) + 'px', overflow: inf ? 'visible' : bleed ? 'clip' : 'hidden', 'overflow-clip-margin': bleed && !inf ? bleed + 'px' : null, 'text-align': 'left' });
   const master = !skipMaster && doc.masters.find((m) => m.id === page.master), bg = page.bg ?? master?.bg;
-  if (!inf) { const b = document.createElement('div'); css(b, { position: 'absolute', inset: '0', background: '#ffffff' }); if (bg) drawShape({ type: 'shape', shape: 1, fill: bg, w: doc.page.w, h: doc.page.h }, b, urls); e.append(b); }
+  if (!inf) { const b = document.createElement('div'); css(b, { position: 'absolute', inset: '0', background: '#ffffff' }); e.append(b); if (bg) { const c = bleed ? document.createElement('div') : b; if (bleed) { css(c, { position: 'absolute', inset: -bleed + 'px' }); b.append(c); } drawShape({ type: 'shape', shape: 1, fill: bg, w: doc.page.w + 2 * bleed, h: doc.page.h + 2 * bleed }, c, urls); } }
   if (master) { const m = document.createElement('div'); m.dataset.master = '1'; css(m, { position: 'absolute', inset: '0', 'pointer-events': 'none' }); master.objects.forEach((o) => m.append(renderObject(doc, o, urls))); e.append(m); }
   const layer = document.createElement('div'); layer.dataset.layer = '1'; css(layer, { position: 'absolute', left: '0', top: '0' }); page.objects.forEach((o) => layer.append(renderObject(doc, o, urls))); e.append(layer);
   return e;

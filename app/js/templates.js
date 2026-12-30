@@ -4,7 +4,8 @@ import { newPage } from './model.js';
 import { collections } from './template-sets.js';
 import { socials } from './template-social.js';
 import { decks } from './template-slides.js';
-import { kit, blend, monthName, calYear } from './template-kit.js';
+import { WORK_TOTAL, findWork, workList, isWork } from './template-work.js';
+import { kit, face, blend, monthName, calYear } from './template-kit.js';
 
 const mm = 72 / 25.4, A4 = [210 * mm, 297 * mm], A4L = [297 * mm, 210 * mm], A5 = [148 * mm, 210 * mm], CARD = [252, 144], CARDV = [144, 252], INV = [360, 504], POST = [1296, 1728], PCARD = [432, 288], SQ = [810, 810], STORY = [810, 1440], WIDE = [1440, 810], BANNER = [1728, 576], TICKET = [504, 180];
 const N = '#17181f', W = '#ffffff', RED = '#cf3816', SUN = '#ffc53d', BLUE = '#2f5fd0', CREAM = '#fff1e6', GREY = '#5f616d';
@@ -98,7 +99,10 @@ const D = [
 export const TEMPLATES = [...D.map(([group, name, size, make, pages = 1]) => ({ group, name, size, make, pages, words: '' })), ...decks(), ...socials(), ...collections()];
 for (const t of TEMPLATES) t.words = `${t.name} ${t.group} ${t.words}`.toLowerCase();
 /** Templates whose name, wording, colours or kind contain every word typed. */
-export const search = (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (t, x) => t.words.includes(x) || (x.length > 3 && x.endsWith('s') && t.words.includes(x.slice(0, -1))); return TEMPLATES.filter((t) => w.every((x) => hit(t, x))); };
+export const search = (q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (t, x) => t.words.includes(x) || (x.length > 3 && x.endsWith('s') && t.words.includes(x.slice(0, -1))); return w.length ? [...TEMPLATES.filter((t) => w.every((x) => hit(t, x))), ...findWork(w, hit)] : []; };
+export const TOTAL = TEMPLATES.length + WORK_TOTAL;
+/** The templates of a kind or of a profession. */
+export const inGroup = (g) => (isWork(g) ? workList(g) : TEMPLATES.filter((t) => t.group === g));
 const FIRST = ['Slideshows', 'Life events', 'Holidays', 'Seasons'];
 export const GROUPS = [...new Set([...FIRST, ...TEMPLATES.map((t) => t.group)])];
 
@@ -111,4 +115,10 @@ export function buildWith(make, doc, w, h) {
 }
 export const buildPages = (t, doc, w, h) => Array.from({ length: t.pages }, (_, i) => buildTemplate(t, doc, w, h, i));
 /** Makes text smaller until it fits its box and no word is wider than the box, for narrow or very wide pages. */
-function fitText(paras, o) { const c = document.createElement('canvas').getContext('2d'), wide = () => paras.some((p) => p.runs.some((r) => { c.font = `${r.i ? 'italic ' : ''}${r.b ? 'bold ' : ''}${r.size}px "${r.font}"`; return r.t.split(/\s+/).some((x) => c.measureText(x).width > o.w * 0.98); })); for (let i = 0; i < 25 && (wide() || textHeight(paras, o.w) > o.h + 1); i++) for (const p of paras) for (const r of p.runs) r.size = Math.max(3, Math.round(r.size * 9.3) / 10); }
+/** The exact width of the widest word. Only near the limit is this worth its time. */
+let pen; const widths = new Map();
+function widest(r) {
+  const font = `${r.i ? 'italic ' : ''}${r.b ? 'bold ' : ''}${r.size}px "${r.font}"`, id = `${font}|${r.t}`; let w = widths.get(id); if (w !== undefined) return w;
+  pen ??= document.createElement('canvas').getContext('2d'); pen.font = font; w = Math.max(...r.t.split(/\s+/).map((x) => pen.measureText(x).width)); if (widths.size > 20000) widths.clear(); widths.set(id, w); return w;
+}
+function fitText(paras, o) { const max = o.w * 0.98, wide = () => paras.some((p) => p.runs.some((r) => { const f = face(r.font, r.b, r.i), n = Math.max(...r.t.split(/\s+/).map(f.wide)) * r.size; return n > max * 1.04 || (n > max * 0.96 && widest(r) > max); })); for (let i = 0; i < 25 && (wide() || textHeight(paras, o.w) > o.h + 1); i++) for (const p of paras) for (const r of p.runs) r.size = Math.max(3, Math.round(r.size * 9.3) / 10); }

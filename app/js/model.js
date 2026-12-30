@@ -5,6 +5,7 @@ export const SIZES = [
   ['Slideshows', [['Slideshow', 960, 540, 'Widescreen, 16:9', { slides: true }], ['Slideshow 4:3', 720, 540, 'Older projectors', { slides: true }]]],
   ['Print', [['A4', mm(210), mm(297), '210 × 297 mm'], ['A3', mm(297), mm(420), '297 × 420 mm'], ['A5', mm(148), mm(210), '148 × 210 mm'], ['Letter', 612, 792, '8.5 × 11 in'], ['Legal', 612, 1008, '8.5 × 14 in'], ['Tabloid', 792, 1224, '11 × 17 in']]],
   ['Publications', [['Tri-fold brochure', mm(297), mm(210), '297 × 210 mm'], ['Business card', 252, 144, '3.5 × 2 in'], ['Postcard', 432, 288, '6 × 4 in'], ['Invitation', 360, 504, '5 × 7 in'], ['Poster', 1296, 1728, '18 × 24 in'], ['Banner', 1728, 576, '24 × 8 in']]],
+  ['Labels and envelopes', [['Address label', 189, 72, '2.625 × 1 in'], ['Address label, A4 sheets', mm(63.5), mm(38.1), '63.5 × 38.1 mm'], ['Shipping label', 288, 144, '4 × 2 in'], ['Envelope DL', mm(220), mm(110), '220 × 110 mm'], ['Envelope C5', mm(229), mm(162), '229 × 162 mm'], ['Envelope No. 10', 684, 297, '9.5 × 4.125 in']]],
   ['Screen', [['Presentation', 1440, 810, '1920 × 1080 px'], ['Social post', 810, 810, '1080 × 1080 px'], ['Story', 810, 1440, '1080 × 1920 px'], ['Web banner', 900, 300, '1200 × 400 px']]],
 ];
 export const PALETTE = ['#1b3a57', '#ffffff', '#2563eb', '#14b8a6', '#34d399', '#8ecae6', '#e8f6f8', '#5b7083'];
@@ -83,7 +84,7 @@ export function resizePage(doc, w, h, mode = 'fit') {
     for (const p of allPages(doc)) for (const o of p.objects) {
       // Full-bleed backgrounds keep covering the page.
       const bleed = !o.rot && o.x <= 1 && o.y <= 1 && o.x + o.w >= doc.page.w - 1 && o.y + o.h >= doc.page.h - 1 && o.type === 'shape';
-      if (bleed) { Object.assign(o, { x: 0, y: 0, w, h }); continue; }
+      if (bleed) { const e = doc.bleed ?? 0, l = Math.min(e, Math.max(0, -o.x)), t = Math.min(e, Math.max(0, -o.y)), r = Math.min(e, Math.max(0, o.x + o.w - doc.page.w)), b = Math.min(e, Math.max(0, o.y + o.h - doc.page.h)); Object.assign(o, { x: -l, y: -t, w: w + l + r, h: h + t + b }); continue; }
       o.x = o.x * k + dx; o.y = o.y * k + dy; scaleContent(doc, o, k, k, { seen });
     }
     for (const s of ['l', 't', 'r', 'b']) doc.margin[s] *= k;

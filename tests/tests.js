@@ -9,6 +9,9 @@ import { shapePath, hasShape } from '../app/js/shapes.js';
 import { SHAPE_TYPES } from '../app/js/pub/shapes-data.js';
 import pubWrite from './pub-write-tests.js';
 import pptTests from './ppt-tests.js';
+import printTests from './print-tests.js';
+import recolourTests from './recolour-tests.js';
+import workTests from './work-tests.js';
 import { renderPage, splitAt } from '../app/js/render.js';
 
 const GOOD = ['51318', '60685', 'LinkAt0And10', 'LinkAt10', 'LinkAt10And20And30', 'LinkAt10And20And30And40', 'LinkAt10Longer', 'LinkAt20', 'Sample', 'Sample2', 'Sample2000', 'Sample2_2010', 'Sample3', 'Sample3_2010', 'Sample4', 'Sample4_2010', 'Sample98', 'SampleBrochure', 'SampleNewsletter', 'Sample_2010', 'Simple', 'fdo59355-1'];
@@ -139,6 +142,9 @@ T('Into a group and out again changes nothing', () => {
   for (const g of [{ rot: 0 }, { rot: 33 }, { rot: 70, flipH: true }, { rot: 200, flipV: true }, { rot: 15, flipH: true, flipV: true }]) { Object.assign(g, { x: 20, y: 30, w: 200, h: 100 }); const o = { x: 51, y: 62, w: 30, h: 44, rot: 17 }, q = M.outOf(g, M.into(g, { ...o })); for (const k of ['x', 'y', 'rot']) ok(Math.abs(o[k] - q[k]) < 1e-9, k + JSON.stringify(q)); ok(!q.flipH && !q.flipV, 'flips'); }
 });
 pptTests(T, { load, eq, ok });
+printTests(T, { eq, ok });
+recolourTests(T, { eq, ok });
+workTests(T, { eq, ok });
 const extra = await import('./app-tests.js').then((m) => m.default, () => null); if (extra) extra(T, { load, eq, ok, texts, slim });
 T('.pub: turned and mirrored shapes, points outside the box, very detailed outlines', async () => {
   const { makePub } = await import('../app/js/files.js'), { turnOf } = await import('../app/js/pub/build.js'), C = await import('../app/js/curves.js');

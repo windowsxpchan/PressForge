@@ -120,10 +120,10 @@ const toData = async (im) => { let u = dataUrls.get(im); if (!u) { u = await new
 export function exportArea(pg, doc = app.doc) { if (!doc.page.infinite) return { x: 0, y: 0, w: doc.page.w, h: doc.page.h }; const b = union(pg.objects.filter((o) => !o.hidden).map(bounds)); return b ? { x: b.x - 24, y: b.y - 24, w: b.w + 48, h: b.h + 48 } : { x: 0, y: 0, w: 400, h: 300 }; }
 /** One page of a design, for finding out which fonts it needs. */
 const some = (doc, pg) => { const ps = [pg, ...doc.masters], ids = new Set(ps.flatMap((p) => [...walk(p.objects)]).map((o) => o.story)); return { pages: ps, stories: Object.fromEntries(Object.entries(doc.stories).filter(([k]) => ids.has(k))) }; };
-export async function pageSvg(pg, { area = exportArea(pg), scale = 1, transparent = false, doc = app.doc } = {}) {
+export async function pageSvg(pg, { area = exportArea(pg), scale = 1, transparent = false, doc = app.doc, bleed = 0 } = {}) {
   const ids = new Set(); renderPage(doc, pg, (id) => { ids.add(id); return ''; }); const map = {}; for (const id of ids) if (doc.images[id]) map[id] = await toData(doc.images[id]);
-  const e = renderPage(doc, pg, (id) => map[id] ?? null); if (transparent && !doc.page.infinite) e.firstChild.style.background = 'none';
-  const hold = document.createElement('div'); hold.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); hold.style.cssText = `position:absolute;left:0;top:0;width:${area.w}px;height:${area.h}px;overflow:hidden;${doc.page.infinite && !transparent ? 'background:#fff' : ''}`;
+  const e = renderPage(doc, pg, (id) => map[id] ?? null, { bleed }); if (transparent && !doc.page.infinite) e.firstChild.style.background = 'none';
+  const hold = document.createElement('div'); hold.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); hold.style.cssText = `position:absolute;left:0;top:0;width:${area.w}px;height:${area.h}px;overflow:hidden;${(doc.page.infinite || bleed) && !transparent ? 'background:#fff' : ''}`;
   const shift = document.createElement('div'); shift.style.cssText = `position:absolute;left:${-area.x}px;top:${-area.y}px`; shift.append(e); hold.append(shift);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w * scale}" height="${area.h * scale}" viewBox="0 0 ${area.w} ${area.h}"><style>${await fontCss(some(doc, pg))}</style><foreignObject x="0" y="0" width="${area.w}" height="${area.h}">${new XMLSerializer().serializeToString(hold)}</foreignObject></svg>`;
 }
@@ -133,25 +133,39 @@ export async function pagePng(pg, opts = {}) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(area.w * scale)); c.height = Math.max(1, Math.round(area.h * scale)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
   return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, 'image/png'))).arrayBuffer());
 }
-/** PDF goes through the browser's print engine, which keeps text and shapes as vectors. */
-/** All pages as one print document, each sheet with its own paper size. Text and shapes stay vectors. */
-export async function printHtml(pages, { title = app.doc.title, area = null } = {}) {
-  const ids = new Set(), map = {}, K = 96 / 72, esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); pages.forEach((p) => renderPage(app.doc, p, (id) => { ids.add(id); return ''; })); for (const id of ids) if (app.doc.images[id]) map[id] = await toData(app.doc.images[id]);
-  const areas = pages.map((p) => area ?? exportArea(p)), css = areas.map((a, i) => `@page p${i}{size:${a.w}pt ${a.h}pt;margin:0}.p${i}{page:p${i}}`).join('') + 'html,body{margin:0;padding:0}.sheet{position:relative;overflow:hidden;break-after:page;break-inside:avoid}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
-  const body = pages.map((p, i) => { const a = areas[i], s = document.createElement('div'), z = document.createElement('div'); s.className = 'sheet p' + i; s.style.cssText = `width:${a.w * K}px;height:${a.h * K - 0.5}px`; z.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(${K}) translate(${-a.x}px,${-a.y}px)`; z.append(renderPage(app.doc, p, (id) => map[id] ?? null)); s.append(z); return s.outerHTML; }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(safeName(title))}</title><style>${css}${await fontCss({ pages, masters: app.doc.masters, stories: app.doc.stories })}</style></head><body>${body}</body></html>`;
+/** All pages as one print document. Without a layout every page gets a sheet of its own size. Text and shapes stay vectors.
+ * `url` gives the address of a picture by its id; without it, pictures are written into the document. */
+export async function printHtml(pages, { title = app.doc.title, area = null, doc = app.doc, layout = null, url = null } = {}) {
+  const map = {}, K = 96 / 72, esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), n = (v) => +v.toFixed(3); if (!url) { const ids = new Set(); pages.forEach((p) => renderPage(doc, p, (id) => { ids.add(id); return ''; })); for (const id of ids) if (doc.images[id]) map[id] = await toData(doc.images[id]); }
+  const urls = (id) => (doc.images[id] ? (url ? url(id) : map[id]) : null) ?? null, sheets = layout?.sheets ?? pages.map((p) => { const a = area ?? exportArea(p, doc); return { w: a.w, h: a.h, items: [{ i: pages.indexOf(p), x: -a.x, y: -a.y, k: 1 }], marks: [] }; }), sizes = new Map(), drawn = new Map();
+  const draw = (i, b) => { const key = i + ':' + b; let s = drawn.get(key); if (s === undefined) { s = renderPage(doc, pages[i], urls, { bleed: b }).outerHTML; if (sheets.length < 40 || sheets[0].items.length > 1) drawn.set(key, s); } return s; }, at = (css) => `<div style="position:absolute;${css}">`;
+  const lines = (s) => { if (!s.marks.length) return ''; const up = s.marks.filter((m) => m[0] === m[2]), x = Math.min(...up.map((m) => m[0])), y = Math.max(...up.map((m) => m[3])); return `<svg style="position:absolute;left:0;top:0" width="${s.w * K}" height="${s.h * K}" viewBox="0 0 ${s.w} ${s.h}"><path d="${s.marks.filter((m) => !m[4]).map((m) => `M${n(m[0])} ${n(m[1])}L${n(m[2])} ${n(m[3])}`).join('')}" stroke="#000" stroke-width=".3" fill="none"/><path d="${s.marks.filter((m) => m[4]).map((m) => `M${n(m[0])} ${n(m[1])}L${n(m[2])} ${n(m[3])}`).join('')}" stroke="#000" stroke-width=".3" stroke-dasharray="2 2" fill="none"/><text x="${n(x + 6)}" y="${n(y - 2.5)}" font-family="Segoe UI,Arial,sans-serif" font-size="6">${esc(`${title.slice(0, 60)}, ${s.name.toLowerCase()}`)}</text></svg>`; };
+  const body = sheets.map((s) => {
+    const size = `${n(s.w)}pt ${n(s.h)}pt`; if (!sizes.has(size)) sizes.set(size, sizes.size);
+    const items = s.items.map((t) => { const k = t.k * K, b = t.b, page = draw(t.i, b ? Math.max(...b) : 0); return b ? `${at(`overflow:hidden;left:${n((t.x - b[0] * t.k) * K)}px;top:${n((t.y - b[1] * t.k) * K)}px;width:${n((doc.page.w + b[0] + b[2]) * k)}px;height:${n((doc.page.h + b[1] + b[3]) * k)}px`)}${at(`left:0;top:0;transform-origin:0 0;transform:scale(${k}) translate(${n(b[0])}px,${n(b[1])}px)`)}${page}</div></div>` : `${at(`left:0;top:0;transform-origin:0 0;transform:scale(${k}) translate(${t.x}px,${t.y}px)`)}${page}</div>`; }).join('');
+    return `<div class="sheet p${sizes.get(size)}" style="width:${s.w * K}px;height:${s.h * K - 0.5}px">${items}${lines(s)}</div>`;
+  }).join('');
+  const css = [...sizes].map(([z, i]) => `@page p${i}{size:${z};margin:0}.p${i}{page:p${i}}`).join('') + 'html,body{margin:0;padding:0}.sheet{position:relative;overflow:hidden;break-after:page;break-inside:avoid}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(safeName(title))}</title><style>${css}${await fontCss({ pages, masters: doc.masters, stories: doc.stories })}</style></head><body>${body}</body></html>`;
 }
-export async function printPages(pages, area) {
-  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'; f.srcdoc = await printHtml(pages, { area }); const ready = new Promise((ok) => { f.onload = ok; }); document.body.append(f); await ready;
+/** The print document with its pictures beside it, so a picture used on every page is sent only once. */
+export async function printJob(pages, opts = {}) {
+  const pictures = {}, doc = opts.doc ?? app.doc, html = await printHtml(pages, { ...opts, url: (id) => { const im = doc.images[id]; pictures[id] ??= { mime: im.mime, data: im.data }; return encodeURIComponent(id); } }), L = opts.layout, s = L?.sheets[0];
+  return { html, pictures, ...(L?.trim && { boxes: { trim: L.trim, bleed: L.bleed } }), ...(L && { paper: { w: s.w, h: s.h }, duplex: L.duplex ?? null }) };
+}
+export async function printPages(pages, opts) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'; f.srcdoc = await printHtml(pages, opts); const ready = new Promise((ok) => { f.onload = ok; }); document.body.append(f); await ready;
   f.contentWindow.onafterprint = () => setTimeout(() => f.remove(), 500); f.contentWindow.focus(); f.contentWindow.print(); return f;
 }
-export async function exportAs(kind, { pages = [app.doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null } = {}) {
-  app.editor?.stop(); const name = safeName(app.doc.title), many = pages.length > 1;
-  if (kind === 'pdf' || kind === 'print') return !desk ? printPages(pages, area) : desk[kind]({ name: name + ".pdf", html: await printHtml(pages, { area }) });
-  if (kind === 'pptx') return saveBytes(await exportPptx(app.doc, (p) => area ?? exportArea(p)), name + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx');
-  const make = async (p) => (kind === 'png' ? pagePng(p, { scale, transparent, area: area ?? exportArea(p) }) : new TextEncoder().encode(await pageSvg(p, { transparent, area: area ?? exportArea(p) }))), type = kind === 'png' ? 'image/png' : 'image/svg+xml';
+/** names: what to call the picture of each page. each: write a separate PDF for every so many pages. */
+export async function exportAs(kind, { doc = app.doc, pages = [doc.pages[app.pageIdx]], scale = 2, transparent = false, area = null, layout = null, bleed = 0, names = null, each = 0 } = {}) {
+  app.editor?.stop(); const name = safeName(app.doc.title), many = pages.length > 1, opts = { doc, area, layout }, zipped = async (files) => saveBytes(await zip(files), name + '.zip', 'application/zip', 'zip');
+  if (kind === 'pdf' && each && desk) { const files = {}, n = pages.length / each; for (let i = 0; i < n; i++) { if (n > 5 && i % 5 === 0) toast(`Making PDF ${i + 1} of ${n}\u2026`, 60000); files[safeName(names?.[i * each]?.replace(/ page 1$/, '') ?? `${name}-${i + 1}`) + '.pdf'] = new Uint8Array(await desk.pdfBytes(await printJob(pages.slice(i * each, (i + 1) * each), opts))); } return zipped(files); }
+  if (kind === 'pdf' || kind === 'print') return !desk ? printPages(pages, opts) : desk[kind]({ name: name + ".pdf", ...(await printJob(pages, opts)) });
+  if (kind === 'pptx') return saveBytes(await exportPptx(doc === app.doc ? doc : { ...doc, pages }, (p) => area ?? exportArea(p, doc)), name + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx');
+  const span = (p) => { const a = area ?? exportArea(p, doc); return bleed ? { x: a.x - bleed, y: a.y - bleed, w: a.w + 2 * bleed, h: a.h + 2 * bleed } : a; }, make = async (p) => (kind === 'png' ? pagePng(p, { doc, scale, transparent, area: span(p), bleed }) : new TextEncoder().encode(await pageSvg(p, { doc, transparent, area: span(p), bleed }))), type = kind === 'png' ? 'image/png' : 'image/svg+xml';
   if (!many) return saveBytes(await make(pages[0]), `${name}.${kind}`, type, kind);
-  const files = {}; for (const [i, p] of pages.entries()) files[`${name}-${i + 1}.${kind}`] = await make(p); return saveBytes(await zip(files), name + '.zip', 'application/zip', 'zip');
+  const files = {}; for (const [i, p] of pages.entries()) files[`${safeName(names?.[i] ?? `${name}-${i + 1}`)}.${kind}`] = await make(p); return zipped(files);
 }
 
 // ---- recovery copies in this browser ------------------------------------------------------------
@@ -163,7 +177,7 @@ let timer = null, last = '';
 export function autosave() {
   if (app.embed) return; clearTimeout(timer);
   timer = setTimeout(async () => {
-    const snap = snapshot() + Object.entries(app.doc.images).map(([id, i]) => (i.media && !i.gone ? id + i.name : '')).join(); if (snap === last) return;
+    const snap = snapshot() + Object.entries(app.doc.images).map(([id, i]) => (i.media && !i.gone ? id + i.name : '')).join() + (app.doc.merge?.time ?? ''); if (snap === last) return;
     try { const doc = app.doc, file = await packDoc(), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / exportArea(doc.pages[0]).w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); last = snap; emit('autosaved'); } catch (e) { console.warn('Recovery copy failed', e); emit('autosave-failed'); }
   }, 1500);
 }

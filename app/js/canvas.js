@@ -31,8 +31,9 @@ export function toWorld(e) { const r = stage.getBoundingClientRect(), v = app.vi
 // ---- drawing -----------------------------------------------------------------------------------
 export function draw() {
   if (!app.doc || app.editor) return overlay(); const p = page(); if (!p) return;
-  pageEl = renderPage(app.doc, p, urlOf, { skipMaster: !!app.masterId }); pageEl.classList.add('sheet'); world.replaceChildren(pageEl);
+  const shown = app.entry !== null && app.preview?.(), B = app.showGuides && !app.doc.page.infinite ? app.doc.bleed ?? 0 : 0; pageEl = renderPage(shown?.doc ?? app.doc, shown?.page ?? p, urlOf, { skipMaster: !!app.masterId, bleed: B }); stage.classList.toggle('entry', !!shown); pageEl.classList.add('sheet'); world.replaceChildren(pageEl);
   if (app.showGuides && !app.doc.page.infinite) { const m = app.doc.margin, g = h('div', { class: 'margins', style: `left:${m.l}px;top:${m.t}px;right:${m.r}px;bottom:${m.b}px` }); pageEl.append(g); }
+  if (B) world.append(h('div', { class: 'trimline', style: `width:${app.doc.page.w}px;height:${app.doc.page.h}px` }), h('div', { class: 'bleedline', style: `left:${-B}px;top:${-B}px;width:${app.doc.page.w + 2 * B}px;height:${app.doc.page.h + 2 * B}px` }));
   for (const [k, list] of Object.entries(app.showGuides ? app.doc.guides : {})) for (const v of list) world.append(h('div', { class: 'guide ' + k, style: k === 'h' ? `top:${v}px` : `left:${v}px` }));
   stage.classList.toggle('infinite', !!app.doc.page.infinite); place();
 }
@@ -221,7 +222,7 @@ function finish(e) {
   emit('select');
 }
 function targets(skip) {
-  const xs = [], ys = [], P = app.doc.page, m = app.doc.margin; if (!P.infinite) { xs.push(0, P.w / 2, P.w, m.l, P.w - m.r); ys.push(0, P.h / 2, P.h, m.t, P.h - m.b); } xs.push(...app.doc.guides.v); ys.push(...app.doc.guides.h);
+  const xs = [], ys = [], P = app.doc.page, m = app.doc.margin; if (!P.infinite) { xs.push(0, P.w / 2, P.w, m.l, P.w - m.r); ys.push(0, P.h / 2, P.h, m.t, P.h - m.b); } if (!P.infinite && app.doc.bleed && app.showGuides) { const B = app.doc.bleed; xs.push(-B, P.w + B); ys.push(-B, P.h + B); } xs.push(...app.doc.guides.v); ys.push(...app.doc.guides.h);
   for (const o of page().objects) if (!skip.has(o.id) && !o.hidden) { const b = bounds(o); xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h); } return { xs, ys };
 }
 function snap(b, skip) {
@@ -238,7 +239,7 @@ function wheel(e) {
   if (notch && !drag) glide(go, 160); else { settleView(); go(); } // wheels turn in steps, touchpads are smooth already
 }
 
-export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
+export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (app.entry !== null) { app.entry = null; draw(); emit('entry'); } if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
 function dbl(e) {
   if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; select(id);
   if (o.type === 'table') { const c = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-cell]')).find(Boolean); if (c) { edit(id, +c.dataset.cell); caretAt(e); } }

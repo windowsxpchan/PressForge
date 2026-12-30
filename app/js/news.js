@@ -2,23 +2,25 @@
 import { app } from './state.js';
 import { h, icon } from './dom.js';
 import { slider } from './lively.js';
+import { WORK } from './template-work.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.12';
+export const EDITION = '0.13';
 const KEY = 'pf-news';
 const CARDS = [
+  ['idcard', `Designs for ${WORK.length} professions`, '1,000 for each, from dentists and lawyers to cleaners and magicians, with fitting words in place.', 'Find yours', { page: 'work' }],
+  ['heart', 'Keep your favourites', 'Press the heart on any template and it waits for you on this screen.', 'Browse templates', { page: 'Flyers' }],
+  ['palette', 'Recolour clipart', 'Swap the colours of a clipart picture for your own, one by one or all at once.', 'Find some clipart', { panel: 'clipart' }],
+  ['envelope', 'Mail merge', 'Bring a list from Excel or a text file, and every person gets a copy with their own name.', 'Choose a list', { panel: 'merge' }],
+  ['print', 'Booklets and labels', 'Print pages in the right order to fold, or fill a sheet with cards or Avery labels. Choose Print to start.', 'Pick a design', { panel: 'templates' }],
+  ['crop', 'Bleed and crop marks', 'Let colour run past the page edge and add marks, the way printing companies ask for it.', 'Set the bleed', { panel: 'design' }],
+  ['search', 'Find and replace', 'Press Ctrl+F to look through every page, and Ctrl+H to change a word everywhere at once.', 'See all shortcuts', { settings: 'keys' }],
   ['open', 'Open PowerPoint slideshows', 'Your .pptx and .ppt files open with words, shapes, tables, notes and animations you can change.', 'Open a file', { open: true }],
   ['slides', 'Make a slideshow', 'Start from 172 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
   ['open', 'Open a PDF and change it', 'Words, shapes and pictures become things you can edit. Locked files ask for their password.', 'Open a file', { open: true }],
   ['trace', 'Turn a picture into outlines', 'Trace a logo or drawing, then move its points, fill it or cut the picture to shape.', 'Add a picture', { panel: 'media' }],
-  ['shape-group', 'Easier grouping', 'Hold Ctrl and click the things you want, then choose Group.', 'See the layers', { panel: 'layers' }],
   ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
-  ['template', '100 new social designs', 'Calm, polished posts, stories and banners, ready for your own photos.', 'Browse them', { panel: 'templates' }],
   ['type', 'Google Fonts', 'Pick from nearly 2,000 more fonts. The ones you use work offline.', 'See the text tools', { panel: 'text' }],
-  ['select-all', 'Things that belong together', 'Move a box and its words, icon and picture follow. Rows make room for new items.', 'Try it on a template', { panel: 'templates' }],
-  ['save', 'Saves by itself', 'Your design is saved every 5 minutes. You can change how often.', 'Change it', { settings: 'files' }],
-  ['picture', 'A gallery for every design', 'Bring in your own pictures or a whole folder, and use them when you like.', 'Open the gallery', { panel: 'media' }],
-  ['wordart', '48 new WordArt styles', 'Game, candy, holiday and sport looks. That makes 198 in all.', 'See the styles', { panel: 'text' }],
 ];
 const hidden = () => { try { return localStorage.getItem(KEY) === EDITION; } catch { return false; } };
 /** The section, or null when it was hidden or the editor is built into another site. `act` gets what a card does. */

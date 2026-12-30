@@ -8,14 +8,19 @@ export const blend = (angle, ...c) => ({ type: 'gradient', kind: 'linear', angle
 const fillOf = (c) => (typeof c === 'string' ? solid(c) : c);
 const INK = '#17181f';
 
-let pen;
+let pen, faces = new Map();
+/** Widths at 100 px, each measured once: fitting text tries many sizes, and setting the font is slow. */
+export function face(font, b, i) {
+  const id = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px "${font}", "Segoe UI"`; let f = faces.get(id); if (f) return f; pen ??= document.createElement('canvas').getContext('2d'); pen.font = id; const x = pen.measureText('x'), seen = new Map();
+  f = { high: Math.max((x.fontBoundingBoxAscent + x.fontBoundingBoxDescent) / 100, TALL[font] ?? 0), wide: (t) => { let w = seen.get(t); if (w === undefined) { if (pen.font !== f.set) { pen.font = id; f.set = pen.font; } w = pen.measureText(t).width / 100; if (seen.size > 4000) seen.clear(); seen.set(t, w); } return w; }, set: pen.font }; faces.set(id, f); return f;
+}
 /** Line heights measured in Publisher 2010, for fonts that report less here. */
 const TALL = { Gabriola: 1.7, Bahnschrift: 1.2, 'Segoe Print': 1.77 };
 /** Fits text to a box the way Publisher measures it: whole lines at the font's own height, or the last one is hidden. Returns the size and the lines. */
 function roomy(text, pt, w, h, { font = 'Segoe UI', b, i, sp = 1 }) {
-  pen ??= document.createElement('canvas').getContext('2d'); const out = [];
+  const out = [], f = face(font, b, i);
   for (let z = pt; ; z *= 0.96) {
-    pen.font = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px "${font}", "Segoe UI"`; out.length = 0; const wide = (t) => (pen.measureText(t).width * z) / 100, one = pen.measureText('x'), high = Math.max((one.fontBoundingBoxAscent + one.fontBoundingBoxDescent) / 100, TALL[font] ?? 0) * z * sp; let long = false;
+    out.length = 0; const wide = (t) => f.wide(t) * z, high = f.high * z * sp; let long = false;
     for (const row of text.split('\n')) { let now = ''; const list = []; for (const word of row.split(' ')) { const next = now ? now + ' ' + word : word; if (now && wide(next) > w * 0.98) { list.push(now); now = word; } else now = next; if (wide(word) > w) long = true; } list.push(now); out.push(list); }
     if ((!long && out.flat().length * high * 1.05 <= h) || z < pt * 0.5) return [z, out];
   }

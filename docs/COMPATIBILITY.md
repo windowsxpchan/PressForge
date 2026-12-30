@@ -1,6 +1,6 @@
 # What works with .pub files
 
-Also on this page: [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
+Also on this page: [printing](#printing), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows) and [tracing](#tracing).
 
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
@@ -19,7 +19,7 @@ Known differences:
 - Straight and arched WordArt was matched against Publisher 2010. Other text shapes use PressForge's own curves and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
 - TIFF and Mac PICT pictures are not shown.
 - Fonts that are not installed are replaced, so lines can break in other places. PressForge names the missing fonts.
-- Mail merge fields, forms, hyphenation settings and BorderArt are not supported.
+- Mail merge fields from Publisher itself, forms, hyphenation settings and BorderArt are not supported.
 
 ## Saving
 
@@ -68,6 +68,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - hidden layers (they become visible), highlighting and strikethrough
 - outlines with more than 65,535 points lose their finest detail
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
+- the mail merge list (the fields stay in the text as written) and the size of the bleed
 - slide changes, animations, timing and notes of a slideshow. The slides themselves are saved as pages
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
 
@@ -83,9 +84,39 @@ For files from Publisher 98 and 2000, only text and positions can be saved. File
 
 PDF (real text and vectors), PNG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). Outlines can be saved as SVG or DXF from the right-click menu. An infinite canvas can export everything, the selected area or what is on screen.
 
+## Printing
+
+The Export and Print windows can put pages on paper in three ways, and a small drawing shows the result first.
+
+- **One page on each sheet**, with bleed and crop marks if you want them. The PDF also notes the finished size and the bleed (TrimBox and BleedBox), where printing companies look for them.
+- **A booklet to fold**, on A4, Letter, A3, Tabloid, Legal, SRA3 or a sheet exactly as large as two pages. Every page comes once, in folding order, with blank pages where the number does not divide by four. All sheets go into one stack, and pages are not moved to make up for the thickness of a thick stack.
+- **Several on a sheet**, such as cards or labels. Backs are mirrored so they lie behind their fronts. Five Avery sheets are built in: 5160, 5163, L7160, L7159 and L7163. They have not been checked against real label sheets, so print one on plain paper first and hold it against yours.
+
+Bleed is set in the Design panel. Plain rectangles and pictures that stop at the page edge can be extended with one click. Rounded shapes, groups, tables and turned things have to be pulled out by hand. PNG pictures can include the bleed too.
+
+What is limited:
+
+- The PDFs were checked by reading them back and looking at them. The **Print** button has not been tried on real paper yet, so make a test print first, above all for printing on both sides.
+- Colours are screen colours (RGB). CMYK and spot colours are missing, so a printing company has to convert them.
+- Without the PressForge program, inside another web page, your browser's own print window decides about paper size and both sides.
+
+## Mail merge
+
+A list can come from Excel (`.xlsx`), a text file with commas, semicolons or tabs, or from typing. The first row names the columns. Write a field as `«Name»` or `{{Name}}`, or click it in the panel.
+
+- Fields work in text boxes, tables, WordArt and master pages, but not in notes or links. A line that ends up empty, such as a missing second address line, is left out.
+- A list holds up to 5,000 entries and 100 columns. One export makes up to 3,000 pages, and a new design with a page for each entry up to 500.
+- Pictures cannot change from entry to entry, and there are no conditions or calculations.
+- Dates and numbers are written the way Excel shows them as far as possible, in the style of your Windows region. Older `.xls` files and locked workbooks have to be saved as `.xlsx` or `.csv` first.
+- The list is kept inside the `.pforge` file, so everyone who gets the file can read it. Undo does not cover changes to the list.
+
+## Find and replace
+
+It looks through all pages, master pages, table cells, WordArt and notes, and through text that runs across several boxes. New words take the style of the ones they replace. Things that are locked are found but not changed, and hidden ones are skipped. A search stays within one paragraph, and there are no wildcards.
+
 ## Not in PressForge yet
 
-Find and replace, mail merge, CMYK or spot colours, bleed and crop marks.
+CMYK or spot colours, pictures from a mail merge list, and wildcards in a search.
 
 ## Slideshows
 

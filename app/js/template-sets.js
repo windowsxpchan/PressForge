@@ -8,25 +8,25 @@ const mm = 72 / 25.4, A4 = [210 * mm, 297 * mm], A4L = [297 * mm, 210 * mm], A5 
 
 // ---- helpers -----------------------------------------------------------------------------------
 const heavy = (f) => /Black|Impact|Script|Franklin/.test(f);
-const H = (k, t, text, size, x, y, w, h, o = {}) => k.t(text, size, x, y, w, h, { font: t.hf, b: !heavy(t.hf), color: t.ink, sp: 0.95, ...o });
-const T = (k, t, text, size, x, y, w, h, o = {}) => k.t(text, size, x, y, w, h, { font: t.bf, color: t.ink, ...o });
-const mid = { align: 'center', valign: 'middle' }, cen = { align: 'center' };
+export const H = (k, t, text, size, x, y, w, h, o = {}) => k.t(text, size, x, y, w, h, { font: t.hf, b: !heavy(t.hf), color: t.ink, sp: 0.95, ...o });
+export const T = (k, t, text, size, x, y, w, h, o = {}) => k.t(text, size, x, y, w, h, { font: t.bf, color: t.ink, ...o });
+export const mid = { align: 'center', valign: 'middle' }, cen = { align: 'center' };
 /** A picture in theme colours that show up on `bg`. */
-function pic(k, t, name, cx, cy, size, bg = t.bg) {
-  const l = [t.a, t.b, t.ink, t.s, t.bg, '#ffffff'].filter((c) => contrast(c, bg) > 1.7), a = l[0] ?? t.ink, b = [t.b, t.s, t.bg, t.ink, '#ffffff'].find((c) => c !== a && contrast(c, a) > 1.6) ?? bg, c = l.find((x) => x !== a && x !== b && contrast(x, b) > 1.3) ?? a;
+export function pic(k, t, name, cx, cy, size, bg = t.bg) {
+  const l = [t.a, t.b, t.ink, t.s, t.bg, '#ffffff'].filter((c) => contrast(c, bg) > 1.7), a = l[0] ?? t.ink, seen = [t.b, t.s, t.bg, t.ink, '#ffffff'].filter((c) => c !== a && contrast(c, a) > 1.6), b = seen.find((c) => contrast(c, bg) > 1.25) ?? seen[0] ?? bg, c = l.find((x) => x !== a && x !== b && contrast(x, b) > 1.3) ?? a;
   icon(k, name, cx, cy, size, a, b, c);
 }
 /** Breaks a headline into up to n lines of about equal length. */
-function lines(text, max) {
+export function lines(text, max) {
   if (text.includes('\n') || text.length <= max) return text; const w = text.split(' '); if (w.length < 2) return text; let best = null;
   for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), d = Math.max(a.length, b.length); if (!best || d < best.d) best = { d, s: `${a}\n${b}` }; } return best.s;
 }
 /** WordArt that keeps letters near their natural width; centred in the space it is given. */
-function art(k, t, text, x, y, w, h, o = {}) {
+export function art(k, t, text, x, y, w, h, o = {}) {
   const s = styleBy(o.style ?? t.wa), rows = lines(text, 13).split('\n'), long = Math.max(...rows.map((r) => r.length)), bw = w * k.w, want = (bw / Math.max(3, long * 0.52)) * rows.length * 1.12, bh = Math.min(h * k.h, want), wide = Math.min(bw, (bh / rows.length / 1.12) * long * 0.9);
   const bg = o.bg ?? t.bg, plain = s.fill?.type === 'solid' && !s.layers && contrast(s.fill.color, bg) < 2.2; return k.wa(s.name, rows.join('\n'), x + (w - wide / k.w) / 2, y + (h - bh / k.h) / 2, wide / k.w, bh / k.h, { ...(plain && { fill: { type: 'solid', color: on(bg, t.a, t.b, t.ink), alpha: 1 } }) });
 }
-const cap = (s) => s.toUpperCase();
+export const cap = (s) => s.toUpperCase();
 const dark = (k, t) => (t.dark ? t.s : t.ink);
 
 // ---- upright pages: flyers, posters, invitations, greeting cards -------------------------------
