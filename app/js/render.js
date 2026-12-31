@@ -1,6 +1,7 @@
 /* Draws pages as DOM with inline styles only, so screen, print, SVG and PNG share one renderer. SPDX-License-Identifier: AGPL-3.0-only */
 import { shapePath } from './shapes.js';
 import { warped, fitted, artLayers } from './wordart.js';
+import { altOf } from './alt.js';
 import { tableLines, framesOf, clone, allPages, bounds } from './model.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -242,7 +243,11 @@ function drawTable(o, host) {
   if (own) for (const l of tableLines(o)) { const x = trackAt(o.cols, l.c), y = trackAt(o.rows, l.r), k = l.w / 2, e = document.createElement('div'); css(e, { position: 'absolute', left: x - k + 'px', top: y - k + 'px', width: (l.v ? 0 : trackAt(o.cols, l.c2) - x) + l.w + 'px', height: (l.v ? trackAt(o.rows, l.r2) - y : 0) + l.w + 'px', background: l.color, 'pointer-events': 'none' }); host.append(e); }
 }
 
-export function renderObject(doc, o, urls, depth = 0) {
+/** Draws an object and gives it its description. In a PDF only the drawing itself can carry one, not the box around it. */
+export function renderObject(doc, o, ...rest) {
+  const e = drawObject(doc, o, ...rest), alt = altOf(o); if (o.deco) e.setAttribute('aria-hidden', 'true'); if (alt) { const to = [...e.querySelectorAll('svg')].find((s) => !s.hasAttribute('role') && s.childNodes.length) ?? e; to.setAttribute('role', 'img'); to.setAttribute('aria-label', alt); } return e;
+}
+function drawObject(doc, o, urls, depth = 0) {
   const e = document.createElement('div'); e.dataset.id = o.id;
   css(e, { position: 'absolute', left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px', transform: o.rot ? `rotate(${o.rot}deg)` : null, opacity: o.opacity !== undefined && o.opacity < 1 ? String(o.opacity) : null, display: o.hidden ? 'none' : null });
   if (o.type === 'group') {

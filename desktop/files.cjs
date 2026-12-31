@@ -11,7 +11,7 @@ const ask = async (win, name, ext) => { if (!NAMES[ext]) throw new Error('Unknow
 
 /** Lays the pages out in a hidden window with scripting off, then runs `job` on it. */
 async function withPages({ html, pictures = {} }, job) { const id = crypto.randomUUID(), mine = [`${id}/index`, ...Object.keys(pictures).map((k) => `${id}/${k}`)], w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } }); pages.set(mine[0], html); for (const [k, p] of Object.entries(pictures)) pages.set(`${id}/${k}`, p); try { await w.loadURL(`pressforge://app/print/${id}/index`); await new Promise((ok) => setTimeout(ok, html.includes('@font-face') ? 700 : 0)); return await job(w.webContents); } finally { for (const k of mine) pages.delete(k); w.destroy(); } }
-exports.pdf = async (job) => { if (typeof job === 'string') job = { html: job }; const b = await withPages(job, (c) => c.printToPDF({ preferCSSPageSize: true, printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })); return job.boxes ? addBoxes(b, job.boxes) : b; };
+exports.pdf = async (job) => { if (typeof job === 'string') job = { html: job }; const b = await withPages(job, (c) => c.printToPDF({ preferCSSPageSize: true, printBackground: true, generateTaggedPDF: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })); return job.boxes ? addBoxes(b, job.boxes) : b; };
 /** The CMYK profiles that Windows and Adobe programs keep on this computer, all or one by its file name. */
 exports.inkProfiles = async (name) => {
   const env = process.env, dirs = [path.join(env.SystemRoot ?? 'C:\\Windows', 'System32/spool/drivers/color'), ...[env['CommonProgramFiles(x86)'], env.CommonProgramFiles].filter(Boolean).flatMap((d) => ['Recommended', ''].map((s) => path.join(d, 'Adobe/Color/Profiles', s)))], out = new Map();
@@ -20,6 +20,20 @@ exports.inkProfiles = async (name) => {
 };
 /** What a printer is told. Sheets with several pages on them bring their own paper size and which edge to turn them on. */
 exports.printing = ({ paper, duplex }) => ({ printBackground: true, margins: { marginType: 'none' }, ...(paper && { pageSize: { width: Math.round((Math.min(paper.w, paper.h) * 25400) / 72), height: Math.round((Math.max(paper.w, paper.h) * 25400) / 72) }, landscape: paper.w > paper.h }), ...(['shortEdge', 'longEdge'].includes(duplex) && { duplexMode: duplex }) });
+// ---- converting many files: the window only gets numbers for the files and folders the person picked, never a free choice of path.
+const picked = new Map(), MOST = 5000; let ticket = 0; const hand = (kind, at) => { const id = `${kind}${++ticket}`; picked.set(id, { kind, at }); return id; }, held = (id, kind) => { const x = picked.get(id); if (!x || x.kind !== kind) throw new Error('Choose the folder again.'); return x.at; };
+exports.outOf = (dir) => ({ id: hand('out', dir), name: path.join(path.basename(path.dirname(dir)), path.basename(dir)) });
+/** All designs in a folder, by name. Folders made by an earlier run and hidden ones are passed over. */
+exports.listFolder = async (root, deep = true, most = MOST) => {
+  const list = [], skip = path.join(root, 'Converted').toLowerCase(), go = async (dir, depth) => { const l = (await fs.readdir(dir, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); for (const e of l) if (e.isFile() && exports.isDoc(e.name) && !e.name.startsWith('~$')) { if (list.length > most) return; const f = path.join(dir, e.name); list.push({ id: hand('file', f), name: e.name, rel: path.relative(root, dir).split(path.sep).join('/') }); } if (deep && depth < 12) for (const e of l) if (e.isDirectory() && !/^[.$]/.test(e.name) && path.join(dir, e.name).toLowerCase() !== skip) await go(path.join(dir, e.name), depth + 1); };
+  await go(root, 0); return { from: path.basename(root), files: list.slice(0, most), more: list.length > most, out: exports.outOf(path.join(root, 'Converted')) };
+};
+exports.readPicked = (id) => fs.readFile(held(id, 'file'));
+/** Writes into the chosen folder under a free name, so nothing that is there is ever replaced. */
+exports.writePicked = async ({ out, rel = '', name, data }) => {
+  const root = path.resolve(held(out, 'out')), ext = path.extname(String(name)).slice(1).toLowerCase(), dir = path.resolve(root, String(rel)); if (!NAMES[ext] || path.basename(String(name)) !== name || /[<>:"|?*\x00-\x1f]/.test(name)) throw new Error('That name cannot be used.'); if (dir !== root && !dir.startsWith(root + path.sep)) throw new Error('Not allowed.');
+  await fs.mkdir(dir, { recursive: true }); const stem = name.slice(0, -ext.length - 1); for (let n = 1; n < 1000; n++) { const f = path.join(dir, n > 1 ? `${stem} (${n}).${ext}` : name); let h; try { h = await fs.open(f, 'wx'); } catch (e) { if (e.code === 'EEXIST') continue; throw new Error(e.code === 'EPERM' || e.code === 'EACCES' ? 'You may not write in that folder.' : e.message); } try { await h.writeFile(Buffer.from(data)); } catch (e) { await h.close(); await fs.rm(f, { force: true }); throw new Error(e.code === 'ENOSPC' ? 'The disk is full.' : e.message); } await h.close(); return path.basename(f); } throw new Error('There are too many files with that name.');
+};
 exports.register = (trusted) => {
   const on = (n, f) => ipcMain.handle(n, (e, ...a) => { if (!trusted(e)) throw new Error('Not allowed.'); return f(BrowserWindow.fromWebContents(e.sender), ...a); });
   on('open', async (w) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: ['openFile'], filters: [{ name: 'Publications', extensions: ['pub', 'pptx', 'ppt', 'potx', 'ppsx', 'pptm', 'pot', 'pps', 'pdf', 'ai', 'pforge'] }] }); return r.canceled ? null : exports.read(r.filePaths[0]); });
@@ -28,5 +42,8 @@ exports.register = (trusted) => {
   on('ink-profiles', (w, name) => exports.inkProfiles(name));
   on('pdf-bytes', (w, job) => exports.pdf(job));
   on('print', (w, job) => withPages(job, (c) => new Promise((ok, no) => c.print(exports.printing(job), (done, why) => (done || /cancel/i.test(why) ? ok(done) : no(new Error('Printing did not work: ' + why)))))));
+  on('batch-pick', async (w, { folder, deep } = {}) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: folder ? ['openDirectory'] : ['openFile', 'multiSelections'], ...(!folder && { filters: [{ name: 'Publications', extensions: ['pub', 'pptx', 'ppt', 'potx', 'ppsx', 'pptm', 'pot', 'pps', 'pdf', 'ai', 'pforge'] }] }) }); if (r.canceled) return null; picked.clear(); if (folder) return exports.listFolder(r.filePaths[0], deep !== false); const l = r.filePaths.filter(exports.isDoc); lastDir = path.dirname(l[0] ?? r.filePaths[0]); return { files: l.slice(0, MOST).map((f) => ({ id: hand('file', f), name: path.basename(f), rel: '' })), more: l.length > MOST, out: exports.outOf(path.join(lastDir, 'Converted')) }; });
+  on('batch-out', async (w) => { const r = await dialog.showOpenDialog(w, { defaultPath: lastDir, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : exports.outOf(r.filePaths[0]); });
+  on('batch-read', (w, id) => exports.readPicked(id)); on('batch-write', (w, o) => exports.writePicked(o)); on('batch-show', (w, id) => shell.openPath(held(id, 'out')));
   on('show', (w, p) => { if (allowed.has(path.resolve(p))) shell.showItemInFolder(p); });
 };

@@ -2,6 +2,7 @@
  * Works by comparing the design with the file it came from: whatever did not change keeps its original bytes.
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+import { altOf } from '../alt.js';
 import { EMU } from './import.js';
 import { hasShow } from '../slides.js';
 import { Contents, Drawing, B, L, S, put, putList, get, val, open, parse, bytesOf, kid, node, pairs, readProps, propsNode, concat, u16, u32 } from './records.js';
@@ -104,6 +105,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   const setProps = async (p, t, o, type, keys, label) => {
     const want = (...k) => keys === '*' || k.some((x) => keys.has(x)), set = (id, v, cx) => p.set(id & 0x3fff, { id, v, cx }), tset = (id, v) => t.set(id & 0x3fff, { id, v });
     if (want('rot', 'flipH', 'flipV')) { const r = turnOf(o); if (r) set(4, fix(r)); else p.delete(4); }
+    if (want('alt')) { if (o.alt) set(0xc381, 0, wide(o.alt)); else p.delete(0x381); }
     if (want('fill')) await setFill(p, o, o.fill, label);
     if (want('line', 'sides')) setLine(p, t, o, type);
     if (want('shadow')) { const s = o.shadow, bits = (p.get(0x23f)?.v ?? 0) & ~0x20002; [0x204, 0x205, 0x206].forEach((i) => p.delete(i)); if (s) { set(0x201, rgb(s.color)); if ((s.alpha ?? 1) < 1) set(0x204, fix(s.alpha)); set(0x205, emu(s.x)); set(0x206, emu(s.y)); set(0x23f, bits | 0x20002); if (s.blur) miss(label, 'the soft edge of its shadow'); } else if (keys !== '*') set(0x23f, bits | 0x20000); }
@@ -124,7 +126,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     if (want('columns', 'gap')) { if (o.columns > 1) { tset(0x8c, o.columns); tset(0x8d, emu(o.gap ?? 12)); } else t.delete(0x8c); }
     for (const [k, what] of [['opacity', 'its transparency'], ['gray', 'its picture effect'], ['saturate', 'its picture effect'], ['blur', 'its picture effect'], ['hidden', 'being hidden (it will be visible)'], ['art', 'its decorative border']]) if (want(k) && (k === 'opacity' ? (o.opacity ?? 1) !== 1 : o[k])) miss(label, what);
   };
-  const GROUPS = ['rot', 'fill', 'line', 'sides', 'shadow', 'adj', 'shape', 'custom', 'img', 'crop', 'bright', 'contrast', 'recolor', 'wordArt', 'inset', 'columns', 'gap', 'opacity', 'gray', 'saturate', 'blur', 'hidden', 'art', 'flipH', 'flipV', 'valign'];
+  const GROUPS = ['alt', 'rot', 'fill', 'line', 'sides', 'shadow', 'adj', 'shape', 'custom', 'img', 'crop', 'bright', 'contrast', 'recolor', 'wordArt', 'inset', 'columns', 'gap', 'opacity', 'gray', 'saturate', 'blur', 'hidden', 'art', 'flipH', 'flipV', 'valign', 'wrap'];
 
   // ---- objects
   const textIdOf = (story) => { if (!plan.ids.has(story)) { const n = base.stories[story]?.pub; plan.ids.set(story, n !== undefined && doc.stories[story].pub === n ? n : nextText++); } return plan.ids.get(story); };
@@ -155,7 +157,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     const type = typeOf(o), zero = [B(0x0c, 0x28), B(0x0d, 0x28)], area = [B(0xaa, 0x20, emu(o.w)), B(0xab, 0x20, emu(o.h))]; let seq;
     if (o.type === 'group') {
       seq = C.add(0x30, home, [B(1, 0x08), B(4, 0x10, 0x3000), ...zero]);
-      const { real } = boxOf(o, at), p = new Map(); if (turnOf(o)) p.set(4, { id: 4, v: fix(turnOf(o)) });
+      const { real } = boxOf(o, at), p = new Map(), alt = altOf(o); if (turnOf(o)) p.set(4, { id: 4, v: fix(turnOf(o)) }); if (alt) p.set(0x381, { id: 0xc381, v: 0, cx: wide(alt) });
       const lead = node(0x0f, 0xf004, [node(1, 0xf009, concat(real.map(u32))), node(2, 0xf00a, concat([u32(D.spid()), u32((flags(o, inGroup) & ~0x800) | 1)])), ...(p.size ? [propsNode(0xf00b, p)] : []), pairs(D.pair, 0xf011, [[0x6801, seq]])]);
       setAnchor(lead, o, at, inGroup); (D.boxes ??= new Map()).set(seq, node(0x0f, 0xf003, [lead])); D.map.set(seq, lead); saved.add('groups'); return seq;
     }
@@ -169,6 +171,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     else if (o.type === 'wordart') seq = C.add(0x20, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 0x3003), ...zero]);
     else if (text !== undefined) { seq = C.add(1, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 3), ...zero, B(0x27, 0x20, text), B(0x2b, 0x08), B(0x2c, 0x08), ...area], 3); freshFrames.add(o.story); }
     else seq = C.add(1, home, [B(2, 0x08), B(3, 0x08), ...zero, B(0x34, 0x20, 0), ...area]);
+    if (FLOWS(o)) setWrap(seq, o);
     if (['middle', 'bottom'].includes(o.valign) && text !== undefined && o.type !== 'table') put(C.list(seq), B(0x35, 0x20, o.valign === 'middle' ? 1 : 2));
     const p = new Map(), t = new Map(), set = (m, l) => l.forEach(([id, v]) => m.set(id, { id, v }));
     set(p, [...(text !== undefined ? [[0x80, text]] : []), ...[0x81, 0x82, 0x83, 0x84].map((i) => [i, 0x8ee0]), [0x181, 0x8000007], [0x183, 0x8000007], [0x1bf, 0x100000], [0x1c0, 0x8000000], [0x1c2, 0x8000007], [0x1ff, 0x80000], [0x201, 0x8000004], [0x384, 0x8ee0], [0x385, 0x8ee0], [0x386, 0x8ee0], [0x387, 0x8ee0]]);
@@ -179,6 +182,8 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     saved.add(o.story ? 'new text boxes' : { image: 'new pictures', wordart: 'WordArt', table: 'new tables' }[o.type] ?? (LINES.has(type) ? 'new lines' : 'new shapes')); return seq;
   };
 
+  /** Whether other text makes room for this object: block 4 holds how, and block 5 with a 4 says that it does not. */
+  const FLOWS = (o) => !!o.story || ['image', 'wordart', 'table'].includes(o.type), setWrap = (seq, o) => { const l = C.list(seq), on = o.wrap === 'square'; put(l, on ? B(4, 0x10, 0) : null, 4); put(l, on ? null : B(5, 0x10, 4), 5); };
   const update = async (o, b, at, inGroup, label) => {
     const seq = o.pub.seq, n = D.map.get(seq), keys = new Set(GROUPS.filter((k) => !same(o[k] || null, b[k] || null) && !(k === 'rot' && near(o.rot, b.rot))));
     if (keys.size) {
@@ -186,6 +191,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
       swapProps(n, 0xf00b, p); if (had || t.size) swapProps(n, 0xf122, t);
       const a = kid(n, 0xf00a), v = new DataView(a.data.buffer, a.data.byteOffset); v.setUint32(4, (v.getUint32(4, true) & ~0xc0) | (o.flipH ? 0x40 : 0) | (o.flipV ? 0x80 : 0), true);
       if (keys.has('shape')) a.ver = (type << 4) | 2;
+      if (keys.has('wrap') && FLOWS(o)) setWrap(seq, o);
       if (keys.has('valign')) put(C.list(seq), o.valign === 'middle' || o.valign === 'bottom' ? B(0x35, 0x20, o.valign === 'middle' ? 1 : 2) : null, 0x35);
       if (keys.has('img')) { const l = C.list(seq), name = get(l, 0x3a); if (name) { const q = val(name); put(l, null, 0x3a); C.remove([q]); } }
       const words = { rot: 'rotation', fill: 'fills', line: 'outlines', sides: 'outlines', img: 'replaced pictures', wordArt: 'WordArt' }; keys.forEach((k) => saved.add(words[k] ?? 'styling'));

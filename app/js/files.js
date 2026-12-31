@@ -1,6 +1,6 @@
 /* Opening, saving, recovery copies and exports. SPDX-License-Identifier: AGPL-3.0-only */
 import { flattenArt } from './wordart.js';
-import { app, emit, on, openDoc, snapshot, addRevision, tidyStories, urlOf } from './state.js';
+import { app, emit, on, openDoc, shared, addRevision, tidyStories, urlOf } from './state.js';
 import { zip, unzip, isZip, names } from './zip.js';
 import { importPub } from './pub/import.js';
 import { importAi, readPdf, isAi, isOldAi } from './ai/import.js';
@@ -19,7 +19,7 @@ import { exportPptx } from './pptx.js';
 const desk = globalThis.pressforgeDesktop; // present in the desktop program only
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const MEDIA = 'application/vnd.pressforge';
-const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 100) || 'design';
+export const safeName = (s) => (s || 'design').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 100) || 'design';
 
 // ---- .pforge: a ZIP with JSON, pictures, revisions and (if any) the original .pub --------------
 /** Only the mixes that something in the design still uses. */
@@ -45,23 +45,29 @@ export async function unpackDoc(u8) {
 }
 
 const inWindows = (f) => { const c = document.createElement('canvas').getContext('2d'), w = (q) => { c.font = '40px ' + q; return c.measureText('mmwwiiQ09&').width; }; return !keptFonts().includes(f) && ['monospace', 'serif'].some((b) => w(`"${f}",${b}`) !== w(b)); };
-/** Opens .pptx and .ppt slideshows. Gives undefined for any other file, null when the person cancels. */
-async function openPowerPoint(u8, title, name) {
+/** Without a person to ask, a locked file is an error with the code 'password'. */
+const wordFor = async (e, ask, name, again) => { if (e.code !== 'password' || !ask) throw e; return askPassword(name, again); };
+/** Reads .pptx and .ppt slideshows. Gives undefined for any other file, null when the person cancels. */
+async function readPowerPoint(u8, title, name, ask) {
   const zip = isZip(u8), cfb = !zip && isCfb(u8) ? readCfb(u8) : null, locked = cfb?.streams.has('EncryptedPackage'), old = cfb && isPpt(cfb.streams); if (zip) { if (!isPptx(names(u8))) return undefined; } else if (!locked && !old) return undefined;
-  await fontsReady; const slow = u8.length > 4e6, progress = (i, n) => { if (n > 20 || slow) toast(`Opening slide ${i + 1} of ${n}\u2026`, 60000); }; let word, got = null; for (let again = false; !got; again = true) try { got = old ? await importPpt(u8, title || 'PowerPoint slideshow', { cfb, password: word, progress }) : await importPptx(locked ? await unlockPptx(cfb.streams, word) : u8, title || 'PowerPoint slideshow', { progress }); } catch (e) { if (e.code !== 'password') throw e; word = await askPassword(name, again); if (word === null) return null; }
-  const { doc } = got; if (doc.pages.length > 20 || slow) toast(`${doc.pages.length} slides opened.`); openDoc(doc); addRevision(old ? 'Opened from .ppt' : 'Opened from .pptx'); emit('opened-pub', doc.warnings ?? []); return doc;
+  await fontsReady; const slow = u8.length > 4e6, progress = (i, n) => { if (ask && (n > 20 || slow)) toast(`Opening slide ${i + 1} of ${n}\u2026`, 60000); }; let word, got = null; for (let again = false; !got; again = true) try { got = old ? await importPpt(u8, title || 'PowerPoint slideshow', { cfb, password: word, progress }) : await importPptx(locked ? await unlockPptx(cfb.streams, word) : u8, title || 'PowerPoint slideshow', { progress }); } catch (e) { word = await wordFor(e, ask, name, again); if (word === null) return null; }
+  const { doc } = got; if (ask && (doc.pages.length > 20 || slow)) toast(`${doc.pages.length} slides opened.`); return { doc, label: old ? 'Opened from .ppt' : 'Opened from .pptx' };
 }
-export async function openBytes(u8, name = '', handle = null) {
-  const title = name.replace(/\.[^.]+$/, '');
-  const ppt = await openPowerPoint(u8, title, name); if (ppt !== undefined) return ppt;
-  if (isZip(u8)) { const { doc, original } = await unpackDoc(u8); openDoc(doc, { original, handle }); return doc; }
-  await fontsReady; if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; openDoc(doc, { original: u8 }); addRevision('Opened from .pub'); emit('opened-pub', doc.warnings ?? []); return doc; }
+/** Reads any file PressForge knows as {doc, original, label}, without showing it. `ask` lets it ask for passwords and pages. */
+export async function readFile(u8, name = '', ask = false) {
+  const title = name.replace(/\.[^.]+$/, ''), ready = (r) => { const { doc } = r; doc.revisions ??= []; doc.images ??= {}; doc.stories ??= {}; doc.masters ??= []; return r; };
+  const ppt = await readPowerPoint(u8, title, name, ask); if (ppt !== undefined) return ppt && ready(ppt);
+  if (isZip(u8)) return ready(await unpackDoc(u8));
+  await fontsReady; if (isCfb(u8)) { const { doc } = await importPub(u8); doc.title = title || 'Publisher document'; return ready({ doc, original: u8, label: 'Opened from .pub' }); }
   if (isAi(u8) || isOldAi(u8)) {
-    const flow = !/\.(ai|ait)$/i.test(name) && !isOldAi(u8); let pdf, word; for (let again = false; !pdf; again = true) try { pdf = await readPdf(u8, word); } catch (e) { if (e.code !== 'password') throw e; word = await askPassword(name, again); if (word === null) return null; }
-    const only = flow && pdf.list.length > 40 ? await askPages(pdf.list.length) : null; if (only === false) return null; const busy = flow && (only ?? pdf.list).length > 5 ? (i, n) => i % 5 === 0 && toast(`Opening page ${i + 1} of ${n}\u2026`, 60000) : null, { doc } = await importAi(pdf, title || (flow ? 'PDF' : 'Illustrator design'), { flow, only, progress: busy }); if (busy) toast(`${doc.pages.length} pages opened.`);
-    openDoc(doc); addRevision(flow ? 'Opened from .pdf' : 'Opened from .ai'); emit('opened-pub', doc.warnings ?? []); return doc;
+    const flow = !/\.(ai|ait)$/i.test(name) && !isOldAi(u8); let pdf, word; for (let again = false; !pdf; again = true) try { pdf = await readPdf(u8, word); } catch (e) { word = await wordFor(e, ask, name, again); if (word === null) return null; }
+    const only = ask && flow && pdf.list.length > 40 ? await askPages(pdf.list.length) : null; if (only === false) return null; const busy = ask && flow && (only ?? pdf.list).length > 5 ? (i, n) => i % 5 === 0 && toast(`Opening page ${i + 1} of ${n}\u2026`, 60000) : null, { doc } = await importAi(pdf, title || (flow ? 'PDF' : 'Illustrator design'), { flow, only, progress: busy }); if (busy) toast(`${doc.pages.length} pages opened.`);
+    return ready({ doc, label: flow ? 'Opened from .pdf' : 'Opened from .ai' });
   }
   throw new Error('PressForge opens .pub, .pptx, .ppt, .pdf, .ai and .pforge files.');
+}
+export async function openBytes(u8, name = '', handle = null) {
+  const r = await readFile(u8, name, true); if (!r) return null; const { doc, original = null, label } = r; openDoc(doc, { original, handle: label ? null : handle }); if (label) { addRevision(label); emit('opened-pub', doc.warnings ?? []); } return doc;
 }
 export async function pickFile(accept) {
   return new Promise((done) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => done(i.files[0] ?? null); i.oncancel = () => done(null); i.click(); });
@@ -102,7 +108,7 @@ export const saveQuietly = () => inTurn(async () => {
   const doc = app.doc, to = app.handle, n = edits; if (!app.dirty || !to || stuck) return false;
   if (to.cloud && app.live?.on()) return app.live.sync(true);
   try {
-    const snap = snapshot(), data = await packDoc(); let h = to; if (to.cloud) { h = await app.saveRemoteQuietly(data, to); app.synced?.(doc, h.cloud, snap); } else if (desk) await desk.save({ name: safeName(doc.title) + '.pforge', ext: 'pforge', data, path: to, quiet: true }); else { const w = await to.createWritable(); await w.write(data); await w.close(); }
+    const snap = shared(), data = await packDoc(); let h = to; if (to.cloud) { h = await app.saveRemoteQuietly(data, to); app.synced?.(doc, h.cloud, snap); } else if (desk) await desk.save({ name: safeName(doc.title) + '.pforge', ext: 'pforge', data, path: to, quiet: true }); else { const w = await to.createWritable(); await w.write(data); await w.close(); }
     if (app.doc !== doc) return true; app.handle = h; if (n === edits) app.dirty = false; app.savedAt = Date.now(); app.savedBy = 'auto'; emit('saved'); return true;
   } catch (e) { if (app.doc === doc) { if (e.clash || e.code === 'signin') stuck = e; if (!told || stuck) emit('autosave-stuck', String(e.message).replace(/^Error invoking remote method '\w+': (Error: )?/, '')); told = true; } return false; }
 });
@@ -190,13 +196,13 @@ const db = () => new Promise((ok, no) => { const r = indexedDB.open('pressforge'
 const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const q = fn(d.transaction('docs', mode).objectStore('docs')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
 export const recents = async () => (await tx('readonly', (s) => s.getAll())).sort((a, b) => b.time - a.time);
 /** Puts another design among the recent ones on the start screen, without opening it. */
-export async function keepAs(doc) { const file = await packDoc(doc, null), a = exportArea(doc.pages[0], doc), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / a.w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); }
+export async function keepAs(doc) { delete doc.comments; const file = await packDoc(doc, null), a = exportArea(doc.pages[0], doc), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / a.w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); }
 export const forget = (id) => tx('readwrite', (s) => s.delete(id));
 let timer = null, last = '';
 export function autosave() {
   if (app.embed) return; clearTimeout(timer);
   timer = setTimeout(async () => {
-    const snap = snapshot() + Object.entries(app.doc.images).map(([id, i]) => (i.media && !i.gone ? id + i.name : '')).join() + (app.doc.merge?.time ?? ''); if (snap === last) return;
+    const snap = shared() + Object.entries(app.doc.images).map(([id, i]) => (i.media && !i.gone ? id + i.name : '')).join() + (app.doc.merge?.time ?? ''); if (snap === last) return;
     try { const doc = app.doc, file = await packDoc(), thumb = await pagePng(doc.pages[0], { scale: Math.min(1, 240 / exportArea(doc.pages[0]).w), doc }).catch(() => null); await tx('readwrite', (s) => s.put({ id: doc.id, title: doc.title, time: Date.now(), file, thumb })); last = snap; emit('autosaved'); } catch (e) { console.warn('Recovery copy failed', e); emit('autosave-failed'); }
   }, 1500);
 }

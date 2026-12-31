@@ -64,7 +64,7 @@ export async function exportPub(original, doc) {
           const c = only && (o.line.color === b.line.color || patchFopt(s, 0x1c0, rgbOf(o.line.color))), w = only && (near(o.line.w, b.line.w, 1e-6) || patchFopt(s, 0x1cb, Math.round(o.line.w * EMU)));
           c && w ? saved.add('outlines') : miss(label, 'its outline');
         }
-        for (const [k, t] of [['img', 'the replaced picture'], ['crop', 'its crop'], ['flipH', 'its flip'], ['flipV', 'its flip'], ['shape', 'its shape'], ['adj', 'its shape handles'], ['sides', 'its borders'], ['shadow', 'its shadow'], ['bright', 'its brightness'], ['contrast', 'its contrast'], ['recolor', 'its recolouring'], ['opacity', 'its transparency'], ['valign', 'its text alignment'], ['inset', 'its text margins'], ['columns', 'its columns'], ['hidden', 'being hidden'], ['wordArt', 'its WordArt text'], ['gray', 'its picture effect'], ['saturate', 'its picture effect'], ['blur', 'its picture effect'], ['story', 'its text link']]) if (!same(o[k] || null, b[k] || null)) miss(label, t);
+        for (const [k, t] of [['alt', 'its description'], ['img', 'the replaced picture'], ['crop', 'its crop'], ['flipH', 'its flip'], ['flipV', 'its flip'], ['shape', 'its shape'], ['adj', 'its shape handles'], ['sides', 'its borders'], ['shadow', 'its shadow'], ['bright', 'its brightness'], ['contrast', 'its contrast'], ['recolor', 'its recolouring'], ['opacity', 'its transparency'], ['valign', 'its text alignment'], ['inset', 'its text margins'], ['columns', 'its columns'], ['hidden', 'being hidden'], ['wordArt', 'its WordArt text'], ['gray', 'its picture effect'], ['saturate', 'its picture effect'], ['blur', 'its picture effect'], ['story', 'its text link']]) if (!same(o[k] || null, b[k] || null)) miss(label, t);
         if (b.type === 'table') { if (o.cells.length !== b.cells.length || o.cols.length !== b.cols.length) { miss(label, 'added or removed rows, columns or merged cells'); o.pub.skip = true; } else { delete o.pub.skip; tracks(s, o, b, label); if (tableLook(o) && tableLook(o) !== tableLook(b)) miss(label, 'its table lines and cell colours'); } }
         if (b.children) visit(b.children, absB, abs, s?.anchor ? { o, b } : null);
       }
@@ -217,7 +217,7 @@ export async function exportPub(original, doc) {
   return { bytes, saved: [...saved], lost: [...new Set(lost)] };
 }
 const push = (list, end, blob) => { const l = list.at(-1); if (l && l.blob === blob) l.end = end; else list.push({ end, blob }); };
-const strip = (paras) => JSON.stringify(paras.map(({ k, runs, cont, ...p }) => { const out = []; for (const { k: _, ...r } of runs) { const l = out.at(-1); if (l && same({ ...l, t: 0 }, { ...r, t: 0 })) l.t += r.t; else out.push({ ...r }); } return { ...p, runs: out }; }));
+const strip = (paras) => JSON.stringify(paras.map(({ k, runs, cont, st, ...p }) => { const out = []; for (const { k: _, ...r } of runs) { const l = out.at(-1); if (l && same({ ...l, t: 0 }, { ...r, t: 0 })) l.t += r.t; else out.push({ ...r }); } return { ...p, runs: out }; }));
 const sameText = (a, b) => strip(a) === strip(b);
 
 /** Opens the finished file again and compares it with what was meant to be written. */

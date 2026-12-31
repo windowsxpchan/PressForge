@@ -4,12 +4,13 @@ import { addMedia, placeMedia } from './media.js';
 import { renderPage } from './render.js';
 import { proof } from './inks.js';
 import { TextEditor, growText } from './text.js';
-import { scaleContent, bounds, union, copyObject, uid } from './model.js';
+import { scaleContent, bounds, union, copyObject, uid, isMade } from './model.js';
 import { h, $, icon } from './dom.js';
 import { exportArea } from './files.js';
 import { prefs, moves } from './settings.js';
-import { followers, capture, follow, rowOf, reorder } from './relate.js';
+import { followers, capture, follow, keeping, rowOf, reorder } from './relate.js';
 import { drawPoints, pointsDown, pointsDouble } from './points.js';
+import { sizeText } from './lengths.js';
 
 const D = Math.PI / 180;
 let stage, world, over, hud, rulers = [], pageEl = null, drag = null, snapLines = [], space = false, queued = false;
@@ -19,7 +20,7 @@ const vars = (e, o) => Object.assign(e.style, o);
 export function initCanvas() {
   stage = $('#stage'); world = $('#world'); over = $('#over'); hud = $('#hud'); rulers = [$('#rulerX'), $('#rulerY')];
   for (const k of ['pointerdown', 'pointermove', 'dblclick', 'wheel', 'contextmenu']) stage.addEventListener(k, (e) => { if (!app.doc) e.stopImmediatePropagation(); }, { capture: true, passive: true }); // Nothing to act on before a design is open.
-  stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', hover); stage.addEventListener('dblclick', dbl); stage.addEventListener('wheel', wheel, { passive: false }); stage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = hit(e); if (id && !app.sel.has(id)) select(id); emit('context', e.clientX, e.clientY); });
+  stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', hover); const point = (e) => { if (!prefs.rulers) return; const r = stage.getBoundingClientRect(); mouse = e.type === 'pointerleave' ? null : [e.clientX - r.left, e.clientY - r.top]; drawRulers(); }; stage.addEventListener('pointermove', point); stage.addEventListener('pointerleave', point); stage.addEventListener('dblclick', dbl); stage.addEventListener('wheel', wheel, { passive: false }); stage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = hit(e); if (id && !app.sel.has(id)) select(id); emit('context', e.clientX, e.clientY, null, toWorld(e)); });
   stage.addEventListener('dragover', (e) => e.preventDefault()); stage.addEventListener('drop', (e) => { e.preventDefault(); emit('drop', e, toWorld(e)); });
   addEventListener('keydown', (e) => { if (e.code === 'Space' && !typing()) { space = true; stage.classList.add('pan'); e.preventDefault(); } }); addEventListener('keyup', (e) => { if (e.code === 'Space') { space = false; stage.classList.remove('pan'); } }); addEventListener('blur', () => { space = false; stage.classList.remove('pan'); });
   new ResizeObserver(() => { if (isFitted()) fit(fitted.how); else place(); }).observe(stage);
@@ -45,7 +46,7 @@ export function place() {
   if (quiet) return;
   const { x, y, z } = app.view; world.style.transform = `translate(${x}px,${y}px) scale(${z})`; world.style.setProperty('--px', 1 / z + 'px');
   if (app.doc?.page.infinite) { let g = 24 * z; while (g < 14) g *= 4; while (g > 80) g /= 4; stage.style.backgroundSize = `${g}px ${g}px`; stage.style.backgroundPosition = `${x}px ${y}px`; } else stage.style.backgroundSize = '';
-  overlay(); drawRulers(); emit('view');
+  overlay(); emit('view');
 }
 /** The part of the canvas that no bar or panel covers. */
 export function clear() {
@@ -79,13 +80,20 @@ export function viewCentre() { if (!app.doc.page.infinite) return [app.doc.page.
 /** Reference size for new content, so it suits a business card as well as a poster. */
 export function baseSize() { return app.doc.page.infinite ? { w: Math.min(900, clear().w / app.view.z), h: Math.min(700, clear().h / app.view.z) } : app.doc.page; }
 
+let mouse = null;
 function drawRulers() {
-  if (!rulers[0] || document.body.classList.contains('no-rulers')) return; const { x, y, z } = app.view, U = app.unit ?? { k: 72 / 25.4, n: 'mm' }, dpr = devicePixelRatio || 1, cs = getComputedStyle(document.body), ink = cs.getPropertyValue('--text2');
-  const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => s * U.k * z >= 48) ?? 10000;
+  if (!rulers[0] || !app.doc || document.body.classList.contains('no-rulers')) return; const { x, y, z } = app.view, U = app.unit ?? { k: 72 / 25.4, n: 'mm' }, dpr = devicePixelRatio || 1, cs = getComputedStyle(document.body), ink = cs.getPropertyValue('--text'), brand = cs.getPropertyValue('--brand');
+  const nice = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => s * U.k * z >= 46) ?? 10000, step = nice * U.k * z, lead = +String(nice).replace(/[0.]/g, '')[0], parts = lead === 5 ? 5 : step >= 50 ? 10 : lead === 2 ? 4 : 5, area = app.sel.size && !app.nodes ? selectionArea() : null; $('#corner').textContent = U.n;
   rulers.forEach((c, i) => {
-    const L = i ? c.clientHeight : c.clientWidth, T = i ? c.clientWidth : c.clientHeight; if (!L) return; c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = ink; g.strokeStyle = ink; g.globalAlpha = 0.75; g.font = '9px "Segoe UI",sans-serif'; g.lineWidth = 1;
-    const off = i ? y - c.offsetTop : x, step = nice * U.k * z, from = Math.floor(-off / step); g.beginPath();
-    for (let k = from; off + k * step < L; k++) { const p = Math.round(off + k * step) + 0.5; for (let m = 0; m < 5; m++) { const q = Math.round(p + (m * step) / 5) + 0.5, l = m ? 4 : T; if (i) { g.moveTo(T, q); g.lineTo(T - l, q); } else { g.moveTo(q, T); g.lineTo(q, T - l); } } const t = String(k * nice); if (i) { g.save(); g.translate(9, p + 3); g.rotate(-Math.PI / 2); g.textAlign = 'right'; g.fillText(t, 0, 0); g.restore(); } else g.fillText(t, p + 3, 9); } g.stroke();
+    const L = i ? c.clientHeight : c.clientWidth, T = i ? c.clientWidth : c.clientHeight; if (!L) return; c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); const off = i ? y - c.offsetTop : x, bar = (p, l) => (i ? g.fillRect(0, p, T, l) : g.fillRect(p, 0, l, T));
+    // The part the selection covers, then the marks, then where the pointer is.
+    if (area) { g.fillStyle = brand; g.globalAlpha = 0.22; bar(off + (i ? area.y : area.x) * z, Math.max(1, (i ? area.h : area.w) * z)); }
+    g.fillStyle = ink; g.strokeStyle = ink; g.globalAlpha = 0.72; g.font = '10px "Segoe UI",sans-serif'; g.lineWidth = 1; g.beginPath();
+    for (let k = Math.floor(-off / step); off + k * step < L; k++) {
+      const p = off + k * step; for (let m = 0; m < parts; m++) { const q = Math.round(p + (m * step) / parts) + 0.5, l = m ? (m * 2 === parts ? 7 : 4) : T; if (i) { g.moveTo(T, q); g.lineTo(T - l, q); } else { g.moveTo(q, T); g.lineTo(q, T - l); } }
+      const s = String(Math.round(k * nice * 10) / 10 + 0); if (i) { g.save(); g.translate(10, p + 3); g.rotate(-Math.PI / 2); g.textAlign = 'right'; g.fillText(s, 0, 0); g.restore(); } else g.fillText(s, p + 3, 10);
+    }
+    g.stroke(); if (mouse) { g.globalAlpha = 1; g.fillStyle = brand; bar(Math.round(mouse[i] - (i ? c.offsetTop : 0)), 1); }
   });
 }
 
@@ -107,7 +115,8 @@ export function refit(path) {
 const pageBounds = (id) => { const b = worldBox(id); return bounds({ x: b.cx - b.w / 2, y: b.cy - b.h / 2, w: b.w, h: b.h, rot: b.rot }); };
 
 // ---- selection frame -------------------------------------------------------------------------------
-export function overlay() {
+export function overlay() { paintOver(); drawRulers(); }
+function paintOver() {
   if (!over) return; over.textContent = ''; const objs = app.doc ? selected() : [], v = app.view, sx = (x) => x * v.z + v.x, sy = (y) => y * v.z + v.y;
   for (const l of snapLines) over.append(h('div', { class: 'snap', style: l.v ? `left:${sx(l.at)}px;top:0;bottom:0;width:1px` : `top:${sy(l.at)}px;left:0;right:0;height:1px` }));
   hud.hidden = true; if (app.nodes) { hudFor = ''; return drawPoints(over); } if (!objs.length) { hudFor = ''; return; }
@@ -126,7 +135,7 @@ export function overlay() {
   function handles(f, list, o) { for (const k of list) { const e = h('i', { class: 'hd ' + k, 'data-h': k }); if (k === 'rot') e.append(icon('rotate-y-clockwise', 16)); if (k === 'p1' || k === 'p2') { const a = k === 'p1', l = a !== !!o.flipH, t = a !== !!o.flipV; vars(e, { left: l ? '0' : '100%', top: t ? '0' : '100%' }); } f.append(e); } }
 }
 let hudFor = '';
-const isLine = (o) => o.type === 'shape' && [20, 32].includes(o.shape) && !o.custom;
+export const isLine = (o) => o.type === 'shape' && [20, 32].includes(o.shape) && !o.custom;
 
 // ---- pointer ----------------------------------------------------------------------------------------
 /** Topmost object under the pointer. Clicking inside a selected group reaches its members only on double click. */
@@ -196,10 +205,10 @@ function resize(e, d) {
     else if (o.type === 'image' && side) { stretchCrop(o, o0, nw, nh); } else { o.w = nw; o.h = nh; if (o.story) growText(app.doc, o); nh = o.h; }
   } else {
     let f = Math.max((w.w + (nw - w.w)) / Math.max(1, w.w), nh / Math.max(1, w.h)); const d1 = Math.hypot(w.w, w.h), ux = ((k.includes('w') ? -1 : 1) * w.w) / d1, uy = ((k.includes('n') ? -1 : 1) * w.h) / d1; f = 1 + (mx * ux + my * uy) / d1; f = Math.max(min / Math.max(w.w, w.h), f);
-    scaleContent(app.doc, o, f, f); if (o.auto) growText(app.doc, o); nw = o.w; nh = o.h; tip(e, Math.round(f * 100) + '%');
+    scaleContent(app.doc, o, f, f); if (o.auto) growText(app.doc, o); nw = o.w; nh = o.h;
   }
   // The opposite edge or corner stays where it was.
-  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; follow(d.near, { f: !side && !e.shiftKey ? o.w / o0.w : null, off: e.ctrlKey }); redraw();
+  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; follow(d.near, { f: !side && !e.shiftKey ? o.w / o0.w : null, off: e.ctrlKey }); redraw(); tip(e, sizeText(o.w, o.h));
 }
 /** Dragging a picture's side trims or reveals instead of squashing it. */
 function stretchCrop(o, o0, nw, nh) {
@@ -219,7 +228,7 @@ function finish(e) {
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
   if (!d.moved && d.prior) { app.sel = new Set(d.prior); select(d.hit, true); return; } // Ctrl+click adds to the selection or takes away
   if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
-  if (d.moved && d.kind === 'resize') for (const { o } of d.items ?? [d]) if (o?.qr || o?.chart) { emit('maker-fit', o, d.k.length === 1 ? d.text : null); redraw(); }
+  if (d.moved && d.kind === 'resize') for (const { o } of d.items ?? [d]) if (isMade(o)) { emit('maker-fit', o, d.k.length === 1 ? d.text : null); redraw(); }
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
 }
@@ -243,7 +252,7 @@ function wheel(e) {
 
 export function edit(id, cell = null, all = false) { const o = find(id)?.o; if (!o || o.locked) return; app.editor?.stop(); if (app.entry !== null) { app.entry = null; draw(); emit('entry'); } if (!app.sel.has(id) || app.sel.size > 1) select(id); const el = elOf(id); if (!el || !(o.story || cell !== null)) return; const near = cell === null ? capture(o) : null; app.editor = new TextEditor(id, cell, el); app.editor.near = near; if (all) app.editor.selectAll(); overlay(); emit('caret'); }
 function dbl(e) {
-  if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; const made = find(id).path.find((g) => g.qr || g.chart); if (made) { select(made.id); return emit('maker', made); } select(id);
+  if (app.nodes) return pointsDouble(e, stage); if (app.editor || e.target.closest('#hud')) return; const id = hit(e, true); if (!id) return; const o = find(id).o; if (o.locked) return; const made = find(id).path.find(isMade); if (made) { select(made.id); return emit('maker', made); } select(id);
   if (o.type === 'table') { const c = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-cell]')).find(Boolean); if (c) { edit(id, +c.dataset.cell); caretAt(e); } }
   else if (o.story) { edit(id); caretAt(e); } else if (o.type === 'image') { app.cropping = app.cropping === id ? null : id; emit('select-soft'); overlay(); }
   else if (o.type === 'shape' && !isLine(o)) { const s = uid('s'); app.doc.stories[s] = { paras: [{ align: 'center', runs: [{ t: '', font: 'Segoe UI', size: Math.max(6, Math.round(Math.min(o.w, o.h) / 6)), color: dark(o.fill) ? '#ffffff' : '#17181f' }] }] }; o.story = s; o.inset = [3, 3, 3, 3]; o.valign = 'middle'; draw(); edit(id); }
@@ -260,4 +269,24 @@ export async function measure(data, mime) { const url = URL.createObjectURL(new 
 export async function insertImage(data, mime, { at = null, name, credit } = {}) { return placeMedia(await addMedia(data, mime, { name, credit }), at); }
 /** Export areas for a canvas without edges: what is selected, or what the window shows. */
 export function selectionArea() { const u = union(selected().map((o) => { const w = worldBox(o.id); return bounds({ x: w.cx - w.w / 2, y: w.cy - w.h / 2, w: w.w, h: w.h, rot: w.rot }); })); return u; }
+const free = () => selected().filter((o) => !o.locked);
+/** What the size fields show: the box of one thing before it was turned, or the area around several. */
+export function boxNow() { const l = free(); if (l.length !== 1) return l.length ? selectionArea() : null; const w = worldBox(l[0].id); return { x: w.cx - w.w / 2, y: w.cy - w.h / 2, w: w.w, h: w.h }; }
+export function setPlace({ x, y }) {
+  const l = free(), b = boxNow(); if (!b) return; const dx = x === undefined ? 0 : x - b.x, dy = y === undefined ? 0 : y - b.y; app.editor?.stop();
+  keeping(l, () => { for (const o of l) { const w = worldBox(o.id), [cx, cy] = toParent(w.path, w.cx + dx, w.cy + dy); o.x = cx - o.w / 2; o.y = cy - o.h / 2; } }); for (const o of l) { const p = find(o.id)?.path; if (p?.length) refit(p); }
+}
+/** Gives the selection an exact size. The top left corner stays. With even, contents scale along; otherwise only the box changes, as when a side is dragged. */
+export function setSize({ w: W, h: H, even = false }) {
+  const l = free(), b = boxNow(); if (!b) return; app.editor?.stop(); const f = W !== undefined ? W / (b.w || 1) : H / (b.h || 1);
+  if (l.length > 1) { const seen = new Set(); for (const o of l) { const w0 = o.w, h0 = o.h, cx = b.x + (o.x + w0 / 2 - b.x) * f, cy = b.y + (o.y + h0 / 2 - b.y) * f; scaleContent(app.doc, o, f, f, { seen }); o.x = cx - o.w / 2; o.y = cy - o.h / 2; if (isMade(o)) emit('maker-fit', o, null); } return; }
+  const o = l[0], w = worldBox(o.id), near = isLine(o) ? null : capture(o), o0 = clone(o), text = o.chart?.text, nw = W ?? o.w, nh = H ?? o.h;
+  if (even) { scaleContent(app.doc, o, f, f); if (o.auto) growText(app.doc, o); }
+  else if (o.type === 'group') scaleContent(app.doc, o, nw / (o.w || 1), nh / (o.h || 1));
+  else if (o.type === 'table') { const kx = nw / o.w, ky = nh / o.h; o.cols = o.cols.map((v) => v * kx); o.rows = o.rows.map((v) => v * ky); o.w = nw; o.h = nh; }
+  else if (o.type === 'image' && nw > 0 && nh > 0) stretchCrop(o, o0, nw, nh);
+  else { if (H !== undefined) o.auto = false; o.w = nw; o.h = nh; if (o.story) growText(app.doc, o); }
+  if (isMade(o)) emit('maker-fit', o, even ? null : text);
+  const [sx, sy] = rot((o.w - w.w) / 2, (o.h - w.h) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - o.w / 2; o.y = cy - o.h / 2; follow(near, { f: even ? f : null }); if (w.path.length) refit(w.path);
+}
 export function viewArea() { const v = app.view; return { x: -v.x / v.z, y: -v.y / v.z, w: stage.clientWidth / v.z, h: stage.clientHeight / v.z }; }

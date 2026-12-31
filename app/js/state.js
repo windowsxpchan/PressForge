@@ -27,11 +27,13 @@ export function touched() { app.dirty = true; emit('change'); }
 
 // ---- undo ------------------------------------------------------------------------------------
 let stack = [], at = -1;
-/** Pictures, revisions and the mail merge list live outside snapshots, so undo stays small and can never lose them. */
-export const snapshot = () => JSON.stringify({ ...app.doc, images: undefined, revisions: undefined, merge: undefined });
+/** Pictures, revisions, comments and the mail merge list live outside snapshots, so undo stays small and can never lose them. */
+export const snapshot = () => JSON.stringify({ ...app.doc, images: undefined, revisions: undefined, merge: undefined, comments: undefined });
+/** What people who share a design have in common: the same, with the comments. */
+export const shared = () => JSON.stringify({ ...app.doc, images: undefined, revisions: undefined, merge: undefined });
 export function restore(json) { become(JSON.parse(json)); settle(); }
 /** The design stays the same object, because a save or a visit to Nextcloud that is under way holds on to it. */
-function become(next) { const doc = app.doc; for (const k of Object.keys(doc)) if (!(k in next) && !['images', 'revisions', 'id', 'merge'].includes(k)) delete doc[k]; const { images, revisions, id } = doc; Object.assign(doc, next, { images, revisions, id }); }
+function become(next) { const doc = app.doc; for (const k of Object.keys(doc)) if (!(k in next) && !['images', 'revisions', 'id', 'merge', 'comments'].includes(k)) delete doc[k]; const { images, revisions, id } = doc; Object.assign(doc, next, { images, revisions, id }); }
 function settle() { app.pageIdx = Math.min(app.pageIdx, app.doc.pages.length - 1); if (app.masterId && !app.doc.masters.some((m) => m.id === app.masterId)) app.masterId = null; for (const id of app.sel) if (!find(id)) app.sel.delete(id); }
 export function resetHistory() { stack = [snapshot()]; at = 0; }
 export function commit() {
@@ -42,11 +44,11 @@ export function commit() {
 }
 /** Takes in a newer version made by someone else. `base` is the version both started from. Undo keeps working on one's own changes only. */
 export function takeIn(base, theirs) {
-  const { images = {}, revisions = [], merge: list, ...rest } = theirs, B = JSON.parse(base), now = snapshot(), mine = JSON.parse(now), clean = (d) => JSON.stringify({ ...d, images: undefined, revisions: undefined, merge: undefined }), T = JSON.parse(clean({ ...rest, id: mine.id })), next = merge(B, mine, T), was = app.doc;
+  const { images = {}, revisions = [], merge: list, ...rest } = theirs, B = JSON.parse(base), mine = JSON.parse(shared()), clean = (d) => JSON.stringify({ ...d, images: undefined, revisions: undefined, merge: undefined }), T = JSON.parse(clean({ ...rest, id: mine.id })), both = merge(B, mine, T), { comments, ...next } = both, was = app.doc;
   const pics = { ...images, ...was.images }, seen = new Set(was.revisions.map((r) => r.id)), revs = [...was.revisions, ...revisions.filter((r) => !seen.has(r.id))].sort((a, b) => a.time - b.time), autos = revs.filter((r) => r.auto), drop = new Set(autos.slice(0, Math.max(0, autos.length - KEEP_AUTO)));
-  const here = page().id; stack = [...stack.slice(0, at).slice(-40).map((s) => JSON.stringify(merge(B, JSON.parse(s), T))), JSON.stringify(next)]; at = stack.length - 1;
-  if (list?.time > (was.merge?.time ?? 0)) was.merge = list; was.images = pics; was.revisions = revs.filter((r) => !drop.has(r)); become(JSON.parse(JSON.stringify(next)));
-  const i = app.doc.pages.findIndex((p) => p.id === here); if (i >= 0) app.pageIdx = i; settle(); app.dirty = clean(next) !== clean(T); const old = new Map(mine.pages.flatMap((p) => p.objects).map((o) => [o.id, JSON.stringify([o, mine.stories[o.story]])]));
+  const here = page().id; stack = [...stack.slice(0, at).slice(-40).map((s) => JSON.stringify({ ...merge(B, JSON.parse(s), T), comments: undefined })), JSON.stringify(next)]; at = stack.length - 1;
+  if (list?.time > (was.merge?.time ?? 0)) was.merge = list; was.images = pics; was.revisions = revs.filter((r) => !drop.has(r)); become(JSON.parse(JSON.stringify(next))); if (comments) was.comments = JSON.parse(JSON.stringify(comments));
+  const i = app.doc.pages.findIndex((p) => p.id === here); if (i >= 0) app.pageIdx = i; settle(); app.dirty = clean(both) !== clean(T); const old = new Map(mine.pages.flatMap((p) => p.objects).map((o) => [o.id, JSON.stringify([o, mine.stories[o.story]])]));
   return { base: JSON.stringify(T), ids: page().objects.filter((o) => old.get(o.id) !== JSON.stringify([o, app.doc.stories[o.story]])).map((o) => o.id) };
 }
 export const canUndo = () => at > 0, canRedo = () => at < stack.length - 1;

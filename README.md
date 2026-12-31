@@ -46,6 +46,12 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **300 designs with QR codes and charts.** Business cards, menus, flyers, tickets, invitations, posts, one-page reports and slideshows. Double-click a code or a chart to put in your own address or numbers.
 - **QR codes.** For a website, text, your guest Wi-Fi, a contact, an email or a phone number. Pick the colours and squares or dots, and change it later. They are made on your own computer and never expire.
 - **Charts.** Type numbers, paste them from Excel, or open an Excel or CSV file. Choose columns, bars, stacked columns, lines, an area, a pie or a ring, and edit the numbers whenever you like.
+- **Barcodes.** For products (EAN and UPC), books (ISBN), cartons (ITF-14), or any text such as a ticket number (Code 128). The check digit is worked out for you, and a mistyped one is pointed out.
+- **Convert many files at once.** Choose a folder of `.pub`, PowerPoint, PDF or Illustrator files and turn them all into PDF, PowerPoint, `.pub`, PressForge files or pictures. Your own files are never changed. See [what to expect](docs/COMPATIBILITY.md#converting-many-files).
+- **Text styles.** Give headings and text a style, and change every one of them in one go. PressForge can make the styles from a design you already have.
+- **Picture descriptions.** Write a few words for people who cannot see your pictures. They go along into PDF, PowerPoint and `.pub` files, and a list shows which pictures still need one.
+- **Comments.** Pin a comment to anything on the page, answer it and mark it as resolved. Share the design through Nextcloud, and everyone can join in.
+- **Rulers and exact sizes.** Switch on rulers with the button at the bottom, or click the size beside it and type width, height and position. Use mm, cm, inches, points or pixels, or type the unit yourself, such as `5 cm`.
 - **One design, many sizes.** Turn a poster into a square post, a story, a banner and more in one go. PressForge arranges it again for each shape, and you get new designs or picture files.
 - **Favourite templates.** Press the heart on a template and it waits for you on the first screen.
 - **Recolour clipart.** Change the colours of a clipart picture to your own.
@@ -92,6 +98,14 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 | Charts from your numbers | QR codes |
 |---|---|
 | ![The chart window with a table of numbers and a live picture](docs/images/chart.png) | ![The QR code window with a dotted code for a menu](docs/images/qr.png) |
+
+| Barcodes | Convert many files |
+|---|---|
+| ![The Barcode window with a product code](docs/images/barcode.png) | ![The Convert window with four files turned into PDF and PowerPoint](docs/images/convert.png) |
+
+| Text styles | Comments |
+|---|---|
+| ![The list of styles beside a newsletter](docs/images/styles.png) | ![A comment and its answer on a flyer](docs/images/comments.png) |
 
 | One design in many sizes | Free photos |
 |---|---|

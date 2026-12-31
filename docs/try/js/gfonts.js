@@ -20,7 +20,7 @@ const samples = new Map();
 export async function sampleOf(f) { if (kept.has(f)) return `"${f}"`; if (!samples.has(f)) samples.set(f, (async () => { const n = `pf ${f}`, face = new FontFace(n, new Uint8Array(await ask('sample', f))); await face.load(); document.fonts.add(face); return `"${n}"`; })()); return samples.get(f); }
 
 /** Every font name a design uses. */
-export function fontsIn(doc) { const s = new Set(); JSON.stringify([doc.pages, doc.masters, doc.stories], (k, v) => { if (k === 'font' && typeof v === 'string') s.add(v); return v; }); return [...s]; }
+export function fontsIn(doc) { const s = new Set(); JSON.stringify([doc.pages, doc.masters, doc.stories, doc.styles], (k, v) => { if (k === 'font' && typeof v === 'string') s.add(v); return v; }); return [...s]; }
 export const filesOf = (f) => kept.get(f) ?? [];
 const b64 = (u8) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.replace(/^data:[^,]*/, 'data:font/ttf;base64')); r.onerror = no; r.readAsDataURL(new Blob([u8])); });
 /** Style rules that carry the fonts inside an exported page. */

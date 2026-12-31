@@ -83,7 +83,7 @@ footer{padding:20px 0 40px}footer nav{gap:0 22px}footer nav a{padding:12px 0}
 
 /* The new features on phones: closer in, and all the same height */
 @media (max-width:600px){
-#new .card .p{aspect-ratio:5/4;height:auto}#new .card .p.clip :is(img,video){height:100%;object-fit:cover;object-position:16% 0}#new .i-qr .p.clip :is(img,video),#new .i-sizes .p.clip :is(img,video){object-position:50% 0}#new .fan .run img{height:190px;margin-right:14px}
+.bento.bento .card.nw .p{aspect-ratio:5/4;height:auto}.bento.bento .card.nw .p.clip :is(img,video){height:100%;object-fit:cover;object-position:16% 0}.bento.bento .card.nw:is(.i-qr,.i-sizes,.i-convert,.i-describe,.i-barcode) .p.clip :is(img,video){object-position:50% 0}.bento.bento .card.nw.i-comments .p.clip :is(img,video){object-position:70% 0}.bento.bento .card.nw.i-styles .p.clip :is(img,video){object-position:62% 0}.nw .fan .run img{height:190px;margin-right:14px}
 }
 /* The menu stays on one line; on narrower windows it slides */
 .bar nav a{white-space:nowrap}@media (min-width:601px) and (max-width:1240px){.bar nav{gap:20px;overflow-x:auto;scrollbar-width:none;min-width:0}.bar nav::-webkit-scrollbar{display:none}}

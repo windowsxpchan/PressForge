@@ -91,6 +91,7 @@ function readContents(ctx) {
     s.chunk = c.type; s.stretchArt = true;
     const get = (id) => list.find((b) => b.id === id);
     s.sizeAt = [get(0xaa)?.at, get(0xab)?.at];
+    if (get(5)?.value === 4) s.noWrap = true; // text runs straight through it
     if (c.type === T.TABLE) { readTable(ctx, bin, s, get); if (get(0x27)) s.textId = get(0x27).value; continue; }
     for (const b of list) {
       if (b.id === 0x27 && c.type !== T.GROUP && c.type !== T.LOGO) s.textId = b.value;
@@ -297,7 +298,7 @@ function readStyle(ctx, s, f, t) {
   }
   if (s.line && f.has(0x1ce) && DASHES[f.get(0x1ce)]) s.line.dash = DASHES[f.get(0x1ce)];
   if (s.line) for (const [k, id, wi, le] of [['start', 0x1d0, 0x1d2, 0x1d3], ['end', 0x1d1, 0x1d4, 0x1d5]]) { const a = ARROWS[f.get(id) ?? 0]; if (a) s.line[k] = { type: a, w: f.get(wi) ?? 1, l: f.get(le) ?? 1 }; }
-  s.fill = readFill(ctx, s, f, color);
+  s.fill = readFill(ctx, s, f, color); const alt = f.complex.get(0xc381); if (alt) s.alt = new TextDecoder('utf-16le').decode(alt).replace(/\0+$/, '').trim();
   s.adj = [0x147, 0x148, 0x149, 0x14a, 0x14b, 0x14c, 0x14d, 0x14e].map((k) => (f.has(k) ? f.int(k) : null));
   s.inset = [0x81, 0x82, 0x83, 0x84].map((k) => (f.has(k) ? f.int(k) : 36576) / EMU);
   if (t?.has(0x8c)) s.cols = t.get(0x8c);
@@ -414,7 +415,7 @@ async function buildDoc(ctx) {
       const o = box ? { x: box.xs / EMU + W / 2, y: box.ys / EMU + H / 2 } : { x: 0, y: 0 };
       for (const k of node.kids) { const c = await make(k, o); if (c) kidsOut.push(c); }
       if (!kidsOut.length) return null;
-      const g = { id: 'p' + node.seq, type: 'group', x: o.x - origin.x, y: o.y - origin.y, w: 0, h: 0, rot: s?.rot ?? 0, children: kidsOut, pub: { seq: node.seq } };
+      const g = { id: 'p' + node.seq, type: 'group', x: o.x - origin.x, y: o.y - origin.y, w: 0, h: 0, rot: s?.rot ?? 0, ...(s?.alt && { alt: s.alt }), children: kidsOut, pub: { seq: node.seq } };
       if (box) { g.w = (box.xe - box.xs) / EMU; g.h = (box.ye - box.ys) / EMU; } else { g.w = Math.max(...kidsOut.map((k) => k.x + k.w)); g.h = Math.max(...kidsOut.map((k) => k.y + k.h)); }
       if (s?.flipH) g.flipH = true; if (s?.flipV) g.flipV = true;
       return g;
@@ -427,6 +428,7 @@ async function buildDoc(ctx) {
     if (s.adj?.some((x) => x !== null)) obj.adj = s.adj.slice(0, s.adj.findLastIndex((x) => x !== null) + 1);
     obj.fill = await fill(s.fill); obj.line = line(s.line) ?? null;
     if (s.sides?.some(Boolean)) obj.sides = s.sides.map((x) => line(x) ?? null);
+    if (s.alt) obj.alt = s.alt;
     if (s.shadow) obj.shadow = { ...s.shadow, color: col(s.shadow.color) };
     if (s.artId !== undefined && ctx.borderArt[s.artId]?.images.length && (s.line || s.sides?.some(Boolean))) {
       const art = ctx.borderArt[s.artId], order = [...art.offsets].sort((a, z) => a - z), w = s.line?.w ?? s.sides.find(Boolean).w;
@@ -439,7 +441,7 @@ async function buildDoc(ctx) {
       if (img) { obj.type = 'image'; obj.img = img; if (s.cropBox?.some((x) => x)) obj.crop = s.cropBox; if (s.bright) obj.bright = s.bright; if (s.contrast !== 1 && s.contrast !== undefined) obj.contrast = s.contrast; if (s.recolor) obj.recolor = col(s.recolor); }
     }
     if (s.wordArt) { obj.type = 'wordart'; obj.wordArt = s.wordArt; }
-    if (obj.type === 'image' || obj.type === 'wordart' || s.textId !== undefined) obj.wrap = 'square';
+    if ((obj.type === 'image' || obj.type === 'wordart' || s.textId !== undefined) && !s.noWrap) obj.wrap = 'square';
     const st = s.textId !== undefined && stories.get(s.textId);
     if (s.table) {
       obj.type = 'table';

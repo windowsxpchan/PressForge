@@ -6,13 +6,14 @@ import { renderPage, renderObject, textHeight } from './render.js';
 import { TEMPLATES, GROUPS, search, buildTemplate, buildPages, TOTAL } from './templates.js';
 import { insert, insertImage, viewCentre, baseSize, elOf, edit, fit } from './canvas.js';
 import { slidesPanel } from './slides-panel.js';
+import { setUnit } from './lengths.js';
 import { newShape, newText, newTable, para, uid, nameOf, newPage, newDoc, resizePage, SIZES, UNITS, PALETTE } from './model.js';
 import { shapePath } from './shapes.js';
 import { STYLES, WARPS, styled, styleBox, warpIcon } from './wordart.js';
 import { SOURCES, fetchPng } from './clipart.js';
 import { PHOTOS, TOPICS as SCENES, fetchPhoto } from './photos.js';
 import { web } from './web.js';
-import { qrDialog, chartDialog } from './makers.js';
+import { qrDialog, barDialog, chartDialog } from './makers.js';
 import { sizesDialog } from './sizes.js';
 import { pickFile } from './files.js';
 import { slider } from './lively.js';
@@ -22,6 +23,8 @@ import { brandPanel } from './brand.js';
 import { WORK, WORK_EACH, isWork, workList, sign } from './template-work.js';
 import { favs, heart, onFavs } from './favs.js';
 import { mergePanel } from './mailmerge.js';
+import { styleSection } from './styles.js';
+import { commentsPanel } from './comments.js';
 import { edgeThings, intoBleed } from './bleed.js';
 import { inkMode, setInkMode, pressPicker, proof } from './inks.js';
 import { mediaPanel, importMedia, isPicture, replaceDialog } from './media.js';
@@ -52,13 +55,13 @@ const P = {
     return [title('Templates'), h('p', { class: 'note' }, inf ? 'Each template is added to your canvas as one group.' : isBlank() ? 'Your design is empty, so the page takes the size of the template you pick.' : 'Templates are fitted to your page size and replace what is on this page. You can undo it.'), kept.templates];
   },
   elements() {
-    return kept.elements ??= [title('Elements'), h('div', { class: 'makers' }, h('button', { type: 'button', class: 'maker', 'data-m': 'qr', onclick: () => qrDialog() }, icon('qr', 26), h('b', {}, 'QR code')), h('button', { type: 'button', class: 'maker', 'data-m': 'chart', onclick: () => chartDialog() }, icon('chart', 26), h('b', {}, 'Chart'))), h('h3', {}, 'Lines'), h('div', { class: 'shapes' }, [[null, null], [null, 'triangle'], ['triangle', 'triangle'], ['oval', 'oval']].map(([a, b]) => h('button', { type: 'button', title: b ? 'Line with ends' : 'Line', onclick: () => { const B = baseSize(), w = B.w * 0.3; insert(newShape(20, { ...at(w, 0) }, { fill: null, line: { color: '#1b3a57', w: Math.max(0.75, Math.min(B.w, B.h) / 300), ...(a && { start: { type: a, w: 1, l: 1 } }), ...(b && { end: { type: b, w: 1, l: 1 } }) } })); } }, (() => { const s = h('span'); s.innerHTML = `<svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19H34"/>${a === 'triangle' ? '<path d="M10 13L4 19l6 6"/>' : ''}${b === 'triangle' ? '<path d="M28 13l6 6-6 6"/>' : ''}${a === 'oval' ? '<circle cx="5" cy="19" r="3" fill="currentColor"/><circle cx="33" cy="19" r="3" fill="currentColor"/>' : ''}</svg>`; return s; })()))),
+    return kept.elements ??= [title('Elements'), h('div', { class: 'makers' }, h('button', { type: 'button', class: 'maker', 'data-m': 'qr', onclick: () => qrDialog() }, icon('qr', 26), h('b', {}, 'QR code')), h('button', { type: 'button', class: 'maker', 'data-m': 'bar', onclick: () => barDialog() }, icon('barcode', 26), h('b', {}, 'Barcode')), h('button', { type: 'button', class: 'maker', 'data-m': 'chart', onclick: () => chartDialog() }, icon('chart', 26), h('b', {}, 'Chart'))), h('h3', {}, 'Lines'), h('div', { class: 'shapes' }, [[null, null], [null, 'triangle'], ['triangle', 'triangle'], ['oval', 'oval']].map(([a, b]) => h('button', { type: 'button', title: b ? 'Line with ends' : 'Line', onclick: () => { const B = baseSize(), w = B.w * 0.3; insert(newShape(20, { ...at(w, 0) }, { fill: null, line: { color: '#1b3a57', w: Math.max(0.75, Math.min(B.w, B.h) / 300), ...(a && { start: { type: a, w: 1, l: 1 } }), ...(b && { end: { type: b, w: 1, l: 1 } }) } })); } }, (() => { const s = h('span'); s.innerHTML = `<svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19H34"/>${a === 'triangle' ? '<path d="M10 13L4 19l6 6"/>' : ''}${b === 'triangle' ? '<path d="M28 13l6 6-6 6"/>' : ''}${a === 'oval' ? '<circle cx="5" cy="19" r="3" fill="currentColor"/><circle cx="33" cy="19" r="3" fill="currentColor"/>' : ''}</svg>`; return s; })()))),
       ...SHAPES.flatMap(([n, l]) => [h('h3', {}, n), h('div', { class: 'shapes' }, l.map((k) => shapeTile(k, n, () => { const B = baseSize(), s = Math.min(B.w, B.h) * 0.3; insert(newShape(k, at(s, s))); })))]), h('h3', {}, 'Table'), tablePicker()];
   },
   text() {
     const add = (t, k, s = {}) => { const B = baseSize(), size = Math.max(5, Math.round(Math.min(B.w, B.h) * k)), w = B.w * 0.6, ps = [para(t, { size, ...s }, { align: 'center' })], hh = textHeight(ps, w - 6) + 6; insert(newText(app.doc, ps, at(w, hh)), { editText: true }); };
     const combo = (a, b, fa, fb, ca = '#1b3a57', cb = '#4a4c57') => h('button', { type: 'button', class: 'combo', onclick: () => { const B = baseSize(), s = Math.min(B.w, B.h), w = B.w * 0.6, box = (ps) => textHeight(ps, w - 6) + 6, p1 = [para(a, { size: Math.round(s * 0.085), font: fa, b: true, color: ca }, { align: 'center' })], p2 = [para(b, { size: Math.round(s * 0.03), font: fb, color: cb }, { align: 'center' })], h1 = box(p1), h2 = box(p2), o = at(w, h1 + h2), t1 = newText(app.doc, p1, { x: 0, y: 0, w, h: h1 }), t2 = newText(app.doc, p2, { x: 0, y: h1, w, h: h2 }); insert({ id: uid(), type: 'group', rot: 0, ...o, children: [t1, t2] }); } }, h('b', { style: `font-family:"${fa}";color:${ca}` }, a), h('span', { style: `font-family:"${fb}";color:${cb}` }, b));
-    return [title('Text'), h('button', { type: 'button', class: 'addtext h1', onclick: () => add('Add a heading', 0.09, { b: true }) }, 'Add a heading'), h('button', { type: 'button', class: 'addtext h2', onclick: () => add('Add a subheading', 0.05, { b: true }) }, 'Add a subheading'), h('button', { type: 'button', class: 'addtext', onclick: () => add('Add some body text', 0.028) }, 'Add some body text'), h('h3', {}, 'Pairs'), h('div', { class: 'combos' }, combo('Grand opening', 'Join us this weekend', 'Georgia', 'Segoe UI'), combo('BIG NEWS', 'Read all about it', 'Impact', 'Arial', '#8ecae6'), combo('With love', 'from all of us', 'Segoe Script', 'Georgia', '#0d9f80'), combo('Field notes', 'Volume one', 'Courier New', 'Courier New', '#2563eb')), ...(kept.wordart ??= wordArtGallery())];
+    return [title('Text'), h('button', { type: 'button', class: 'addtext h1', onclick: () => add('Add a heading', 0.09, { b: true }) }, 'Add a heading'), h('button', { type: 'button', class: 'addtext h2', onclick: () => add('Add a subheading', 0.05, { b: true }) }, 'Add a subheading'), h('button', { type: 'button', class: 'addtext', onclick: () => add('Add some body text', 0.028) }, 'Add some body text'), styleSection(), h('h3', {}, 'Pairs'), h('div', { class: 'combos' }, combo('Grand opening', 'Join us this weekend', 'Georgia', 'Segoe UI'), combo('BIG NEWS', 'Read all about it', 'Impact', 'Arial', '#8ecae6'), combo('With love', 'from all of us', 'Segoe Script', 'Georgia', '#0d9f80'), combo('Field notes', 'Volume one', 'Courier New', 'Courier New', '#2563eb')), ...(kept.wordart ??= wordArtGallery())];
   },
   clipart() { return kept.clipart ??= clipartPanel(); },
   photos() { return kept.photos ??= clipartPanel(insertImage, PHOTO); },
@@ -75,6 +78,7 @@ const P = {
     [...list].reverse().forEach((o) => row(o, list, 0)); const master = app.doc.masters.find((m) => m.id === page().master);
     return [title('Layers'), h('p', { class: 'note' }, 'Top of the list is in front. Drag to reorder, or drop one on another to group them. Double-click to rename.'), layerBar(), out.length ? h('div', { class: 'layers', role: 'listbox', 'aria-label': 'Layers' }, out) : h('p', { class: 'empty' }, 'Nothing on this page yet.'), master?.objects.length > 0 && h('p', { class: 'note' }, `Plus ${master.objects.length} from ${master.name ?? 'the master page'}.`)];
   },
+  comments() { return commentsPanel({ title }); },
   merge() { return mergePanel({ redraw: () => cur === 'merge' && redrawPanel(), title }); },
   design() {
     const d = app.doc, U = app.unit, m = d.margin, W = d.page.w / U.k, H = d.page.h / U.k; let w = W, hh = H, mode = 'fit';
@@ -93,11 +97,11 @@ const P = {
 };
 const goBack = (r) => { app.editor?.stop(); restoreRevision(r); toast('You are back at that version. Your previous state was kept in the history.'); };
 function preview(r) { const d = { ...JSON.parse(r.data), images: app.doc.images, masters: JSON.parse(r.data).masters ?? [] }; modal(r.label || 'Automatic version', [h('p', { class: 'note' }, new Date(r.time).toLocaleString() + ` · ${d.pages.length} page${d.pages.length > 1 ? 's' : ''}`), h('div', { class: 'prev' }, d.pages.map((p) => thumb(d, p, d.pages.length > 1 ? 230 : 420)))], [{ label: 'Go back to this version', primary: true, run: () => goBack(r) }, { label: 'Close' }], 'wide'); }
-export function setUnit(n) { app.unit = { n, k: UNITS[n] }; try { localStorage.setItem('pf-unit', n); } catch { /* private mode */ } }
+export { setUnit };
 function setBleed(v) { app.editor?.stop(); document.activeElement?.blur(); if (v > 0.01) app.doc.bleed = Math.min(72, v); else delete app.doc.bleed; commit(); emit('redraw'); redrawPanel(); }
 function applySize(w, hh, mode) { if (!(w >= 5 && hh >= 5 && w <= 20000 && hh <= 20000)) return toast('That size is too small or too large.'); app.editor?.stop(); resizePage(app.doc, w, hh, mode); delete kept.templates; document.activeElement?.blur(); commit(); fit(); }
 function gridGuides(n) { const m = app.doc.margin, w = app.doc.page.w - m.l - m.r, g = 12, c = (w - g * (n - 1)) / n; app.doc.guides.v = Array.from({ length: n - 1 }, (_, i) => [m.l + (i + 1) * c + i * g, m.l + (i + 1) * (c + g)]).flat(); commit(); }
-function recolour(next) { app.editor?.stop(); const map = new Map(app.doc.palette.map((c, i) => [c.toLowerCase(), next[i]]).filter((x) => x[1])), swap = (k, v) => (typeof v === 'string' && map.has(v.toLowerCase()) ? map.get(v.toLowerCase()) : v); for (const k of ['pages', 'masters', 'stories']) app.doc[k] = JSON.parse(JSON.stringify(app.doc[k], swap)); app.doc.palette = [...next, ...app.doc.palette.slice(next.length)]; delete kept.templates; commit(); emit('select'); }
+function recolour(next) { app.editor?.stop(); const map = new Map(app.doc.palette.map((c, i) => [c.toLowerCase(), next[i]]).filter((x) => x[1])), swap = (k, v) => (typeof v === 'string' && map.has(v.toLowerCase()) ? map.get(v.toLowerCase()) : v); for (const k of ['pages', 'masters', 'stories', 'styles']) if (app.doc[k]) app.doc[k] = JSON.parse(JSON.stringify(app.doc[k], swap)); app.doc.palette = [...next, ...app.doc.palette.slice(next.length)]; delete kept.templates; commit(); emit('select'); }
 /** No objects anywhere, so a template may choose the page size. */
 const isBlank = () => !app.doc.page.infinite && !app.original && app.doc.masters.every((m) => !m.objects.length) && app.doc.pages.every((p) => !p.objects.length && !p.bg);
 /** Template pictures by kind, each drawn when it scrolls into view. */

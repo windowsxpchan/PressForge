@@ -120,3 +120,45 @@ exports.animate = { size: [1280, 657], out: [1480, 760], at: [900, 560],
     await a.click(onBar('Animate')); a.cam("$('.movepop')", 880, 900, 200, 10); await a.wait(900); for (const n of ['rise', 'fly']) { await a.move(`$('.movepop [data-move=${n}]')`); await a.wait(850); } await a.click("$('.movepop [data-move=zoom]')"); await a.wait(1100); a.still(); await a.wait(300);
     await a.key('Escape'); await a.js("(await I('dom')).closePop();st.select([])"); await a.wait(300); await a.click(onBar('Slide change')); a.cam("$('.movepop')", 880, 900, -160, -10); await a.wait(900); for (const n of ['push', 'split']) { await a.move(`$('.movepop [data-move=${n}]')`); await a.wait(850); } await a.click("$('.movepop [data-move=circle]')"); await a.wait(800); await a.cam(null, 1280, 900); await a.wait(300);
   } };
+
+exports.barcode = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: onDialog(800), at: [720, 740],
+  set: (a) => a.js("st.openDoc(P.templateDoc(T.TEMPLATES.find(t=>t.group==='Posters')));P.show(null);C.fit();(await I('makers')).barDialog();const c=$('dialog[open] [data-f=text]');c.value='';c.dispatchEvent(new Event('input'))"),
+  async play(a) {
+    await fill(a, "$('dialog[open] [data-f=text]')", '501234567890', 60); await a.wait(900); a.still(); await a.click("$('dialog[open] [data-k=isbn]')"); await a.wait(250); await fill(a, "$('dialog[open] [data-f=text]')", '978316148410', 50); await a.wait(800);
+    await a.click("$('dialog[open] [data-k=code128]')"); await a.wait(250); await fill(a, "$('dialog[open] [data-f=text]')", 'TICKET-0042', 60); await a.wait(700); for (const c of ['#1d4ed8', '#0f3d2e']) { await a.choose("$$('dialog[open] input[type=color]')[0]", c); await a.wait(700); }
+  } };
+
+const NEWS = `const d=M.newDoc({w:842,h:595,title:'Village news'}),R=(x,y,w,h,c,k=1)=>M.newShape(k,{x,y,w,h},{fill:{type:'solid',color:c,alpha:1}}),t=(s,x,y,w,h,o,p={})=>M.newText(d,[M.para(s,o,p)],{x,y,w,h},{inset:[0,0,0,0]}),H={font:'Georgia',size:23,b:true,color:'#1f2d3d'},B={font:'Segoe UI',size:11.5,color:'#44515e'};
+const body=['Come and plant bulbs with us behind the village hall. Bring gloves and a friend, and stay for soup afterwards.','Every loaf on the long table was made by a neighbour. Take a slice, leave a recipe, and vote for your favourite.','The choir meets on Thursdays at seven. No need to read music, only to turn up and enjoy singing with others.','Swap a book you have read for one you have not. The shelf by the door is open every day until six.'],hs=['Garden morning','Bread and butter','Sing along','Take a book'],cs=['#f2b84b','#d9694a','#4a8fb8','#6b8f5a'];
+d.pages[0].objects=[R(0,0,842,120,'#1f4e5f'),t('Village news',44,30,520,64,{font:'Georgia',size:48,b:true,color:'#ffffff'}),t('Spring issue',620,56,180,26,{font:'Segoe UI',size:14,color:'#d6e8ec'},{align:'right'}),...hs.flatMap((h,i)=>{const x=44+(i%2)*390,y=150+(i>>1)*214;return [R(x,y,364,190,'#f6f3ec',2),R(x+20,y+24,54,54,cs[i],3),t(h,x+90,y+36,256,34,H),t(body[i],x+20,y+96,324,80,B)]})];`;
+exports.styles = { dpr: 1.2, size: [1280, 730], out: [1200, 684], at: [700, 560],
+  set: (a) => a.js(NEWS + "st.openDoc(d);const X=await I('styles');X.stylesFrom(d);P.show('text');await new Promise(r=>setTimeout(r,300));C.fit();$('.txtstyles').scrollIntoView({block:'center'})"),
+  async play(a) {
+    const edit = "$$('#side .styrow')[1].querySelectorAll('button')[1]", field = (t) => `$$('dialog[open] label').find(l=>l.textContent.startsWith('${t}')).querySelector('select,input')`;
+    await a.click(edit); await a.wait(500); await a.choose(field('Font'), 'Arial Black'); await a.wait(450); await a.choose("$('dialog[open] input[type=color]')", '#c2410c'); await a.wait(500); await a.click(inDialog('Change everywhere')); await a.wait(1100); a.still(); await a.wait(400);
+    await a.click(edit); await a.wait(450); await a.choose(field('Font'), 'Georgia'); await a.wait(300); await a.click(bar('dialog[open]', 'Italic')); await a.wait(300); await a.choose("$('dialog[open] input[type=color]')", '#1d4ed8'); await a.wait(400); await a.click(inDialog('Change everywhere')); await a.wait(1300);
+  } };
+
+exports.comments = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: () => [690, 420, 800], at: [560, 700],
+  set: (a) => a.js("const d=P.templateDoc(by('Event flyer'));st.openDoc(d);localStorage.setItem('pf-name',JSON.stringify('Sam Reed'));P.show(null);C.fit();const o=st.page().objects.filter(x=>x.story)[0];d.comments=[{id:'c1',page:st.page().id,obj:o.id,x:.62,y:.38,by:'Maya Lind',time:Date.now()-36e5,text:'Could the title be in blue, like our logo?'}];st.emit('comments-in');st.emit('redraw')"),
+  async play(a) {
+    await a.click("$('.pin')"); await a.wait(700); await a.click("$('.cthread textarea')"); await a.type('Good idea, here it is.', 45); await a.wait(200); await a.click("$('.cthread .primary')"); await a.wait(600); a.still();
+    await a.js("const o=st.page().objects.filter(x=>x.story)[0];for(const p of app.doc.stories[o.story].paras)for(const r of p.runs)r.color='#1d4ed8';st.commit();st.emit('redraw')"); await a.wait(1000); await a.click("txt('.cthread button','Resolve')"); await a.wait(1200);
+  } };
+
+exports.describe = { dpr: 1.2, size: [1100, 840], out: [840, 816], cam: onDialog(860), at: [700, 760],
+  set: (a) => a.js(LOGO + `st.openDoc(M.newDoc({w:595.28,h:595.28,title:'Garden club'}));await C.insertImage(new TextEncoder().encode(${JSON.stringify(PLANT)}),'image/svg+xml',{name:'Plant'});const p=st.selected()[0];p.x=40;p.y=60;await C.insertImage(data,'image/png',{name:'Logo'});const o=st.selected()[0];o.w=o.h=200;o.x=330;o.y=330;st.commit();st.select([]);P.show(null);C.fit();(await I('describe')).describeAll()`),
+  async play(a) {
+    const areas = "$$('dialog[open] textarea')"; await a.click(areas + '[0]'); await a.type('A green plant in a red pot', 48); await a.wait(500); a.still(); await a.click(areas + '[1]'); await a.type('Our round logo with leaves', 48); await a.wait(800); await a.click(inDialog('Save')); await a.wait(1000);
+  } };
+
+// The files are samples from the tests under other names.
+exports.convert = { dpr: 1.2, size: [1280, 730], out: [1200, 684], cam: onDialog(1120), at: [900, 640],
+  desk: `const F=[['Summer fair.pub','Sample.pub'],['Club newsletter.pub','Sample2.pub'],['Price list 2009.pub','Sample.pub'],['Choir concert.pub','Sample2.pub']],out={id:'o',name:'Converted'},slow=(ms)=>new Promise(r=>setTimeout(r,ms));window.pressforgeDesktop=new Proxy({pdfBytes:async()=>{await slow(120);return new Uint8Array(20)},batch:{pick:async()=>({files:F.map(([name],i)=>({id:String(i),name,rel:''})),out,from:'Old designs'}),out:async()=>out,read:async(i)=>{await slow(200);return new Uint8Array(await (await fetch('pressforge://app/tests/fixtures/'+F[+i][1])).arrayBuffer())},write:async(o)=>{await slow(40);return o.name},show:async()=>{}}},{get:(t,k)=>k in t?t[k]:["cloud","create","fonts","update","inkProfiles","then"].includes(k)?undefined:async()=>null})`,
+  set: (a) => a.js("P.show(null);(await I('batch')).batchDialog()"),
+  async play(a) {
+    await a.click(inDialog('Choose a folder')); await a.wait(800); await a.click("$('dialog[open] [data-k=pptx]')"); await a.wait(350); await a.click("$('dialog[open] [data-k=png]')"); await a.wait(500); a.still(); await a.click("$('dialog[open] [data-go]')"); await a.until("/made/.test($('.batchsay')?.textContent??'')"); await a.wait(1500);
+  } };
+
+// tools/pictures.cjs uses the same newsletter.
+Object.defineProperty(exports, 'NEWS', { value: () => NEWS });

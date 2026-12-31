@@ -58,6 +58,7 @@ export function scaleParas(paras, k) {
     for (const r of p.runs) r.size = Math.max(0.5, r2(r.size * k));
   }
 }
+export function scaleStyle(s, k) { s.run.size = Math.max(0.5, r2(s.run.size * k)); for (const f of ['before', 'after']) if (s.para[f]) s.para[f] *= k; if (s.para.leading?.pt) s.para.leading = { pt: s.para.leading.pt * k }; }
 /**
  * Scales an object's size and everything inside it (text, strokes, insets, children, table tracks).
  * kx and ky may differ; type and strokes follow the smaller of the two so nothing outgrows its box.
@@ -89,6 +90,7 @@ export function resizePage(doc, w, h, mode = 'fit') {
       o.x = o.x * k + dx; o.y = o.y * k + dy; scaleContent(doc, o, k, k, { seen });
     }
     for (const s of ['l', 't', 'r', 'b']) doc.margin[s] *= k;
+    for (const s of doc.styles ?? []) scaleStyle(s, k);
   } else for (const p of allPages(doc)) for (const o of p.objects) { o.x += (w - doc.page.w) / 2; o.y += (h - doc.page.h) / 2; }
   doc.page.w = w; doc.page.h = h;
 }
@@ -126,6 +128,8 @@ export function into(g, o) {
   if (g.flipV) { dy = -dy; o.flipV = !o.flipV; rot = -rot; } if (g.flipH) { dx = -dx; o.flipH = !o.flipH; rot = -rot; }
   o.x = g.w / 2 + dx - o.w / 2; o.y = g.h / 2 + dy - o.h / 2; o.rot = ((rot % 360) + 360) % 360; return o;
 }
+/** QR codes, barcodes and charts look after their own parts. */
+export const isMade = (o) => !!(o?.qr || o?.chart || o?.bar);
 export const plain = (paras) => paras.map((p) => p.runs.map((r) => r.t).join('')).join('\n');
 export function nameOf(doc, o) {
   if (o.name) return o.name;

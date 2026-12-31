@@ -27,11 +27,11 @@ export function colourMap(list, colors, turn = 0) {
 let turn = 0;
 function paint(k) {
   const map = colourMap(used(), k.colors, turn); if (!map.size) { toast('This design only uses black, white and grey, so there is nothing to recolour.'); return false; }
-  const swap = (key, v) => (typeof v === 'string' && map.get(v.toLowerCase())) || v; for (const p of ['pages', 'masters', 'stories']) app.doc[p] = JSON.parse(JSON.stringify(app.doc[p], swap));
+  const swap = (key, v) => (typeof v === 'string' && map.get(v.toLowerCase())) || v; for (const p of ['pages', 'masters', 'stories', 'styles']) if (app.doc[p]) app.doc[p] = JSON.parse(JSON.stringify(app.doc[p], swap));
   const t = toLch(k.colors[0]); app.doc.palette = [...new Set([toHex([0.27, Math.min(0.05, t[1]), t[2]]), '#ffffff', ...k.colors.slice(0, 5).map((c) => c.toLowerCase()), toHex([0.965, Math.min(0.015, t[1]), t[2]])])]; return true;
 }
 function typeset(k) {
-  const runs = Object.values(app.doc.stories).flatMap((s) => s.paras.flatMap((p) => p.runs)), sizes = runs.filter((r) => r.t?.trim()).flatMap((r) => Array(Math.min(400, r.t.length)).fill(r.size ?? 12)).sort((a, b) => a - b), body = sizes[sizes.length >> 1] ?? 12, big = sizes[0] === sizes.at(-1) ? Infinity : body * 1.35, objs = [...app.doc.pages, ...app.doc.masters].flatMap((p) => [...walk(p.objects)]);
+  const runs = [...Object.values(app.doc.stories).flatMap((s) => s.paras.flatMap((p) => p.runs)), ...(app.doc.styles ?? []).map((s) => s.run)], sizes = runs.filter((r) => r.t?.trim()).flatMap((r) => Array(Math.min(400, r.t.length)).fill(r.size ?? 12)).sort((a, b) => a - b), body = sizes[sizes.length >> 1] ?? 12, big = sizes[0] === sizes.at(-1) ? Infinity : body * 1.35, objs = [...app.doc.pages, ...app.doc.masters].flatMap((p) => [...walk(p.objects)]);
   const boxes = objs.filter((o) => o.story && o.type === 'text' && !o.frame && app.doc.stories[o.story]).map((o) => { const n = o.inset ?? [3, 3, 3, 3], w = Math.max(4, o.w - n[0] - n[2]), ps = app.doc.stories[o.story].paras; return { w, ps, was: Math.max(textHeight(ps, w), o.h - n[1] - n[3]) }; });
   for (const r of runs) { const f = r.size >= big ? k.fonts.head : k.fonts.body; if (f) r.font = f; } if (k.fonts.head) for (const o of objs) if (o.wordArt) o.wordArt.font = k.fonts.head;
   // A wider font may need more room than the box has, so its text is made a little smaller.

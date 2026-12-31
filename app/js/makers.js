@@ -6,6 +6,7 @@ import { renderPage } from './render.js';
 import { insert, baseSize, viewCentre } from './canvas.js';
 import { colorField } from './inks.js';
 import { KINDS, qrObject, qrKids, payload, hardToRead } from './qr.js';
+import { BARS, barText, barKids, barObject } from './barcode.js';
 import { CHARTS, CLEAR, MOST, isRound, chartObject, chartKids, sample, numberOf, fromRows, colorAt } from './charts.js';
 
 const isDark = (c) => { if (!/^#[0-9a-f]{6}$/i.test(c ?? '')) return false; const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 < 128; };
@@ -16,11 +17,12 @@ const middle = (w, hh) => { const [x, y] = viewCentre(); return { x: x - w / 2, 
 /** Gives an object that is already on the page its new content. */
 function renew(id, change) { const f = find(id); if (!f) return toast('It is no longer on this page.'); app.editor?.stop(); for (const x of walk(f.o.children)) if (x.story) delete app.doc.stories[x.story]; change(f.o); commit(); emit('redraw'); select(id); }
 /** Draws a stretched code or chart anew for its size, so nothing in it is distorted. `text` keeps the size of a chart's words. */
-export function fitMaker(o, text = null) { if (text) o.chart.text = text; for (const x of walk(o.children)) if (x.story) delete app.doc.stories[x.story]; if (o.qr) { const s = Math.min(o.w, o.h); o.x += (o.w - s) / 2; o.y += (o.h - s) / 2; o.w = o.h = s; o.children = qrKids(o.qr, s, s); } else o.children = chartKids(app.doc, o.chart, o.w, o.h); }
+export function fitMaker(o, text = null) { if (text && o.chart) o.chart.text = text; for (const x of walk(o.children)) if (x.story) delete app.doc.stories[x.story]; if (o.qr) { const s = Math.min(o.w, o.h); o.x += (o.w - s) / 2; o.y += (o.h - s) / 2; o.w = o.h = s; o.children = qrKids(o.qr, s, s); } else if (o.bar) o.children = barKids(app.doc, o.bar, o.w, o.h); else o.children = chartKids(app.doc, o.chart, o.w, o.h); }
 const chips = (label, list, now, pick) => { const row = h('div', { class: 'chips', role: 'group', 'aria-label': label }, list.map(([k, t]) => h('button', { type: 'button', 'data-k': k, 'aria-pressed': String(k === now), onclick: () => { for (const b of row.children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); pick(k); } }, t))); return row; };
 const pickFrom = (label, value, options, set) => h('label', { class: 'field' }, h('span', {}, label), h('select', { onchange: (e) => set(e.target.value) }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
-export const makerOf = (o) => (o?.qr ? 'Edit QR code' : o?.chart ? 'Edit chart' : null);
-export const openMaker = (o) => (o.qr ? qrDialog(o) : o.chart && chartDialog(o));
+export const makerOf = (o) => (o?.qr ? 'Edit QR code' : o?.bar ? 'Edit barcode' : o?.chart ? 'Edit chart' : null);
+export const iconOf = (o) => (o.qr ? 'qr' : o.bar ? 'barcode' : 'chart');
+export const openMaker = (o) => (o.qr ? qrDialog(o) : o.bar ? barDialog(o) : o.chart && chartDialog(o));
 
 // ---- QR codes -------------------------------------------------------------------------------------
 export function qrDialog(o = null) {
@@ -32,6 +34,17 @@ export function qrDialog(o = null) {
   paint(); form();
   const done = () => { if (!payload(q)) { toast(q.kind === 'contact' ? 'Fill in a name or a company first.' : 'Fill in what the code should hold first.'); fields.querySelector('input,textarea')?.focus(); return false; } try { if (o) renew(o.id, (x) => { x.qr = q; x.children = qrKids(q, x.w, x.h); }); else { const B = baseSize(), s = Math.max(48, Math.min(B.w, B.h) * 0.26); insert(qrObject(q, middle(s, s))); } } catch (e) { toast(e.message, 7000); return false; } };
   const d = modal(o ? 'Edit QR code' : 'QR code', h('div', { class: 'mk' }, h('div', { class: 'mkleft' }, view, warn, h('p', { class: 'note' }, 'Print it at least 2 cm wide, and scan it with your phone before you print many.')), h('div', { class: 'mkright' }, chips('What it holds', Object.entries(KINDS).map(([k, v]) => [k, v[0]]), q.kind, (k) => { q.kind = k; form(); }), fields, h('h3', {}, 'Look'), chips('Pattern', [['', 'Squares'], ['1', 'Dots']], q.dots ? '1' : '', (k) => { q.dots = !!k; draw(); }), looks, room, back, pickFrom('Strength', q.ec, [['L', 'Light: the simplest pattern'], ['M', 'Normal'], ['Q', 'Strong: for stickers and menus'], ['H', 'Strongest: still works with a third missing']], (v) => { q.ec = v; draw(); }))), [{ label: o ? 'Apply' : 'Add to the page', primary: true, run: done }, { label: 'Cancel' }], 'mkdlg qrdlg'); fields.querySelector('input,textarea')?.focus(); return d;
+}
+
+// ---- barcodes -------------------------------------------------------------------------------------
+export function barDialog(o = null) {
+  const q = o ? JSON.parse(JSON.stringify(o.bar)) : { kind: 'ean13', text: '', color: '#000000', back: '#ffffff', words: true }, view = h('div', { class: 'mkview' }), warn = h('p', { class: 'note warn', role: 'status' }), hint = h('p', { class: 'note' }), room = h('div'), looks = h('div', { class: 'grid2' }), W = o?.w ?? 0, sizeOf = () => { const B = baseSize(), w = Math.max(106, Math.min(B.w, B.h) * 0.24) * (q.kind === 'ean8' ? 0.72 : q.kind === 'itf14' || (q.kind === 'code128' && q.text.length > 14) ? 1.5 : 1); return [Math.min(w, B.w * 0.9), Math.min(w, B.w * 0.9) * (q.kind === 'ean8' ? 0.8 : q.kind === 'itf14' || q.kind === 'code128' ? 0.42 : 0.7)]; };
+  const text = h('input', { type: 'text', 'data-f': 'text', value: q.text, spellcheck: 'false', autocomplete: 'off', oninput: () => { q.text = text.value; draw(); } });
+  const draw = () => { const got = barText(q), ok = !got.error, [w, hh] = o ? [o.w, o.h] : sizeOf(), k = 220 / Math.max(w, 1); show(view, (d) => barObject(d, ok ? q : { ...q, text: BARS[q.kind][2] }, { x: 0, y: 0, w: w * k, h: hh * k }), w * k, hh * k, 220, 220); view.classList.toggle('faint', !ok); const pale = hardToRead(q); warn.textContent = got.empty ? '' : got.error ?? (pale ? pale.replace('Many phones', 'Many scanners') : ''); hint.textContent = BARS[q.kind][1] + (got.added ? ` The last digit is worked out for you: ${got.text}.` : ''); text.placeholder = BARS[q.kind][2]; };
+  const paint = () => looks.replaceChildren(colorField('Bars', q.color, (c) => { q.color = c; draw(); }, room), q.back ? colorField('Background', q.back, (c) => { q.back = c; draw(); }, room) : h('span')), tick = (label, on, set) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { set(e.target.checked); draw(); } }), label);
+  paint(); draw();
+  const done = () => { const got = barText(q); if (got.error) { toast(got.error, 6000); text.focus(); return false; } q.text = got.text; if (o) renew(o.id, (x) => { x.bar = q; x.children = barKids(app.doc, q, x.w, x.h); }); else insert(barObject(app.doc, q, middle(...sizeOf()))); };
+  const d = modal(o ? 'Edit barcode' : 'Barcode', h('div', { class: 'mk' }, h('div', { class: 'mkleft' }, view, warn, h('p', { class: 'note' }, 'Print it at least 3 cm wide, and scan a printed copy before you print many.')), h('div', { class: 'mkright' }, chips('Kind of barcode', Object.entries(BARS).map(([k, v]) => [k, v[0]]), q.kind, (k) => { q.kind = k; draw(); }), hint, h('label', { class: 'field' }, h('span', {}, 'Number or text'), text), h('h3', {}, 'Look'), looks, room, tick('Light background behind it', !!q.back, (v) => { q.back = v ? '#ffffff' : null; paint(); }), tick('Write the number below the bars', q.words !== false, (v) => { q.words = v; }))), [{ label: o ? 'Apply' : 'Add to the page', primary: true, run: done }, { label: 'Cancel' }], 'mkdlg qrdlg'); text.focus(); return d;
 }
 
 // ---- charts ---------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # What works with .pub files
 
-Also on this page: [printing](#printing), [CMYK](#cmyk), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows), [tracing](#tracing), [charts and QR codes](#charts-and-qr-codes), [other sizes](#other-sizes) and [photos](#photos).
+Also on this page: [printing](#printing), [CMYK](#cmyk), [mail merge](#mail-merge), [PDF files](#pdf-files), [Illustrator files](#illustrator-files), [slideshows](#slideshows), [tracing](#tracing), [charts, QR codes and barcodes](#charts-qr-codes-and-barcodes), [converting many files](#converting-many-files), [comments](#comments), [text styles](#text-styles), [picture descriptions](#picture-descriptions), [other sizes](#other-sizes) and [photos](#photos).
 
 Microsoft never published the .pub format. PressForge builds on the reverse-engineered work in libmspub, plus what was learned here from sample files. It is not a complete match for Publisher.
 
@@ -86,12 +86,39 @@ For files from Publisher 98 and 2000, only text and positions can be saved. File
 
 PDF (real text and vectors), PNG and JPG up to 300 dpi, SVG (best in browsers) and PowerPoint (simplified effects). Outlines can be saved as SVG or DXF from the right-click menu. An infinite canvas can export everything, the selected area or what is on screen.
 
-## Charts and QR codes
+## Charts, QR codes and barcodes
 
 - A chart holds up to 40 rows and 8 series. A pie or ring shows the first series.
 - Double-click a chart or code to change it. After **Ungroup** it is only shapes and words.
 - Charts opened from PowerPoint files are shapes, not PressForge charts, so their numbers cannot be edited.
 - QR codes were read back by a separate decoder and by an independent online reader, also from a page drawn by Publisher 2010. Scan yours with a phone before you print many, above all with your own colours or the dotted style.
+
+- Barcodes come as EAN-13, UPC-A, EAN-8, ISBN, ITF-14 and Code 128 (letters without accents, digits and signs). The bars were checked against the published patterns and read back from the drawn page, and Publisher 2010 draws them the same. They have not been tried with a shop scanner, so scan a printed copy before you print many. Numbers for goods sold in shops come from GS1.
+- In a `.pub` or `.pptx`, codes and charts are ordinary shapes with a description.
+
+## Converting many files
+
+- It opens everything PressForge can open, one file after the other, and saves copies in a folder named "Converted", or one you choose. Folders inside the chosen one keep their names. A file that is already there is never replaced: the new one gets a number.
+- Files that are locked with a password are skipped and named in the list. Open those by themselves.
+- A converted file has the same limits as opening and saving it by hand. Look at a few before you put the old ones away.
+- In the web version you get one ZIP file, and the pages of a PDF are pictures. The Windows program keeps text and shapes.
+
+## Comments
+
+- They are kept in the `.pforge` file. They never show in print, in exports or in a `.pub`, and undo leaves them alone.
+- In a design shared on Nextcloud, comments and answers travel with the other changes, usually within several seconds. PressForge's comments are its own: they do not appear in Nextcloud's comments list.
+- Your name comes from your Nextcloud account. Without one you type it once.
+
+## Text styles
+
+- A style holds the font, size, colour, bold, italic, underline, letter spacing, alignment and line spacing. Words you changed by hand keep their change.
+- Styles are kept in the `.pforge` file. A `.pub` or `.pptx` keeps the look, not the style names, and Publisher's own styles arrive as plain looks.
+
+## Picture descriptions
+
+- They are written to and read from `.pub` and `.pptx` files, and were checked in Publisher 2010 and PowerPoint 2010. PDFs made by the Windows program are tagged with them, also in CMYK.
+- A picture can be marked as decoration. Newer PowerPoint versions know that mark. A `.pub` has no place for it.
+- QR codes, barcodes, charts and WordArt describe themselves. A tagged PDF helps screen readers, but it has not been checked against the PDF/UA standard.
 
 ## Other sizes
 

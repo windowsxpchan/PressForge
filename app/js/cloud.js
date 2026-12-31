@@ -1,5 +1,5 @@
 /* Your Nextcloud inside PressForge: signing in, browsing, opening and saving. SPDX-License-Identifier: AGPL-3.0-only */
-import { app, emit, on, snapshot } from './state.js';
+import { app, emit, on, shared } from './state.js';
 import { h, icon, modal, toast, ago } from './dom.js';
 import { openBytes, packDoc } from './files.js';
 
@@ -60,7 +60,7 @@ let since = false; on('change', () => { since = true; });
 const settle = (doc, r) => { if (app.doc === doc) { app.handle = { cloud: r.path, etag: r.etag }; app.savedAt = Date.now(); app.savedBy = 'hand'; emit('saved'); } };
 /** Sends the design. When the file there is not the one we know, the person decides. True once saved. */
 async function send(p, etag) {
-  const doc = app.doc; app.editor?.stop(); const snap = snapshot(), data = await packDoc(); let ok = false; since = false; // changes made while it travels still count as unsaved
+  const doc = app.doc; app.editor?.stop(); const snap = shared(), data = await packDoc(); let ok = false; since = false; // changes made while it travels still count as unsaved
   toast('Saving to Nextcloud\u2026', 6e5);
   try {
     let r = await ask('save', { path: p, data, etag }); if (r.clash) {
