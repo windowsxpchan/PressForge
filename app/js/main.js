@@ -1,4 +1,5 @@
 /* Start-up, header, page strip, menus, shortcuts and embedding. SPDX-License-Identifier: AGPL-3.0-only */
+import { mac } from './mac.js';
 import { app, page, on, emit, find, selected, select, commit, undo, canUndo, canRedo, openDoc, addImage, clone, addRevision } from './state.js';
 import { h, btn, icon, $, pop, menu, modal, toast, closePop, flip } from './dom.js';
 import { prefs, setPref, applyPrefs, openSettings } from './settings.js';
@@ -39,7 +40,9 @@ export const VERSION = '0.16.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
-if (desk) document.body.classList.add('desktop');
+if (desk) document.body.classList.add('desktop', ...(mac ? ['mac'] : []));
+// The menu bar of a Mac presses the same keys a person would.
+desk?.onMenuKey?.((k) => { const a = document.activeElement; const field = /^(INPUT|TEXTAREA)$/.test(a?.tagName); if (field && k.key === 'z') return void document.execCommand(k.shiftKey ? 'redo' : 'undo'); if (k.key === 'a' && (field || a?.isContentEditable)) return void document.execCommand('selectAll'); (a ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { ...k, bubbles: true, cancelable: true, metaKey: !/^F\d/.test(k.key) })); });
 if (web) $('#right').append(webButton());
 setUnit(UNITS[unit] ? unit : 'mm'); applyPrefs(); loadCloud().catch(() => {});
 const tryIt = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(e); toast(e.message || 'Something went wrong.', 8000); return null; } };
@@ -109,7 +112,7 @@ addEventListener('keydown', (e) => {
   if (!app.doc || showing() || $('dialog[open]')) return; if (e.key === 'F5') { e.preventDefault(); return void present(e.shiftKey ? app.pageIdx : 0); } if (app.nodes && !typing() && pointsKey(e)) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), t = typing(), stop = (fn) => { e.preventDefault(); fn(); };
   if (c && e.altKey && e.code === 'KeyM') return stop(() => comment());
   if (c && !e.altKey) {
-    if (k === 's') return stop(() => doSave(e.shiftKey)); if (k === 'o') return stop(doOpen); if (k === 'n') return stop(() => startScreen()); if (k === 'p') return stop(() => exportDialog('pdf', true)); if (k === 'f' && !e.shiftKey) return stop(() => openFind()); if (k === 'h') return stop(() => openFind(true)); if (k === 'e') return stop(() => exportDialog()); if (k === ',' && !e.shiftKey) return stop(() => settings()); if (k === '0') return stop(() => glide(() => fit())); if (k === '=' || k === '+') return stop(() => zoomBy(1.25)); if (k === '-') return stop(() => zoomBy(0.8));
+    if (k === 's') return stop(() => doSave(e.shiftKey)); if (k === 'o') return stop(doOpen); if (k === 'n') return stop(() => startScreen()); if (k === 'p') return stop(() => exportDialog('pdf', true)); if (k === 'f' && !e.shiftKey) return stop(() => openFind()); if (k === 'h' && (!mac || e.shiftKey)) return stop(() => openFind(true)); if (k === 'e') return stop(() => exportDialog()); if (k === ',' && !e.shiftKey) return stop(() => settings()); if (k === '0') return stop(() => glide(() => fit())); if (k === '=' || k === '+') return stop(() => zoomBy(1.25)); if (k === '-') return stop(() => zoomBy(0.8));
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     if (k === 'z') return stop(() => undo(e.shiftKey ? 1 : -1)); if (k === 'y') return stop(() => undo(1));
     if (['b', 'i', 'u'].includes(k)) { const st = currentStyle(selected()); if (st) return stop(() => formatRuns(selected(), (r) => { if (st.run[k]) delete r[k]; else r[k] = k === 'u' ? 1 : true; })); }

@@ -5,7 +5,7 @@ import { h, icon, toast } from './dom.js';
 import { readProfile, makeInks, mixer, keepInk, throughGrid } from './icc.js';
 import { through } from './render.js';
 
-const desk = window.pressforgeDesktop, STANDARD = 'RSWOP.icm', kits = new Map(), PLAIN = makeInks(null);
+const desk = window.pressforgeDesktop, STANDARD = /^Mac/.test(navigator.platform) ? 'Generic CMYK Profile.icc' : 'RSWOP.icm', kits = new Map(), PLAIN = makeInks(null);
 const open = () => new Promise((ok, no) => { const r = indexedDB.open('pressforge-inks', 1); r.onupgradeneeded = () => r.result.createObjectStore('own', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const own = async (mode, fn) => { const d = await open(); try { return await new Promise((ok, no) => { const q = fn(d.transaction('own', mode).objectStore('own')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
 

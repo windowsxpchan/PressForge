@@ -1,4 +1,5 @@
 /* The work area: view, selection, moving, scaling, rotating, cropping and snapping. SPDX-License-Identifier: AGPL-3.0-only */
+import { ctrl, mac } from './mac.js';
 import { app, page, find, selected, select, commit, emit, on, urlOf, clone, framesOf } from './state.js';
 import { addMedia, placeMedia } from './media.js';
 import { renderPage } from './render.js';
@@ -150,13 +151,13 @@ function hover(e) { if (drag) return; if (app.nodes) { stage.style.cursor = spac
 function down(e) {
   if (e.target.closest('#hud')) return; settleView(); const handle = e.target.dataset?.h, r = stage.getBoundingClientRect();
   if (app.editor) { if (app.editor.host.contains(e.target)) return; if (!handle) { const inside = elOf(app.editor.id)?.contains(e.target); if (inside && app.editor.cell === null) { e.preventDefault(); return; } } app.editor.stop(); }
-  document.activeElement?.blur?.(); if (e.button === 2) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); if (app.nodes && !space && e.button !== 1 && pointsDown(e, stage)) return;
+  document.activeElement?.blur?.(); if (e.button === 2 || (mac && e.ctrlKey)) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); if (app.nodes && !space && e.button !== 1 && pointsDown(e, stage)) return;
   const base = { px: e.clientX, py: e.clientY, at: toWorld(e), moved: false };
   app.hold = true;
   if (space || e.button === 1) drag = { ...base, kind: 'pan', vx: app.view.x, vy: app.view.y };
   else if (handle) drag = { ...base, ...startHandle(handle, e) };
   else {
-    const id = hit(e), prior = e.ctrlKey && !e.shiftKey ? [...app.sel] : null; if (!id) { if (!e.shiftKey && !e.ctrlKey) select([]); drag = { ...base, kind: 'marquee', keep: [...app.sel] }; }
+    const id = hit(e), prior = ctrl(e) && !e.shiftKey ? [...app.sel] : null; if (!id) { if (!e.shiftKey && !ctrl(e)) select([]); drag = { ...base, kind: 'marquee', keep: [...app.sel] }; }
     else {
       if (e.shiftKey) select(id, true); else if (!app.sel.has(id)) select(id); const objs = selected().filter((o) => !o.locked);
       drag = { ...base, kind: 'move', prior, hit: id, items: objs.map((o) => ({ o, x: o.x, y: o.y, path: find(o.id).path })), box: objs.length ? union(objs.map((o) => pageBounds(o.id))) : null, copy: e.altKey };
@@ -183,11 +184,11 @@ function move(e) {
   if (d.kind === 'marquee') { const [x, y] = toWorld(e), b = { x: Math.min(x, d.at[0]), y: Math.min(y, d.at[1]), w: Math.abs(x - d.at[0]), h: Math.abs(y - d.at[1]) }; app.sel = new Set([...d.keep, ...page().objects.filter((o) => { const q = bounds(o); return !o.locked && !o.hidden && q.x < b.x + b.w && q.x + q.w > b.x && q.y < b.y + b.h && q.y + q.h > b.y; }).map((o) => o.id)]); overlay(); const v = app.view; over.append(h('div', { class: 'marquee', style: `left:${b.x * v.z + v.x}px;top:${b.y * v.z + v.y}px;width:${b.w * v.z}px;height:${b.h * v.z}px` })); return; }
   if (d.kind === 'move') {
     if (!d.items.length) return; let mx = dx, my = dy; if (e.shiftKey) Math.abs(mx) > Math.abs(my) ? (my = 0) : (mx = 0); snapLines = [];
-    if (!e.ctrlKey && prefs.snap) { const s = snap({ x: d.box.x + mx, y: d.box.y + my, w: d.box.w, h: d.box.h }, new Set(d.items.flatMap((i) => [i.o.id, ...i.path.map((p) => p.id)]))); if (!e.shiftKey || mx) mx += s.dx; if (!e.shiftKey || my) my += s.dy; }
-    for (const i of d.items) { let vx = i.along && e.ctrlKey ? 0 : mx, vy = i.along && e.ctrlKey ? 0 : my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; if (moves() && !d.lifted) el.classList.add('lifted'); } } }
+    if (!ctrl(e) && prefs.snap) { const s = snap({ x: d.box.x + mx, y: d.box.y + my, w: d.box.w, h: d.box.h }, new Set(d.items.flatMap((i) => [i.o.id, ...i.path.map((p) => p.id)]))); if (!e.shiftKey || mx) mx += s.dx; if (!e.shiftKey || my) my += s.dy; }
+    for (const i of d.items) { let vx = i.along && ctrl(e) ? 0 : mx, vy = i.along && ctrl(e) ? 0 : my; for (const g of i.path) { [vx, vy] = rot(vx, vy, -(g.rot ?? 0)); if (g.flipH) vx = -vx; if (g.flipV) vy = -vy; } i.o.x = i.x + vx; i.o.y = i.y + vy; if (!d.full) { const el = elOf(i.o.id); if (el) { el.style.left = i.o.x + 'px'; el.style.top = i.o.y + 'px'; if (moves() && !d.lifted) el.classList.add('lifted'); } } }
     return d.full ? redraw() : overlay();
   }
-  if (d.kind === 'rotate') { const [x, y] = toWorld(e), a = Math.atan2(y - d.w.cy, x - d.w.cx) / D - 90; let r = (((d.r0 + a - d.w.rot) % 360) + 360) % 360; const q = Math.round(r / 45) * 45; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - q) < 3) r = q % 360; d.o.rot = Math.round(r * 10) / 10; follow(d.near, { off: e.ctrlKey }); redraw(); tip(e, Math.round(d.o.rot) + '°'); return; }
+  if (d.kind === 'rotate') { const [x, y] = toWorld(e), a = Math.atan2(y - d.w.cy, x - d.w.cx) / D - 90; let r = (((d.r0 + a - d.w.rot) % 360) + 360) % 360; const q = Math.round(r / 45) * 45; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - q) < 3) r = q % 360; d.o.rot = Math.round(r * 10) / 10; follow(d.near, { off: ctrl(e) }); redraw(); tip(e, Math.round(d.o.rot) + '°'); return; }
   if (d.kind === 'line') return moveLine(e, d);
   if (d.kind === 'multi') {
     const { b, k } = d, wst = k.includes('w'), n = k.includes('n'), f = Math.max(0.05, Math.max((b.w + (wst ? -dx : dx)) / b.w, (b.h + (n ? -dy : dy)) / b.h)), ax = wst ? b.x + b.w : b.x, ay = n ? b.y + b.h : b.y, seen = new Set();
@@ -200,7 +201,7 @@ function resize(e, d) {
   const { k, w, o, s } = d, [mx, my] = rot(...((p) => [p[0] - d.at[0], p[1] - d.at[1]])(toWorld(e)), -w.rot); putBack(o, s); const o0 = s.o, side = k.length === 1; let nw = w.w + (k.includes('e') ? mx : k.includes('w') ? -mx : 0), nh = w.h + (k.includes('s') ? my : k.includes('n') ? -my : 0); const min = 4;
   if (app.cropping === o.id) { cropTo(o, o0, k, Math.max(min, nw), Math.max(min, nh)); nw = o.w; nh = o.h; }
   else if (side || e.shiftKey) {
-    if (e.ctrlKey === false && prefs.snap && !w.rot) { const e1 = snapEdge(k, w, nw, nh, o.id); nw = e1.nw; nh = e1.nh; } nw = Math.max(o0.story ? Math.min(w.w, 24) : min, nw); nh = Math.max(min, nh);
+    if (!ctrl(e) && prefs.snap && !w.rot) { const e1 = snapEdge(k, w, nw, nh, o.id); nw = e1.nw; nh = e1.nh; } nw = Math.max(o0.story ? Math.min(w.w, 24) : min, nw); nh = Math.max(min, nh);
     if (o.type === 'group') scaleContent(app.doc, o, nw / w.w, nh / w.h); else if (o.type === 'table') { const kx = nw / w.w, ky = nh / w.h; o.cols = o.cols.map((v) => v * kx); o.rows = o.rows.map((v) => v * ky); o.w = nw; o.h = nh; }
     else if (o.type === 'image' && side) { stretchCrop(o, o0, nw, nh); } else { o.w = nw; o.h = nh; if (o.story) growText(app.doc, o); nh = o.h; }
   } else {
@@ -208,7 +209,7 @@ function resize(e, d) {
     scaleContent(app.doc, o, f, f); if (o.auto) growText(app.doc, o); nw = o.w; nh = o.h;
   }
   // The opposite edge or corner stays where it was.
-  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; follow(d.near, { f: !side && !e.shiftKey ? o.w / o0.w : null, off: e.ctrlKey }); redraw(); tip(e, sizeText(o.w, o.h));
+  const [sx, sy] = rot(((k.includes('w') ? -1 : k.includes('e') ? 1 : 0) * (nw - w.w)) / 2, ((k.includes('n') ? -1 : k.includes('s') ? 1 : o.type === 'text' && o.auto ? 1 : 0) * (nh - w.h)) / 2, w.rot), [cx, cy] = toParent(w.path, w.cx + sx, w.cy + sy); o.x = cx - nw / 2; o.y = cy - nh / 2; follow(d.near, { f: !side && !e.shiftKey ? o.w / o0.w : null, off: ctrl(e) }); redraw(); tip(e, sizeText(o.w, o.h));
 }
 /** Dragging a picture's side trims or reveals instead of squashing it. */
 function stretchCrop(o, o0, nw, nh) {
@@ -227,7 +228,7 @@ function finish(e) {
   const d = drag; drag = null; app.hold = false; snapLines = []; $('#tip')?.remove(); if (!d) return;
   if (d.kind === 'pan' && d.vel && moves() && e.timeStamp - d.t < 70 && Math.hypot(...d.vel) > 0.25) glide(() => { app.view.x += d.vel[0] * 260; app.view.y += d.vel[1] * 260; place(); }, 780);
   if (!d.moved && d.prior) { app.sel = new Set(d.prior); select(d.hit, true); return; } // Ctrl+click adds to the selection or takes away
-  if (d.moved && d.kind === 'move' && d.row && !d.copy && !e.ctrlKey) reorder(d.row, d.items[0].o);
+  if (d.moved && d.kind === 'move' && d.row && !d.copy && !ctrl(e)) reorder(d.row, d.items[0].o);
   if (d.moved && d.kind === 'resize') for (const { o } of d.items ?? [d]) if (isMade(o)) { emit('maker-fit', o, d.k.length === 1 ? d.text : null); redraw(); }
   if (d.moved && d.kind !== 'pan' && d.kind !== 'marquee') { for (const i of d.items ?? [{ o: d.o }]) { const f = find(i.o.id); if (f?.path.length) refit(f.path); } if (!commit()) draw(); }
   emit('select');
@@ -245,7 +246,7 @@ function snapEdge(k, w, nw, nh, id) {
   if (k.includes('e') && (t = pick(L + nw, xs)) !== undefined) { nw = t - L; snapLines.push({ v: true, at: t }); } if (k.includes('w') && (t = pick(R - nw, xs)) !== undefined) { nw = R - t; snapLines.push({ v: true, at: t }); } if (k.includes('s') && (t = pick(U + nh, ys)) !== undefined) { nh = t - U; snapLines.push({ at: t }); } if (k.includes('n') && (t = pick(B - nh, ys)) !== undefined) { nh = B - t; snapLines.push({ at: t }); } return { nw, nh };
 }
 function wheel(e) {
-  if (e.target.closest?.('#hud')) return; e.preventDefault(); const r = stage.getBoundingClientRect(), ctrl = e.ctrlKey || e.metaKey, zoom = e.shiftKey ? ctrl : ctrl !== (prefs.wheel === 'zoom'), notch = Math.abs(e.deltaY) >= 60, k = e.deltaMode ? 20 : 1;
+  if (e.target.closest?.('#hud')) return; e.preventDefault(); const r = stage.getBoundingClientRect(), held = e.ctrlKey || e.metaKey, zoom = e.shiftKey ? held : held !== (prefs.wheel === 'zoom'), notch = Math.abs(e.deltaY) >= 60, k = e.deltaMode ? 20 : 1;
   const go = () => { if (zoom) zoomTo(app.view.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), e.clientX - r.left, e.clientY - r.top); else { app.view.x -= (e.shiftKey ? e.deltaY : e.deltaX) * k; app.view.y -= (e.shiftKey ? 0 : e.deltaY) * k; place(); } };
   if (notch && !drag) glide(go, 160); else { settleView(); go(); } // wheels turn in steps, touchpads are smooth already
 }
