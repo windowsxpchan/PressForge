@@ -14,7 +14,8 @@
 
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
 Make flyers, cards, calendars, posters and slideshows, with free tools that run on your own PC.<br><br>
-<a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br><br>
+<a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br>
+<a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1">Test version for Macs with an Intel chip</a><br><br>
 <a href="https://windowsxpchan.github.io/PressForge/"><b>Website</b></a> · <a href="https://windowsxpchan.github.io/PressForge/try/"><b>Try it in your browser</b></a> · <a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
 
 ![The editor with the Layers panel open](docs/images/editor.png)
@@ -135,6 +136,16 @@ To use it without installing, download the ZIP instead, unpack it and open `Pres
 To remove it, use Windows Settings, Apps. Your designs stay where you saved them, and downloaded picture models are deleted.
 
 The program is not code-signed, so Windows may show a warning the first time.
+
+### On a Mac (test release)
+
+There is a [test version for Macs with an Intel chip](https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1), built for macOS 13 or later. It passes the automatic checks, but it is new and has not been tried on people’s own Macs yet, so work on copies of your files and [report what goes wrong](https://github.com/windowsxpchan/PressForge/issues).
+
+1. Download the `.dmg` file, open it and drag PressForge into Applications.
+2. Open PressForge. macOS will say that it cannot check it, because it is not signed with an Apple developer account.
+3. Open System Settings, **Privacy & Security**, scroll down and choose **Open Anyway**. You need to do this once.
+
+Pictures from words are not in it yet, and new versions are installed by hand. Shortcuts use the Command key.
 
 ### Making pictures from words
 
