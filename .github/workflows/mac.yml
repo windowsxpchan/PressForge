@@ -20,6 +20,7 @@ jobs:
           mkdir -p out && hdiutil attach dist/PressForge-*-mac-intel.dmg -nobrowse -mountpoint /tmp/pf && cp -R /tmp/pf/PressForge.app /Applications/ && hdiutil detach /tmp/pf
           open -a /Applications/PressForge.app --args --remote-debugging-port=9333; sleep 15
           curl -s http://127.0.0.1:9333/json/list | grep '"title"' | tee out/titles.txt
+          screencapture -x out/first.png || true
           open -a /Applications/PressForge.app tests/fixtures/SampleBrochure.pub; sleep 10
           curl -s http://127.0.0.1:9333/json/list | grep '"title"' | tee -a out/titles.txt
           screencapture -x out/screen.png || true

@@ -193,6 +193,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 
 To also make the setup program, install [Inno Setup 7](https://jrsoftware.org/isinfo.php) and add `-Iscc` with the path to its `ISCC.exe`.
 
+On a Mac with an Intel chip, `bash tools/build-mac.sh` makes `dist/PressForge.app` and a disk image. This version is new, and still without pictures from words.
+
 With an unpacked Electron, run the test sets. Each writes `report.json` to its folder.
 
 ```powershell
