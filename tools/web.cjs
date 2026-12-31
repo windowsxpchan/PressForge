@@ -10,6 +10,6 @@ const seen = new Set(), walk = (f) => { if (seen.has(f)) return; seen.add(f); fo
 const version = fs.readFileSync(path.join(APP, 'js/main.js'), 'utf8').match(/VERSION = '([\d.]+)'/)[1], page = path.join(OUT, 'index.html'); let t = fs.readFileSync(page, 'utf8'); const put = (a, b) => { if (t.split(a).length !== 2) throw new Error('index.html has changed: ' + a); t = t.replace(a, () => b); };
 put('<html lang="en">', `<html lang="en" data-web="https://github.com/windowsxpchan/PressForge/releases/download/v${version}/PressForge-Setup-${version}.exe">`);
 put('<title>PressForge</title>', '<title>Try PressForge in your browser</title><meta name="description" content="Try the PressForge page designer in your browser. No account and nothing to install. Start from a template or open a Publisher file."><link rel="canonical" href="https://windowsxpchan.github.io/PressForge/try/">');
-put('</head>', `<link rel="stylesheet" href="css/web.css">${[...seen].filter((f) => f !== 'js/main.js').map((f) => `<link rel="modulepreload" href="${f}">`).join('')}</head>`);
+put('</head>', `<link rel="stylesheet" href="css/web.css">${[...seen].map((f) => `<link rel="modulepreload" href="${f}">`).join('')}</head>`);
 put('<script src="js/boot.js"></script>', '<script src="js/boot.js"></script>\n<div id="webload" role="status"><img src="icons/pressforge.svg" alt="" width="64" height="64">Opening PressForge\u2026<noscript>PressForge needs JavaScript.</noscript></div>');
-fs.writeFileSync(page, t); console.log(`docs/try: ${files.length} files, ${seen.size} modules at once, version ${version}`);
+put('src="js/main.js"', 'src="js/webstart.js"'); fs.writeFileSync(page, t); console.log(`docs/try: ${files.length} files, ${seen.size} modules at once, version ${version}`);

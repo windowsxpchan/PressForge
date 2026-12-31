@@ -121,3 +121,5 @@
 .pf-open:hover .pf-try, .pf-open:focus-visible .pf-try { opacity: 1; translate: -50% 0; }
 .pf-open:focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; border-radius: 12px; }
 .pf-more { display: inline-block; margin-top: 14px; padding: 6px 0; color: var(--link); font-weight: 600; }
+/* Always on the dark panel, so always the light blue */
+#work a.pf-more { color: #8fd0ff; }

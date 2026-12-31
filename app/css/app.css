@@ -295,3 +295,9 @@ body.still,body.still *,body.still *::before,body.still *::after,body.still ::ba
 .t-fade .to{opacity:.5}.t-push .to{translate:45% 0}.t-push .from{translate:-55% 0}.t-cover .to{translate:45% 0;box-shadow:-5px 0 12px rgba(10,50,80,.4)}.t-wipe .to{clip-path:inset(0 45% 0 0)}.t-split .to{clip-path:inset(0 28%)}.t-zoom .to{scale:.6}.t-circle .to{clip-path:circle(30%)}
 .waiting{opacity:.5}.movepop{width:320px}.movebox .field{margin-bottom:12px}.movebox .grid2{width:auto}.movebox .rowbtns{margin-top:10px}.movebox .rowbtns button{display:flex;align-items:center;gap:6px;white-space:nowrap}.tb.hot{color:var(--brand);background:var(--soft)}
 .pg .mv{position:absolute;left:8px;bottom:3px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--bg);color:var(--brand);box-shadow:var(--lift)}
+/* The same controls for Firefox, which has its own names for their parts */
+input[type=range]::-moz-range-track{height:6px;border-radius:9px;background:var(--bright)}input[type=range]::-moz-range-thumb{box-sizing:border-box;width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(20,90,140,.16),0 4px 12px var(--glow);transition:scale var(--t2) var(--spring)}input[type=range]:hover::-moz-range-thumb{scale:1.15}input[type=range]:active::-moz-range-thumb{scale:1.3}
+.ink input[type=range]::-moz-range-track{background:linear-gradient(90deg,var(--hover),var(--i));box-shadow:inset 0 0 0 1px var(--line)}
+input[type=color]::-moz-color-swatch{border:1px solid var(--ctl);border-radius:10px}.bcol input::-moz-color-swatch{border:0;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(16,84,124,.14)}.rcs input[type=color]::-moz-color-swatch{border-radius:14px}
+progress::-moz-progress-bar{background:var(--bright);border-radius:9px}
+@supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:var(--ctl) transparent}}
