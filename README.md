@@ -5,7 +5,7 @@
   <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=2563eb&label=release"></a>
   <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0e7c9b"></a>
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
-  <a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1"><img alt="Test release for Intel Macs" src="https://img.shields.io/badge/test%20release-Intel%20Mac-f59e0b?logo=apple&logoColor=white"></a>
+  <a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test2"><img alt="Test release for Macs" src="https://img.shields.io/badge/test%20release-Mac-f59e0b?logo=apple&logoColor=white"></a>
   <a href="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml?query=branch%3Amac"><img alt="Mac checks" src="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml/badge.svg?branch=mac"></a>
   <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
   <img alt="Opens PowerPoint .pptx and .ppt files" src="https://img.shields.io/badge/opens-.pptx%20%7C%20.ppt-10b981">
@@ -17,7 +17,7 @@
 <p align="center"><b>Open your old Publisher files, change them, and save them as .pub again.</b><br>
 Make flyers, cards, calendars, posters and slideshows, with free tools that run on your own PC.<br><br>
 <a href="https://github.com/windowsxpchan/PressForge/releases/latest"><b>⬇ Download for Windows</b></a><br>
-<a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1">Test version for Macs with an Intel chip</a><br><br>
+<a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test2">Test version for Mac</a><br><br>
 <a href="https://windowsxpchan.github.io/PressForge/"><b>Website</b></a> · <a href="https://windowsxpchan.github.io/PressForge/try/"><b>Try it in your browser</b></a> · <a href="#get-it">Get it</a> · <a href="#what-it-does">What it does</a> · <a href="#publisher-files">Publisher files</a> · <a href="#build-and-test">Build and test</a> · <a href="docs/COMPATIBILITY.md">What works</a></p>
 
 ![The editor with the Layers panel open](docs/images/editor.png)
@@ -141,13 +141,13 @@ The program is not code-signed, so Windows may show a warning the first time.
 
 ### On a Mac (test release)
 
-There is a [test version for Macs with an Intel chip](https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1), built for macOS 13 or later. It passes the automatic checks, but it is new and has not been tried on people’s own Macs yet, so work on copies of your files and [report what goes wrong](https://github.com/windowsxpchan/PressForge/issues).
+There is a [test version for Mac](https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test2), one for Apple chips and one for Intel chips, built for macOS 13 or later. It has been through automatic checks on macOS 15, but it is new and has not been tried on people’s own Macs yet, so work on copies of your files and [report what goes wrong](https://github.com/windowsxpchan/PressForge/issues).
 
-1. Download the `.dmg` file, open it and drag PressForge into Applications.
+1. Download the `.dmg` file for your chip (**About This Mac** in the Apple menu names it), open it and drag PressForge into Applications.
 2. Open PressForge. macOS will say that it cannot check it, because it is not signed with an Apple developer account.
 3. Open System Settings, **Privacy & Security**, scroll down and choose **Open Anyway**. You need to do this once.
 
-Pictures from words are not in it yet, and new versions are installed by hand. Shortcuts use the Command key.
+New versions are installed by hand. Making pictures from words works, but can be slow, above all on Intel Macs. Shortcuts use the Command key.
 
 ### Making pictures from words
 
