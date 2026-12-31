@@ -22,7 +22,8 @@ app.whenReady().then(async () => {
     else if (part === 'together') { report.together = await require('./together-test.cjs')(out); if (report.together.some((x) => x[1] === 'FAIL')) throw new Error('Shared editing checks failed'); }
     else if (part === 'fonts') { report.fonts = await require('./fonts-test.cjs')(out); if (report.fonts.some((x) => x[1] === 'FAIL')) throw new Error('Font checks failed'); }
     else if (part === "engine") { const t = await mk('tests/index.html', 900, 600); report.tests = await t.webContents.executeJavaScript('new Promise(async r=>{for(let i=0;i<480&&!window.results;i++)await new Promise(q=>setTimeout(q,250));r(window.results??{failed:["The tests did not finish"]})})'); const u = await require('./update-test.cjs')(out); report.tests.failed.push(...u); report.updateChecks = u.length ? 'failed' : 'ok'; t.destroy(); } else {
-    const ui = await mk('app/index.html'); const js = (c) => ui.webContents.executeJavaScript(c, true), shot = async (n) => { await wait(350); fs.writeFileSync(path.join(out, n + '.png'), (await ui.webContents.capturePage()).toPNG()); };
+    // PF_SIZE=1024x653 is the window a small screen leaves.
+    const ui = await mk('app/index.html', ...(process.env.PF_SIZE?.split('x').map(Number) ?? [])); const js = (c) => ui.webContents.executeJavaScript(c, true), shot = async (n) => { await wait(350); fs.writeFileSync(path.join(out, n + '.png'), (await ui.webContents.capturePage()).toPNG()); };
     report.ui = await require('./ui-test.cjs')({ ui, js, shot, wait, files, out, fs, path }); }
   } catch (e) { report.error = e.stack; }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); app.exit(report.error || report.tests?.failed.length || report.ui?.some((r) => r[1] === 'FAIL') ? 1 : 0);

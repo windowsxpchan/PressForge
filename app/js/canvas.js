@@ -149,7 +149,8 @@ function near(o, x, y, t) { const [dx, dy] = rot(x - o.x - o.w / 2, y - o.y - o.
 function hover(e) { if (drag) return; if (app.nodes) { stage.style.cursor = space ? 'var(--c-grab)' : ''; return; } stage.style.cursor = space ? 'var(--c-grab)' : hit(e) ? 'var(--c-move)' : ''; }
 
 function down(e) {
-  if (e.target.closest('#hud')) return; settleView(); const handle = e.target.dataset?.h, r = stage.getBoundingClientRect();
+  // The floating buttons can lie over the next thing to add to the selection. That click is for the thing, except on Group.
+  if (e.target.closest('#hud')) { if (e.button !== 0 || !(ctrl(e) || e.shiftKey) || e.target.closest('.txt') || !hit(e)) return; hud.hidden = true; } settleView(); const handle = e.target.dataset?.h, r = stage.getBoundingClientRect();
   if (app.editor) { if (app.editor.host.contains(e.target)) return; if (!handle) { const inside = elOf(app.editor.id)?.contains(e.target); if (inside && app.editor.cell === null) { e.preventDefault(); return; } } app.editor.stop(); }
   document.activeElement?.blur?.(); if (e.button === 2 || (mac && e.ctrlKey)) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); if (app.nodes && !space && e.button !== 1 && pointsDown(e, stage)) return;
   const base = { px: e.clientX, py: e.clientY, at: toWorld(e), moved: false };
