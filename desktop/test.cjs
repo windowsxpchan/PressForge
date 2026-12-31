@@ -7,7 +7,7 @@ app.on('window-all-closed', () => {});
 // The checks press Ctrl. On a Mac that becomes Command, with the few text keys its menu bar would handle.
 if (process.platform === 'darwin') app.on('web-contents-created', (_e, c) => {
   const send = c.sendInputEvent.bind(c); c.sendInputEvent = (e) => {
-    if (!e.modifiers?.includes('control')) return send(e); const o = { ...e, modifiers: e.modifiers.map((m) => (m === 'control' ? 'meta' : m)) };
+    if (!e.modifiers?.includes('control')) return send(e); const o = { ...e, modifiers: [...e.modifiers.map((m) => (m === 'control' ? 'meta' : m)), ...(e.keyCode === 'h' ? ['shift'] : [])] }; // Command+H hides a program.
     if (e.keyCode === 'End') { if (e.type === 'keyDown') c.executeJavaScript("getSelection().modify('move','forward','documentboundary')", true); return; }
     send(o); if (e.type === 'keyDown' && e.keyCode === 'a') c.executeJavaScript("(()=>{const a=document.activeElement;if(/^(INPUT|TEXTAREA)$/.test(a?.tagName)||a?.isContentEditable)document.execCommand('selectAll')})()", true);
   };
