@@ -1,4 +1,4 @@
-# Draws a real picture on GitHub's Macs, to see that the picture engine works there. Started by hand, because it fetches a 1.8 GB model.
+# Draws a real picture on GitHub's Macs with PressForge's own code, to see that the picture engine works there. It fetches a 1.8 GB model, so it only runs when asked.
 name: Mac pictures
 on:
   workflow_dispatch:
@@ -11,25 +11,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15, macos-26]
+        os: [macos-15-intel, macos-14, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
-      - name: Get the engine and the small model
+      - uses: actions/checkout@v4
+      - name: Download the model and draw, as the Create panel does
         run: |
-          curl -fsSL -o e.zip https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1352-400a530/sd-master-400a530-bin-Darwin-macOS-26.7.3-arm64.zip
-          echo "102e391f5a3cebfba1c31aa78d00bf3f26a6f5fcb013e5100797234af396a904  e.zip" | shasum -a 256 -c
-          curl -fsSL -o fast.gguf https://huggingface.co/haven-ai-companion/dreamshaper8-lcm-gguf/resolve/56ac67e016b599c1eaf5be04e68980ff6bbdfa32/DreamShaper8_LCM_q8_0.gguf
-          echo "dd06826d1eca711efa38190395a5ee949d0427fc6422c39433358a815e5b066c  fast.gguf" | shasum -a 256 -c
-          mkdir engine && /usr/bin/tar -xf e.zip -C engine
-      - name: What it is
-        run: |
-          sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu; find engine -type f | head -40; f=$(find engine -name sd-cli -type f); ls -l "$f"; lipo -archs "$f"; for x in $(find engine -type f \( -name sd-cli -o -name '*.dylib' \)); do echo "$x"; otool -l "$x" | grep -A3 LC_BUILD_VERSION | grep minos; done; otool -L "$f"; otool -l "$f" | grep -A2 LC_RPATH; codesign -dv "$f" 2>&1 | head -5
-      - name: Draw
-        run: |
-          mkdir out; f=$(find engine -name sd-cli -type f)
-          go() { n=$1; shift; s=$(date +%s); "$f" -m fast.gguf --steps 6 --cfg-scale 1.0 --sampling-method lcm --scheduler sgm_uniform --attn-type flash -W 512 -H 512 -s 42 -o "out/$n.png" "$@" -p "photograph, natural light, a hot air balloon over green hills at sunrise" > "out/$n.txt" 2>&1; echo "$n: exit $? after $(( $(date +%s) - s )) s"; tail -12 "out/$n.txt" | cut -c1-200; }
-          go graphics; go cpu --backend cpu; ls -l out
+          mkdir out; sw_vers; sysctl -n machdep.cpu.brand_string
+          cat > draw.cjs <<'JS'
+          const fs = require('fs'), cp = require('child_process'), spawn = cp.spawn; let part = 0;
+          cp.spawn = (...a) => { const p = spawn(...a); if (/sd-cli/.test(a[0])) { const n = ++part, t = Date.now(), f = fs.createWriteStream(`out/run-${n}.txt`); p.stdout.on('data', (d) => f.write(d)); p.stderr.on('data', (d) => f.write(d)); p.on('close', (c) => console.log(`run ${n} ended with ${c} after ${Math.round((Date.now() - t) / 1000)} s`)); } return p; };
+          const { creator } = require('./desktop/create.cjs'), c = creator({ fetch, dir: 'ai' }); let last = '';
+          (async () => { console.log('installed', await c.install('fast'), c.state().fast, fs.readdirSync('ai')); const t = Date.now();
+            const r = await c.make({ model: 'fast', words: 'photograph, natural light, a hot air balloon over green hills at sunrise', shape: 'square', seed: 42 }, (s) => { const x = JSON.stringify(s); if (x !== last) console.log((last = x)); });
+            fs.writeFileSync('out/picture.png', r.data); console.log(`made ${r.w}x${r.h}, ${r.data.length} bytes, ${Math.round((Date.now() - t) / 1000)} s in all`); })().catch((e) => { console.log('FAILED', e); process.exit(1); });
+          JS
+          node draw.cjs 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures ${{ matrix.os }}', path: out }
