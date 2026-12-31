@@ -14,7 +14,7 @@ const NO = /\b(nud(e|es|ity)|naked|nsfw|topless|porn\w*|sex(y|ual\w*)?|erotic\w*
 exports.PROGRAM = PROGRAM;
 exports.steps = (t) => { const m = [...t.matchAll(/\|\s*(\d+)\/(\d+)\s*-\s*[\d.]+\s*(?:s\/it|it\/s)/g)].at(-1); return m ? [+m[1], +m[2]] : null; };
 exports.creator = ({ fetch, dir, free = async (d) => { const s = await fsp.statfs(d); return s.bavail * s.bsize; } }) => {
-  const at = (n) => path.join(dir, n), engine = at('engine'), exe = path.join(engine, PROGRAM); let job = null, run = null;
+  const at = (n) => path.join(dir, n), engine = at('engine'), exe = path.join(engine, PROGRAM); let job = null, run = null; const ways = new Map(); // what worked before for a model and shape, until PressForge closes
   const has = (f) => { try { return fs.statSync(at(f.name)).size === f.size; } catch { return false; } }, need = (m) => [...(fs.existsSync(exe) ? [] : [ENGINE]), ...MODELS[m].files.filter((f) => !has(f))];
   const known = (m) => { if (!Object.hasOwn(MODELS, m)) throw new Error('Unknown model.'); return MODELS[m]; };
   const hash = async (f, stop) => { const h = crypto.createHash('sha256'); for await (const c of fs.createReadStream(f, { highWaterMark: 1 << 20 })) { if (stop.aborted) throw new Error('stopped'); h.update(c); } return h.digest('hex'); };
@@ -48,9 +48,9 @@ exports.creator = ({ fetch, dir, free = async (d) => { const s = await fsp.statf
         const hear = (c) => { log = (log + c).slice(-6000); const s = exports.steps(log); tell(s && s[0] === s[1] ? { stage: 'finish' } : s && /sampl|generat/i.test(log) ? { stage: 'draw', step: s[0], of: s[1] } : { stage: 'load' }); }; p.stdout.on('data', hear); p.stderr.on('data', hear);
         const code = await new Promise((ok) => { p.on('error', () => ok(-1)); p.on('close', ok); }); run = null; return { code, stopped: mine.stopped, log };
       };
-      try { let r = await go([]); if (r.stopped) return null; const missed = () => r.code !== 0 || !fs.existsSync(out);
+      try { const kind = `${model} ${size}`, ONLY_LAST = ['--backend', 'vae=cpu'], ALL = ['--backend', 'cpu']; let way = ways.get(kind) ?? [], r = await go(way); if (r.stopped) return null; const missed = () => r.code !== 0 || !fs.existsSync(out);
         // Some graphics chips manage everything but the last stage, so only that goes to the processor. If that fails too, or there is no usable graphics chip, all of it does.
-        if (missed() && /vae (decode )?compute failed/.test(r.log)) { r = await go(['--backend', 'vae=cpu']); if (r.stopped) return null; } if (missed()) { r = await go(['--backend', 'cpu']); if (r.stopped) return null; }
+        if (missed() && !way.length && /vae (decode )?compute failed/.test(r.log)) { r = await go((way = ONLY_LAST)); if (r.stopped) return null; } if (missed() && way[1] !== 'cpu') { r = await go((way = ALL)); if (r.stopped) return null; } if (missed()) ways.delete(kind); else ways.set(kind, way);
         if (!fs.existsSync(out)) throw new Error(/dyld|Symbol not found/.test(r.log) ? 'The picture engine needs a newer version of macOS.' : 'The picture could not be made. There may not be enough free memory.'); return { data: await fsp.readFile(out), w: size[0], h: size[1] }; } finally { run = null; await fsp.rm(path.dirname(out), { recursive: true, force: true }).catch(() => {}); }
     },
   };
