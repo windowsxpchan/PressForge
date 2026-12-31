@@ -1,13 +1,13 @@
 /* Checks Google Fonts against a stand-in (or the real service with PF_LIVE=1), directly and through the real window. SPDX-License-Identifier: AGPL-3.0-only */
-const { net, ipcMain, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path'), { fonts, register } = require('./fonts.cjs'), F = path.join(process.env.WINDIR ?? 'C:/Windows', 'Fonts');
+const { net, ipcMain, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path'), { fonts, register } = require('./fonts.cjs'), MAC = process.platform === 'darwin', F = MAC ? '/System/Library/Fonts/Supplemental' : path.join(process.env.WINDIR ?? 'C:/Windows', 'Fonts'), NAMES = { impact: 'Impact', georgia: 'Georgia', georgiab: 'Georgia Bold', georgiai: 'Georgia Italic', georgiaz: 'Georgia Bold Italic' }, fileOf = (n) => path.join(F, MAC ? NAMES[n.replace('.ttf', '')] + '.ttf' : n);
 module.exports = async (out) => {
   const res = [], ok = (v, m) => { if (!v) throw new Error(m); }, step = async (n, f) => { try { res.push([n, 'ok', await f()]); } catch (e) { res.push([n, 'FAIL', e.message]); } }, no = async (f, re) => { try { await f(); } catch (e) { ok(re.test(e.message), 'said: ' + e.message); return; } throw new Error('no error, expected ' + re); }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), live = !!process.env.PF_LIVE;
-  // Two Windows fonts under made-up names, so that nothing can fall back to an installed one.
+  // Two fonts of this computer under made-up names, so that nothing can fall back to an installed one.
   const list = [['Pf Impact', 'Display', ['400']], ['Pf Georgia', 'Serif', ['400', '400i', '700', '700i']], ...Array.from({ length: 120 }, (_, i) => [`Pf Extra ${i}`, 'Sans Serif', ['300', '700']])], asked = []; let down = false;
   const fake = async (u, o) => {
     asked.push(u); if (down) throw new Error('offline'); if (u.endsWith('/metadata/fonts')) return new Response(")]}'\n" + JSON.stringify({ familyMetadataList: list.map(([family, category, v], i) => ({ family, category, popularity: i + 1, fonts: Object.fromEntries(v.map((k) => [k, {}])), subsets: ['menu', 'latin'] })).reverse() }));
     if (u.includes('/css2?')) { const q = new URL(u).searchParams.get('family'), [name, axes] = q.split(':'); return new Response(axes.split('@')[1].split(';').map((x) => { const l = x.split(','), w = l.at(-1), i = l.length > 1 && l[0] === '1', f = name.includes('Georgia') ? `georgia${w === '700' ? (i ? 'z' : 'b') : i ? 'i' : ''}` : 'impact'; return `@font-face {\n font-family: 'x';\n font-style: ${i ? 'italic' : 'normal'};\n font-weight: ${w};\n src: url(https://fonts.gstatic.com/${f}.ttf) format('truetype');${o?.headers?.['user-agent'] === 'PressForge' ? '' : ' unicode-range: U+0460-052F;'}\n}`; }).join('\n')); }
-    return new Response(fs.readFileSync(path.join(F, path.basename(u))));
+    return new Response(fs.readFileSync(fileOf(path.basename(u))));
   };
   const mk = (d) => fonts({ fetch: live ? (u, o) => net.fetch(u, o) : fake, dir: path.join(out, d) }), one = live ? 'Rubik Wet Paint' : 'Pf Impact', four = live ? 'Playfair Display' : 'Pf Georgia';
   await step('fonts: list, files, kept without a connection', async () => {

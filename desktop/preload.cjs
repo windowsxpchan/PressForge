@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('pressforgeDesktop', {
   batch: { pick: (o) => ipc.invoke('batch-pick', o), out: () => ipc.invoke('batch-out'), read: (id) => ipc.invoke('batch-read', id), write: (o) => ipc.invoke('batch-write', o), show: (id) => ipc.invoke('batch-show', id) },
   photoKey: (k) => ipc.invoke('photo-key', k),
   inkProfiles: (name) => ipc.invoke('ink-profiles', name),
+  onMenuKey: (f) => ipc.on('menu-key', (_e, k) => f(k)),
   screens: () => ipc.invoke('screens'),
   onOpenFile: (f) => ipc.on('open-file', (_e, x) => f(x)), onCloseRequest: (f) => ipc.on('close-request', () => f()),
 });

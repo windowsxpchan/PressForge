@@ -1,0 +1,33 @@
+# Draws a real picture on GitHub's Macs with PressForge's own code, to see that the picture engine works there. It fetches a 1.8 GB model, so it only runs when asked.
+name: Mac pictures
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-pictures]
+permissions:
+  contents: read
+jobs:
+  draw:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the model and draw, as the Create panel does
+        run: |
+          mkdir out; sw_vers; sysctl -n machdep.cpu.brand_string
+          cat > draw.cjs <<'JS'
+          const fs = require('fs'), cp = require('child_process'), spawn = cp.spawn; let part = 0;
+          cp.spawn = (...a) => { const p = spawn(...a); if (/sd-cli/.test(a[0])) { const n = ++part, t = Date.now(), f = fs.createWriteStream(`out/run-${n}.txt`); p.stdout.on('data', (d) => f.write(d)); p.stderr.on('data', (d) => f.write(d)); p.on('close', (c) => console.log(`run ${n} ended with ${c} after ${Math.round((Date.now() - t) / 1000)} s`)); } return p; };
+          const { creator } = require('./desktop/create.cjs'), c = creator({ fetch, dir: require('path').resolve('ai') }); let last = '';
+          (async () => { console.log('installed', await c.install('fast'), c.state().fast, fs.readdirSync('ai')); const t = Date.now();
+            const r = await c.make({ model: 'fast', words: 'photograph, natural light, a hot air balloon over green hills at sunrise', shape: 'square', seed: 42 }, (s) => { const x = JSON.stringify(s); if (x !== last) console.log((last = x)); });
+            fs.writeFileSync('out/picture.png', r.data); console.log(`made ${r.w}x${r.h}, ${r.data.length} bytes, ${Math.round((Date.now() - t) / 1000)} s in all`); })().catch((e) => { console.log('FAILED', e); process.exit(1); });
+          JS
+          node draw.cjs 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures ${{ matrix.os }}', path: out }

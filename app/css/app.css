@@ -316,3 +316,7 @@ progress::-moz-progress-bar{background:var(--bright);border-radius:9px}
 .sizepop{width:296px}.sizehead{display:flex;align-items:center;justify-content:space-between;margin:12px 0 10px}.sizepop .sizehead{margin-top:0}.sizehead h4{margin:0!important}.sizehead select{width:74px}.sizebox .check{margin:0 0 12px;font-size:12.5px;line-height:1.4}
 @media(max-width:700px){#bRulers{display:none}}
 .pop:has(.sizebox){width:min(328px,calc(100vw - 16px))}.pop .sizebox .grid2,.pop .sizebox+.grid2{width:auto}
+
+/* The window buttons of a Mac sit at the left. */
+.desktop.mac #top{padding:0 var(--gap) 0 90px}
+.desktop.mac .startdlg.modal{margin-top:64px;height:min(900px,calc(100vh - 84px))}

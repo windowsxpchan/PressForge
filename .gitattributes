@@ -4,3 +4,4 @@
 *.ico binary
 *.png binary
 tests/fixtures/** linguist-vendored
+*.sh text eol=lf

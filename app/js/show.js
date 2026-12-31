@@ -1,5 +1,6 @@
 /* Plays the slides full screen. With a second screen the audience sees the slides there and this window shows the notes.
  * SPDX-License-Identifier: AGPL-3.0-only */
+import { mac } from './mac.js';
 import { app, urlOf, emit } from './state.js';
 import { h, icon, toast } from './dom.js';
 import { renderPage } from './render.js';
@@ -75,12 +76,13 @@ export async function present(from = 0, { notes = false } = {}) {
     if (k === 'Escape') return box.querySelector('.grid') ? grid() : end(); if ([' ', 'ArrowRight', 'ArrowDown', 'PageDown', 'Enter', 'n', 'N'].includes(k)) return go(1); if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) return go(-1); if (k === 'Home') return turn(0, 0, false); if (k === 'End') return turn(list.length - 1, 0, false);
     if (/^[b.]$/i.test(k)) return shade('black'); if (/^[w,]$/i.test(k)) return shade('white'); if (/^g$/i.test(k)) return grid(); if (/^s$/i.test(k)) return side(); if (/^l$/i.test(k)) return ray();
   };
-  const left = () => { if (document.fullscreenElement || far) return; if (box.querySelector('.grid')) grid(); else end(); };
+  let since = Infinity; // A Mac takes a moment to leave full screen. A show started meanwhile is put out of it once, and asks again.
+  const left = () => { if (document.fullscreenElement || far) return; if (mac && performance.now() - since < 1500) { since = -Infinity; setTimeout(() => { if (!closed) box.requestFullscreen().catch(() => {}); }, 700); return; } if (box.querySelector('.grid')) grid(); else end(); };
   addEventListener('keydown', keys, true); box.addEventListener('pointermove', (e) => { wake(); if (laser) { const r = stages[0].frame.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, on = x >= 0 && x <= 1 && y >= 0 && y <= 1; for (const s of stages) s.point(on ? { x, y } : null); } });
   main.addEventListener('click', (e) => { if (e.target.closest('a[href]')) return; go(1); }); main.addEventListener('contextmenu', (e) => { e.preventDefault(); go(-1); }); let wheel = 0; main.addEventListener('wheel', (e) => { if (Date.now() - wheel < 260 || Math.abs(e.deltaY) < 8) return; wheel = Date.now(); go(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   live = { go, end, turn, side, grid, state: () => ({ at, step, over, screens: stages.length, notes: box.classList.contains('desk') }) };
   const two = !notes && desk?.screens && (await desk.screens().catch(() => 1)) > 1;
   if (closed) return null; if (two) { far = window.open(new URL('../show.html', import.meta.url).href, 'pf-show', 'popup'); if (far) { await new Promise((ok) => { const t = setInterval(() => { if (far.closed || (far.document.readyState === 'complete' && far.document.body?.classList.contains('screen'))) { clearInterval(t); ok(); } }, 30); setTimeout(() => { clearInterval(t); ok(); }, 4000); }); if (!far.closed && !closed && far.document.body?.classList.contains('screen')) { const st = far.document.createElement('style'); st.textContent = await fontCss(doc).catch(() => ''); far.document.head.append(st); const o = far.document.createElement('div'); o.className = 'stagebox'; far.document.body.replaceChildren(o); stages.push(new Stage(doc, o)); far.addEventListener('keydown', keys, true); far.addEventListener('click', () => go(1)); far.addEventListener('pagehide', () => { if (!closed) end(); }); } else { far.close(); far = null; } } }
-  if (closed) return null; if (far || notes) side(true); if (!far && !notes) { await box.requestFullscreen?.().then(() => { document.addEventListener('fullscreenchange', left); return navigator.keyboard?.lock?.(['Escape']); }).catch(() => {}); }
+  if (closed) return null; if (far || notes) side(true); if (!far && !notes) { await box.requestFullscreen?.().then(() => { since = performance.now(); document.addEventListener('fullscreenchange', left); return navigator.keyboard?.lock?.(['Escape']); }).catch(() => {}); }
   wake(); turn(at, 0, true); return live;
 }
