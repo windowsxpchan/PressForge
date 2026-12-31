@@ -5,6 +5,8 @@
   <a href="https://github.com/windowsxpchan/PressForge/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/PressForge?color=2563eb&label=release"></a>
   <a href="LICENSE"><img alt="Licence: AGPL 3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0e7c9b"></a>
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
+  <a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test1"><img alt="Test release for Intel Macs" src="https://img.shields.io/badge/test%20release-Intel%20Mac-f59e0b?logo=apple&logoColor=white"></a>
+  <a href="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml?query=branch%3Amac"><img alt="Mac checks" src="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml/badge.svg?branch=mac"></a>
   <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
   <img alt="Opens PowerPoint .pptx and .ppt files" src="https://img.shields.io/badge/opens-.pptx%20%7C%20.ppt-10b981">
   <img alt="Opens Illustrator .ai files" src="https://img.shields.io/badge/opens-.ai-10b981">
