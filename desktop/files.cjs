@@ -31,7 +31,7 @@ exports.listFolder = async (root, deep = true, most = MOST) => {
 exports.readPicked = (id) => fs.readFile(held(id, 'file'));
 /** Writes into the chosen folder under a free name, so nothing that is there is ever replaced. */
 exports.writePicked = async ({ out, rel = '', name, data }) => {
-  const root = path.resolve(held(out, 'out')), ext = path.extname(String(name)).slice(1).toLowerCase(), dir = path.resolve(root, String(rel)); if (!NAMES[ext] || path.basename(String(name)) !== name || /[<>:"|?*\x00-\x1f]/.test(name)) throw new Error('That name cannot be used.'); if (dir !== root && !dir.startsWith(root + path.sep)) throw new Error('Not allowed.');
+  const root = path.resolve(held(out, 'out')), ext = path.extname(String(name)).slice(1).toLowerCase(), dir = path.resolve(root, String(rel)); if (!NAMES[ext] || path.basename(String(name)) !== name || /[<>:"|?*\x00-\x1f]/.test(name)) throw new Error('That name cannot be used.'); if (/[:\0]/.test(String(rel)) || (dir !== root && !dir.startsWith(root + path.sep))) throw new Error('Not allowed.');
   await fs.mkdir(dir, { recursive: true }); const stem = name.slice(0, -ext.length - 1); for (let n = 1; n < 1000; n++) { const f = path.join(dir, n > 1 ? `${stem} (${n}).${ext}` : name); let h; try { h = await fs.open(f, 'wx'); } catch (e) { if (e.code === 'EEXIST') continue; throw new Error(e.code === 'EPERM' || e.code === 'EACCES' ? 'You may not write in that folder.' : e.message); } try { await h.writeFile(Buffer.from(data)); } catch (e) { await h.close(); await fs.rm(f, { force: true }); throw new Error(e.code === 'ENOSPC' ? 'The disk is full.' : e.message); } await h.close(); return path.basename(f); } throw new Error('There are too many files with that name.');
 };
 exports.register = (trusted) => {

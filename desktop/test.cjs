@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu } = require('electron'), path = require('path'), fs = require('fs');
 const { serve } = require('./serve.cjs'), files = require('./files.cjs'), part = process.argv.at(-2), out = path.resolve(process.argv.at(-1)), ROOT = path.join(__dirname, '..');
 app.setPath('userData', path.join(out, 'profile'));
+app.commandLine.appendSwitch('force-prefers-no-reduced-motion'); // The checks watch things move, whatever this computer is set to.
 app.on('window-all-closed', () => {});
 // The checks press Ctrl. On a Mac that becomes Command, with the few text keys its menu bar would handle.
 if (process.platform === 'darwin') app.on('web-contents-created', (_e, c) => {

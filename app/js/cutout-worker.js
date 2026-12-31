@@ -7,8 +7,8 @@ let ready = null; const start = async () => { const r = await fetch(new URL('../
 function areas(m, test) {
   const seen = new Uint8Array(N * N), q = new Int32Array(N * N), out = []; for (let s = 0; s < N * N; s++) { if (seen[s] || !test(m[s])) continue; let a = 0, b = 0; q[b++] = s; seen[s] = 1; while (a < b) { const p = q[a++], x = p % N; for (const n of [x ? p - 1 : -1, x < N - 1 ? p + 1 : -1, p - N, p + N]) if (n >= 0 && n < N * N && !seen[n] && test(m[n])) { seen[n] = 1; q[b++] = n; } } out.push(q.slice(0, b)); } return out;
 }
-/** Drops stray specks around the subject and fills pinholes in it. */
-function tidy(m) { const l = areas(m, (v) => v > 12), top = l.reduce((n, a) => Math.max(n, a.length), 0); for (const a of l) if (a.length < top * 0.015 && a.length < N * N * 0.003) for (const p of a) m[p] = 0; for (const a of areas(m, (v) => v < 200)) if (a.length < N * N * 0.0006) for (const p of a) m[p] = 255; for (let i = 0; i < m.length; i++) if (m[i] >= 200) m[i] = Math.min(255, 200 + (m[i] - 200) * 2.2); }
+/** Drops faint patches and stray specks around the subject and fills pinholes in it. */
+function tidy(m) { const l = areas(m, (v) => v > 12), top = l.reduce((n, a) => Math.max(n, a.length), 0); for (const a of l) if ((a.length < top * 0.015 && a.length < N * N * 0.003) || (a.length < top * 0.1 && a.reduce((n, p) => n + m[p], 0) < a.length * 128)) for (const p of a) m[p] = 0; for (const a of areas(m, (v) => v < 200)) if (a.length < N * N * 0.0006) for (const p of a) m[p] = 255; for (let i = 0; i < m.length; i++) if (m[i] >= 200) m[i] = Math.min(255, 200 + (m[i] - 200) * 2.2); }
 
 onmessage = async ({ data }) => {
   try {
