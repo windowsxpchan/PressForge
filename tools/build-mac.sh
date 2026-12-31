@@ -5,7 +5,8 @@ set -euo pipefail
 kind="${1:-intel}"; version=45.8.2
 case "$kind" in
   intel) arch=x64; sha=5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f ;;
-  *) echo "Only Intel is ready so far."; exit 1 ;;
+  apple) arch=arm64; sha=4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e ;;
+  *) echo "Choose intel or apple."; exit 1 ;;
 esac
 cd "$(dirname "$0")/.."; root="$PWD"; dist="$root/dist"; app="$dist/PressForge.app"; mkdir -p "$dist"
 same() { [ -f "$1" ] && [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2" ]; }

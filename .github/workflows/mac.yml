@@ -7,17 +7,21 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ kind: intel, os: macos-15-intel }, { kind: apple, os: macos-15 }]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Build the program and the disk image
-        run: bash tools/build-mac.sh intel
+        run: bash tools/build-mac.sh ${{ matrix.kind }}
       - uses: actions/upload-artifact@v4
-        with: { name: PressForge-mac-intel, path: dist/*.dmg, compression-level: 0 }
+        with: { name: 'PressForge-mac-${{ matrix.kind }}', path: dist/*.dmg, compression-level: 0 }
       - name: Open a Publisher file with the program from the disk image
         run: |
-          mkdir -p out && hdiutil attach dist/PressForge-*-mac-intel.dmg -nobrowse -mountpoint /tmp/pf && cp -R /tmp/pf/PressForge.app /Applications/ && hdiutil detach /tmp/pf
+          mkdir -p out && hdiutil attach dist/PressForge-*-mac-*.dmg -nobrowse -mountpoint /tmp/pf && cp -R /tmp/pf/PressForge.app /Applications/ && hdiutil detach /tmp/pf
           open -a /Applications/PressForge.app --args --remote-debugging-port=9333; sleep 15
           curl -s http://127.0.0.1:9333/json/list | grep '"title"' | tee out/titles.txt
           screencapture -x out/first.png || true
@@ -28,18 +32,19 @@ jobs:
           grep -q 'SampleBrochure - PressForge' out/titles.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: opened, path: out }
+        with: { name: 'opened ${{ matrix.kind }}', path: out }
   checks:
-    runs-on: macos-15-intel
+    runs-on: ${{ matrix.mac.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        mac: [{ kind: intel, os: macos-15-intel }, { kind: apple, os: macos-15 }]
         part: [engine show fonts cloud together, ui 1-28, ui 29-56, ui 57-90]
     steps:
       - uses: actions/checkout@v4
       - name: Get Electron and the background remover
-        run: PF_ONLY_GET=1 bash tools/build-mac.sh intel && ditto -xk dist/electron-*.zip dist/rt
+        run: PF_ONLY_GET=1 bash tools/build-mac.sh ${{ matrix.mac.kind }} && ditto -xk dist/electron-*.zip dist/rt
       - name: Run the checks
         env: { PART: '${{ matrix.part }}' }
         run: |
@@ -49,4 +54,4 @@ jobs:
           grep -h -B1 -A2 '"FAIL"\|"failed": \[$\|"error"' out/*/report.json | cut -c1-600; exit $bad
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'checks ${{ strategy.job-index }}', path: out }
+        with: { name: 'checks ${{ matrix.mac.kind }} ${{ strategy.job-index }}', path: out }
