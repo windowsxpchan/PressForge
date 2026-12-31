@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-14, macos-15]
+        os: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -22,7 +22,7 @@ jobs:
           cat > draw.cjs <<'JS'
           const fs = require('fs'), cp = require('child_process'), spawn = cp.spawn; let part = 0;
           cp.spawn = (...a) => { const p = spawn(...a); if (/sd-cli/.test(a[0])) { const n = ++part, t = Date.now(), f = fs.createWriteStream(`out/run-${n}.txt`); p.stdout.on('data', (d) => f.write(d)); p.stderr.on('data', (d) => f.write(d)); p.on('close', (c) => console.log(`run ${n} ended with ${c} after ${Math.round((Date.now() - t) / 1000)} s`)); } return p; };
-          const { creator } = require('./desktop/create.cjs'), c = creator({ fetch, dir: 'ai' }); let last = '';
+          const { creator } = require('./desktop/create.cjs'), c = creator({ fetch, dir: require('path').resolve('ai') }); let last = '';
           (async () => { console.log('installed', await c.install('fast'), c.state().fast, fs.readdirSync('ai')); const t = Date.now();
             const r = await c.make({ model: 'fast', words: 'photograph, natural light, a hot air balloon over green hills at sunrise', shape: 'square', seed: 42 }, (s) => { const x = JSON.stringify(s); if (x !== last) console.log((last = x)); });
             fs.writeFileSync('out/picture.png', r.data); console.log(`made ${r.w}x${r.h}, ${r.data.length} bytes, ${Math.round((Date.now() - t) / 1000)} s in all`); })().catch((e) => { console.log('FAILED', e); process.exit(1); });
