@@ -1,0 +1,28 @@
+/* The Slides panel: play the show, how slides change, how things appear, notes and new slides. SPDX-License-Identifier: AGPL-3.0-only */
+import { app, page, commit, selected, select, emit } from './state.js';
+import { h, icon, toast } from './dom.js';
+import { nameOf, newDoc } from './model.js';
+import { transOf, animated, number } from './slides.js';
+import { animTiles, transTiles, animTiming, setAnim, setTrans, transForAll, field, pick, SPEED, near } from './animate.js';
+import { present } from './show.js';
+import { LAYOUTS, makeSlide } from './template-slides.js';
+import { buildWith } from './templates.js';
+
+export function slidesPanel({ redraw, thumb, title }) {
+  const d = app.doc, p = page(); if (d.page.infinite) return [title('Slides'), h('p', { class: 'note' }, 'An infinite canvas has no slides. Start a slideshow or any design with pages to present it.')];
+  if (app.masterId) return [title('Slides'), h('p', { class: 'note' }, 'Leave the master page to work on slides.')];
+  const done = () => { commit(); redraw(); }, t = transOf(p), all = d.pages, one = selected(), top = one.filter((o) => p.objects.includes(o)), list = animated(p);
+  const order = (o, by) => { const l = [...list], i = l.indexOf(o), j = i + by; if (j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); number(l); done(); };
+  const now = top[0]?.anim, notes = h('textarea', { class: 'wide notes', rows: '5', placeholder: 'What do you want to say here?', 'aria-label': 'Notes for this slide', spellcheck: 'true', onchange: () => { if (notes.value.trim()) p.notes = notes.value; else delete p.notes; commit(); } }, p.notes ?? '');
+  const add = (line) => { const s = makeSlide(line, d.look, (make) => buildWith(make, d, d.page.w, d.page.h), app.pageIdx + 1); d.pages.splice(app.pageIdx + 1, 0, s); app.pageIdx++; app.sel.clear(); commit(); emit('page'); emit('select'); };
+  const samples = h('div', { class: 'tiles lay' }, LAYOUTS.map(([n, line]) => { const b = h('button', { type: 'button', class: 'tile', 'data-l': n, onclick: () => add(line) }, h('div', { class: 'thold', style: `aspect-ratio:${d.page.w}/${d.page.h}` }), h('span', {}, n)); const see = new IntersectionObserver((l) => { if (!l.some((e) => e.isIntersecting)) return; see.disconnect(); const q = newDoc({ w: d.page.w, h: d.page.h }); q.pages = [makeSlide(line, d.look, (make) => buildWith(make, q, q.page.w, q.page.h), 1)]; b.firstChild.replaceChildren(thumb(q, q.pages[0], Math.ceil(b.firstChild.clientWidth) || 135)); }, { rootMargin: '200px' }); see.observe(b); return b; }));
+  return [title('Slides'),
+    h('div', { class: 'rowbtns showbtns' }, h('button', { type: 'button', class: 'primary', title: 'From the first slide (F5)', onclick: () => present(0) }, icon('play', 18), h('span', {}, 'Present')), h('button', { type: 'button', class: 'plain', title: 'From this slide (Shift+F5)', onclick: () => present(app.pageIdx) }, 'From here'), h('button', { type: 'button', class: 'plain', title: 'See your notes and the next slide while you practise', onclick: () => present(app.pageIdx, { notes: true }) }, 'Practise')),
+    h('h3', {}, 'Animations'), h('p', { class: 'note' }, top.length ? (top.length > 1 ? `How these ${top.length} items appear` : `How "${nameOf(d, top[0])}" appears`) : one.length ? 'Items inside a group appear together with the group.' : 'Select something on the slide, then choose how it appears.'),
+    h('div', { class: top.length ? '' : 'waiting', inert: !top.length }, animTiles(top.length ? now?.type ?? 'none' : null, (type) => setAnim({ type }))), top.length > 0 && animTiming(),
+    list.length > 0 && h('div', { class: 'animlist' }, list.map((o, i) => h('div', { class: 'animrow' + (app.sel.has(o.id) ? ' on' : '') }, h('button', { type: 'button', class: 'nm', onclick: () => select(o.id) }, h('b', {}, String(i + 1)), h('span', {}, nameOf(d, o)), h('small', {}, o.anim.on === 'click' ? 'click' : 'by itself')), h('button', { type: 'button', class: 'tb', disabled: !i, title: 'Earlier', 'aria-label': 'Earlier', onclick: () => order(o, -1) }, '↑'), h('button', { type: 'button', class: 'tb', disabled: i === list.length - 1, title: 'Later', 'aria-label': 'Later', onclick: () => order(o, 1) }, '↓')))),
+    h('h3', {}, `Slide ${app.pageIdx + 1} arrives with`), transTiles(t.type, (type) => setTrans({ type })), h('div', { class: 'grid2' }, field('Speed', pick(SPEED, near(t.ms), (v) => setTrans({ ms: +v }))), field('Go on by itself', pick({ 0: 'On a click', 3: 'After 3 seconds', 5: 'After 5 seconds', 10: 'After 10 seconds', 20: 'After 20 seconds', 60: 'After a minute', ...(p.auto > 0 && ![3, 5, 10, 20, 60].includes(p.auto) && { [p.auto]: `After ${Math.round(p.auto * 10) / 10} second${p.auto === 1 ? '' : 's'}` }) }, String(p.auto ?? 0), (v) => { if (+v) p.auto = +v; else delete p.auto; done(); }))), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!p.skip, onchange: (e) => { if (e.target.checked) p.skip = true; else delete p.skip; e.target.blur(); done(); } }), 'Leave out of the show'),
+    all.length > 1 && h('button', { type: 'button', class: 'plain wide', onclick: transForAll }, 'Use this for every slide'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!d.loop, onchange: (e) => { if (e.target.checked) d.loop = true; else delete d.loop; e.target.blur(); done(); } }), 'Start again after the last slide'),
+    h('h3', {}, 'Notes'), notes, h('p', { class: 'note' }, 'Only you see these: on your own screen while a second one shows the slides, or with Practise.'),
+    h('h3', {}, 'Add a slide'), samples].flat().filter(Boolean);
+}

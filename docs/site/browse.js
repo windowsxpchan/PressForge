@@ -82,6 +82,9 @@ const LOOKS = {
   'Greeting cards': ['#c026d3', '<path d="M12 5v16l-8-2V3zM12 5h8v16h-8"/><path d="M16 10v6M14 13h4"/>'],
   'Menus': ['#0f766e', '<path d="M7 3v18M4 3v4a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2.5 0-3-3-3-5.500S15.5 3 17 3z"/>'],
 };
+/* The web version opens the template of that name. */
+const GROUP = { 'Social posts': 'Social and screen' };
+const tryIt = (c, i) => `try/?open=${encodeURIComponent(`${GROUP[c.name] ?? c.name}/${c.items[i][3]}`)}`;
 const counted = c => `${c.count} ${c.name === 'Holidays' ? 'holiday designs' : c.name.toLowerCase()} in PressForge`;
 
 function browse(row, panel) {
@@ -196,8 +199,9 @@ function strip(panel) {
   return (cat, first) => {
     list.replaceChildren(...cat.items.map(([id, w, h, label], i) =>
       el('li', { class: 'pf-design', '--r': (w / h).toFixed(4), '--i': Math.min(i, 6) },
-        el('span', { class: 'pf-sheet' }, image(pic('t', id), w, h, label)),
-        el('span', { class: 'pf-label', 'aria-hidden': 'true' }, label))));
+        el('a', { class: 'pf-open', draggable: 'false', title: `Try ${label} in your browser`, href: tryIt(cat, i) },
+          el('span', { class: 'pf-sheet' }, image(pic('t', id), w, h, label), el('span', { class: 'pf-try', 'aria-hidden': 'true' }, 'Try it')),
+          el('span', { class: 'pf-label', 'aria-hidden': 'true' }, label)))));
     list.classList.toggle('is-new', !first);
     list.classList.toggle('is-wide', cat.items.every(it => it[1] / it[2] > 1.4));
     view.scrollTo({ left: 0, behavior: 'instant' });
@@ -235,6 +239,7 @@ function jobs(box) {
   const note = el('p', { class: 'pf-note', id: 'pf-job-note', role: 'status' });
   const name = el('h3', { class: 'pf-job-name' });
   const about = el('p', { class: 'pf-job-about' });
+  const more = el('a', { class: 'pf-more' }, 'Try these designs in your browser');
   const pile = el('div', { class: 'pf-pile' });
   box.classList.add('pf-jobs');
   box.replaceChildren(
@@ -242,13 +247,14 @@ function jobs(box) {
       el('label', { class: 'pf-find-label', for: 'pf-job-find' }, 'Find your line of work'),
       el('div', { class: 'pf-find-wrap', html: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>') }, field),
       chips, note),
-    el('div', { class: 'pf-result' }, el('div', { class: 'pf-job-text', 'aria-live': 'polite' }, name, about), pile));
+    el('div', { class: 'pf-result' }, el('div', { class: 'pf-job-text', 'aria-live': 'polite' }, name, about, more), pile));
 
   const srcs = j => KINDS.map((_, i) => pic('w', `${j.id}-${i + 1}`));
 
   function fill(j, fresh) {
     name.textContent = j.group;
     about.textContent = j.about;
+    more.href = `try/?see=${encodeURIComponent(j.group)}`;
     pile.classList.toggle('is-new', fresh);
     pile.replaceChildren(...srcs(j).map((src, i) =>
       el('span', { class: `pf-piece pf-piece-${i + 1}`, '--i': i }, image(src, ...j.sizes[i], `${KINDS[i]} for ${j.group}`))));

@@ -11,6 +11,7 @@ import { shapePath } from './shapes.js';
 import { STYLES, WARPS, styled, styleBox, warpIcon } from './wordart.js';
 import { SOURCES, fetchPng } from './clipart.js';
 import { PHOTOS, TOPICS as SCENES, fetchPhoto } from './photos.js';
+import { web } from './web.js';
 import { qrDialog, chartDialog } from './makers.js';
 import { sizesDialog } from './sizes.js';
 import { pickFile } from './files.js';
@@ -33,7 +34,7 @@ export function initPanels() {
   side = $('#side');
   // Files dropped on the panel only join the gallery; on the canvas they also land on the page.
   side.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; side.classList.add('drop'); }); side.addEventListener('dragleave', (e) => { if (!side.contains(e.relatedTarget)) side.classList.remove('drop'); }); side.addEventListener('drop', (e) => { side.classList.remove('drop'); const f = [...e.dataTransfer.files]; if (!f.length) return; e.preventDefault(); if (cur !== 'media') show('media'); importMedia(f); }); const rail = $('#rail'); for (const [id, t, ic] of PANELS) rail.append(h('button', { type: 'button', 'data-p': id, title: t, onclick: () => show(cur === id && !side.hidden ? null : id) }, icon(ic, 23), h('span', {}, t)));
-  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; delete kept.media; show(cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || cur === 'slides' || (n !== 'select' && ['design', 'media'].includes(cur))) queueMicrotask(redrawPanel); }); for (const n of ['change', 'entry']) on(n, () => cur === 'merge' && queueMicrotask(redrawPanel)); on('revisions', () => cur === 'history' && redrawPanel());
+  on('open', () => { delete kept.templates; delete kept.elements; delete kept.wordart; delete kept.media; show(web && innerWidth < 700 ? null : cur); }); for (const n of ['change', 'select', 'page']) on(n, () => { if (cur === 'layers' || cur === 'slides' || (n !== 'select' && ['design', 'media'].includes(cur))) queueMicrotask(redrawPanel); }); for (const n of ['change', 'entry']) on(n, () => cur === 'merge' && queueMicrotask(redrawPanel)); on('revisions', () => cur === 'history' && redrawPanel());
 }
 export function show(id) { side.hidden = !id; if (id) cur = id; for (const b of $('#rail').children) b.classList.toggle('on', !!id && b.dataset.p === id); const on = $('#rail .on'), blob = $('#blob').style; blob.opacity = on ? 1 : 0; if (on) { blob.translate = `0 ${on.offsetTop}px`; blob.height = on.offsetHeight + 'px'; }
   document.body.style.setProperty('--left', id ? '432px' : '100px'); if (id) redrawPanel(); emit('layout'); }
@@ -162,7 +163,7 @@ function credits() { const l = creditText(); modal('Picture credits', [h('p', { 
 function rename(el, o) { const i = h('input', { type: 'text', value: nameOf(app.doc, o), 'aria-label': 'Layer name', onclick: (e) => e.stopPropagation(), onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { i.value = nameOf(app.doc, o); i.blur(); } }, onblur: () => { const v = i.value.trim(); if (v && v !== nameOf(app.doc, o)) { o.name = v; commit(); } setTimeout(redrawPanel); } }); el.replaceChildren(i); i.select(); }
 
 const TOPICS = ['Flowers', 'Balloons', 'Animals', 'Food', 'Birthday', 'Christmas', 'Hearts', 'Music', 'Frames', 'Travel', 'Sports', 'Stars'], ONE = { Flowers: 'flower', Balloons: 'balloon', Animals: 'animal', Hearts: 'heart', Frames: 'frame', Sports: 'sport', Stars: 'star' };
-const CLIP = { name: 'Clipart', sources: SOURCES, first: 'all', topics: TOPICS, ask: 'Search thousands of pictures', picture: 'picture', get: async (r) => ({ data: await fetchPng(r), mime: 'image/png' }) }, PHOTO = { name: 'Photos', sources: PHOTOS, first: 'best', topics: SCENES, ask: 'Search free photos', picture: 'photo', get: fetchPhoto };
+const CLIP = { name: 'Clipart', sources: SOURCES, first: web ? 'iconify' : 'all', topics: TOPICS, ask: 'Search thousands of pictures', picture: 'picture', get: async (r) => ({ data: await fetchPng(r), mime: 'image/png' }) }, PHOTO = { name: 'Photos', sources: PHOTOS, first: 'best', topics: SCENES, ask: 'Search free photos', picture: 'photo', get: fetchPhoto };
 function clipartPanel(put = insertImage, K = CLIP) {
   const SOURCES = K.sources, TOPICS = K.topics; let src = K.first, pg = 1, ctl = null, q = '', loading = false, more = false; const grid = h('div', { class: K === PHOTO ? 'pics clip photo' : 'pics clip' }), by = h('p', { class: 'note by' }), key = h('div', {}), msg = h('p', { class: 'note', role: 'status' }, 'Your search words are sent to the libraries you pick.'), end = h('div', { class: 'clipend' });
   const box = h('input', { type: 'search', placeholder: K.ask, 'aria-label': 'Search ' + K.name.toLowerCase(), onkeydown: (e) => { if (e.key === 'Enter') start(box.value); }, oninput: () => { if (!box.value) home(); } });

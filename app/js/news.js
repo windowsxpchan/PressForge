@@ -1,5 +1,6 @@
 /* What's new: a row of cards at the top of the start screen. SPDX-License-Identifier: AGPL-3.0-only */
 import { app } from './state.js';
+import { web } from './web.js';
 import { h, icon } from './dom.js';
 import { slider } from './lively.js';
 import { WORK } from './template-work.js';
@@ -33,7 +34,7 @@ const CARDS = [
 const hidden = () => { try { return localStorage.getItem(KEY) === EDITION; } catch { return false; } };
 /** The section, or null when it was hidden or the editor is built into another site. `act` gets what a card does. */
 export function news(act) {
-  if (app.embed || hidden()) return null;
+  if (app.embed || web || hidden()) return null;
   const cards = CARDS.filter((c) => !c[5] || c[5]()).map(([ic, t, s, b, does], i) => h('button', { type: 'button', class: 'newscard', 'data-c': String(i % 5), style: `--i:${i}`, onclick: () => act(does) }, h('span', { class: 'newsic' }, icon(ic, 26)), h('b', {}, t), h('span', { class: 'newstx' }, s), h('span', { class: 'newsgo' }, b, icon('chev-right', 16))));
   const row = slider(cards, 'What is new'), box = h('section', { class: 'news' }, h('div', { class: 'sechead' }, h('h2', {}, 'What\u2019s new'), h('button', { type: 'button', class: 'seeall', title: 'Hide this until the next version', onclick: () => { try { localStorage.setItem(KEY, EDITION); } catch { /* hidden for now only */ } clearInterval(timer); box.remove(); } }, 'Hide')), row);
   // It moves on by itself, but never while someone points at it, uses the keyboard in it or has turned motion down.

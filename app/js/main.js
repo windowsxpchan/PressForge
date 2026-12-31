@@ -13,6 +13,7 @@ import { recolourDialog } from './recolour.js';
 import { hasOutline, editPoints, simplifyPanel, outlineFile, pointsKey } from './points.js';
 import { initPanels, show, thumb, setUnit, addFiles, wordArtDialog, replaceSelected } from './panels.js';
 import { startScreen } from './start.js';
+import { web, webButton, webAbout } from './web.js';
 import './lively.js';
 import { peopleBar, together } from './together.js';
 import { present, showing } from './show.js';
@@ -34,6 +35,7 @@ const params = new URLSearchParams(location.search), desk = window.pressforgeDes
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
 if (desk) document.body.classList.add('desktop');
+if (web) $('#right').append(webButton());
 setUnit(UNITS[unit] ? unit : 'mm'); applyPrefs(); loadCloud().catch(() => {});
 const tryIt = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(e); toast(e.message || 'Something went wrong.', 8000); return null; } };
 
@@ -61,7 +63,7 @@ const savePub = tryIt(async () => {
 });
 
 const settings = (page) => openSettings({ page, setUnit, about });
-function about() { return [...aboutText(), ...updateRows()]; }
+function about() { return [...aboutText(), ...(web ? [webAbout()] : []), ...updateRows()]; }
 function aboutText() { const a = (t, u) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t); return [h('p', {}, h('b', {}, `PressForge ${VERSION}`), h('br'), 'An open source page layout program that opens and saves Microsoft Publisher files.'), h('p', {}, 'PressForge is free software under the GNU Affero General Public License, version 3, and comes with no warranty. You may share and change it under that licence. ', a('Read the licence', 'https://www.gnu.org/licenses/agpl-3.0.html')), h('p', {}, 'The .pub support is based on ', a('libmspub', 'https://github.com/LibreOffice/libmspub'), ' from the Document Liberation Project (MPL 2.0).'), h('p', { class: 'note' }, 'PressForge is not made, sponsored or endorsed by Microsoft.')]; }
 
 // ---- pages --------------------------------------------------------------------------------------
@@ -123,6 +125,9 @@ function missingFonts() { const c = document.createElement('canvas').getContext(
 addEventListener('beforeunload', (e) => { if (app.dirty && !app.embed && !desk) e.preventDefault(); });
 addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
 
+/** The website's pictures lead here: ?open=Flyers/Bake sale starts from that template. */
+async function fromLink() { $('#webload')?.remove(); const [, g, n] = (params.get('open') ?? '').match(/^(.+?)\/(.+)$/) ?? []; if (!g) return; const [{ inGroup }, { templateDoc }, { forPrint }] = await Promise.all([import('./templates.js'), import('./panels.js'), import('./inks.js')]), t = inGroup(g).find((x) => x.name === n); if (t) openDoc(forPrint(templateDoc(t))); }
+
 // ---- running inside another page (see api.js) ------------------------------------------------------
 if (app.embed) {
   let host = null; const post = (event, data) => { if (host) window.parent.postMessage({ pressforge: true, event, data }, host); };
@@ -136,7 +141,7 @@ if (app.embed) {
   })); on('change', () => post('onDocumentStateChange', app.dirty)); on('embed-save', async (f) => { post('onRequestSaveAs', { fileType: f.ext, title: f.name, buffer: new Uint8Array(await f.data.arrayBuffer()) }); }); window.parent.postMessage({ pressforge: true, event: 'onLoaded' }, '*');
 } else {
   desk?.onOpenFile(tryIt(async (f) => { if (await mayLeave()) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); await openBytes(new Uint8Array(f.data), f.name, f.path); } })); desk?.onCloseRequest(async () => { app.editor?.stop(); if (await mayLeave()) desk.closeNow(); else desk.update.cancel(); }); if (!app.embed) watchUpdates();
-  await fontsReady; const first = await desk?.initialFile(); if (first?.error) toast(first.error, 8000); if (first?.data) await tryIt(() => openBytes(new Uint8Array(first.data), first.name, first.path))(); if (!app.doc && prefs.start === 'last') { const [r] = await recents().catch(() => []); if (r) await openRecent(r).catch(() => {}); } if (!app.doc) await startScreen(true);
+  await fontsReady; const first = await desk?.initialFile(); if (first?.error) toast(first.error, 8000); if (first?.data) await tryIt(() => openBytes(new Uint8Array(first.data), first.name, first.path))(); if (web) await fromLink(); if (!app.doc && prefs.start === 'last') { const [r] = await recents().catch(() => []); if (r) await openRecent(r).catch(() => {}); } if (!app.doc) await startScreen(true, (web && params.get('see')) || 'home');
 }
 globalThis.pressforge = { app, version: VERSION };
 export { draw, align, closePop, icon, addRevision, addImage };

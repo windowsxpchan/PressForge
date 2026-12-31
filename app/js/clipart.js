@@ -1,4 +1,5 @@
 /* Online clipart from free libraries that need no account, always added as PNG. SPDX-License-Identifier: AGPL-3.0-only */
+import { web } from './web.js';
 const text = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.trim().replace(/\s+/g, ' ').slice(0, 120);
 const ask = async (u, signal) => { const r = await fetch(u, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (r.status === 429) throw new Error('This library is busy or its free searches for today are used up. Try another one.'); if (!r.ok) throw new Error('This library did not answer. Try again, or try another one.'); return r; };
 const get = async (u, signal) => (await ask(u, signal)).json();
@@ -63,3 +64,5 @@ export async function fetchPng(item) {
   } catch { /* try the next copy */ }
   throw new Error('This picture could not be downloaded. Try another one.');
 }
+// Openclipart does not let web pages read its answers.
+if (web) { delete SOURCES.all; delete SOURCES.openclipart; }

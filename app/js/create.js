@@ -1,6 +1,7 @@
 /* The Create panel: makes pictures from words on this computer. SPDX-License-Identifier: AGPL-3.0-only */
 import { h, icon, toast, modal } from './dom.js';
 import { app } from './state.js';
+import { web, appPanel } from './web.js';
 import { insertImage } from './canvas.js';
 const desk = () => globalThis.pressforgeDesktop?.create, KEY = 'pf-create', made = [];
 const STYLES = [['None', ''], ['Photo', 'photograph, natural light, sharp focus, high detail'], ['Flat drawing', 'flat vector illustration, clean shapes, simple colours'], ['Watercolour', 'watercolour painting, soft washes, paper texture'], ['3D', '3d render, soft studio light, smooth materials'], ['Line art', 'black ink line drawing, white background'], ['Retro poster', 'vintage screen print poster art, grain, limited palette'], ['Background', 'abstract background, soft gradient, lots of empty space, no people']];
@@ -10,7 +11,7 @@ const clean = (e) => e.message.replace(/^Error invoking remote method '[^']*': (
 const old = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })(), st = { model: INFO[old.model] ? old.model : 'fast', style: STYLES.some((s) => s[0] === old.style) ? old.style : 'None', shape: ['square', 'tall', 'wide'].includes(old.shape) ? old.shape : 'square' }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode */ } };
 
 export function createPanel(title) {
-  const d = desk(); if (!d) return [title('Create'), h('p', { class: 'note' }, 'Making pictures from words needs the PressForge program for Windows.')];
+  const d = desk(); if (!d) return [title('Create'), ...(web ? appPanel('Describe a picture and PressForge draws it on your own computer. The AI for it is too big for a web page, so this needs the full program.') : [h('p', { class: 'note' }, 'Making pictures from words needs the PressForge program for Windows.')])];
   let state = null, busy = false, began = 0, tick = 0; const box = h('textarea', { rows: '4', maxlength: '600', placeholder: IDEAS[Math.floor(Math.random() * IDEAS.length)], 'aria-label': 'Describe the picture', onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) make(); e.stopPropagation(); } });
   const group = (name, list, k) => { const g = h('div', { class: 'chips', role: 'group', 'aria-label': name }, list.map(([v, t]) => h('button', { type: 'button', 'data-v': v, 'aria-pressed': String(st[k] === v), onclick: () => { if (busy) return; st[k] = v; keep(); for (const b of g.children) b.setAttribute('aria-pressed', String(b.dataset.v === v)); if (k === 'model') draw(); } }, t))); return g; };
   const act = h('div', { class: 'makeact' }), grid = h('div', { class: 'pics made' });

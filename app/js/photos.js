@@ -1,4 +1,5 @@
 /* Free photos from open libraries, added as JPEG with their maker and licence. SPDX-License-Identifier: AGPL-3.0-only */
+import { web } from './web.js';
 import { h, toast } from './dom.js';
 
 const text = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.trim().replace(/\s+/g, ' ').slice(0, 120), cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -81,3 +82,5 @@ export async function fetchPhoto(item) {
   } catch { /* try the next copy */ }
   throw new Error('This photo could not be downloaded. Try another one.');
 }
+// NASA's pictures cannot be read by a web page, and a web page has no safe place for a key.
+if (web) { delete PHOTOS.space; delete PHOTOS.pexels; }

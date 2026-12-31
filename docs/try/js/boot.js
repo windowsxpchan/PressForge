@@ -1,0 +1,2 @@
+/* Picks light or dark before the first paint. SPDX-License-Identifier: AGPL-3.0-only */
+try { const p = JSON.parse(localStorage.getItem('pf-settings') ?? '{}'), t = p.theme ?? 'system'; document.body.classList.toggle('dark', t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme:dark)').matches)); document.body.dataset.accent = p.accent ?? 'ocean'; } catch { /* the defaults are fine */ }
