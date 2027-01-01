@@ -318,6 +318,9 @@ function readStyle(ctx, s, f, t) {
     const str = (u) => new TextDecoder('utf-16le').decode(u).replace(/\0+$/, '');
     const font = [...f.complex].find(([k]) => (k & 0x3fff) === 0xc5)?.[1];
     s.wordArt = { text: str(wa), font: font ? str(font) : 'Arial', bold: !!((f.get(0xff) ?? 0) & 0x20), italic: !!((f.get(0xff) ?? 0) & 0x10) };
+    // What the file leaves out is white letters with a thin black outline, unless it says that there is no fill or no line.
+    const fl = f.get(0x1bf) ?? 0, ln = f.get(0x1ff) ?? 0; if (!s.fill && !(f.get(0x180) > 0) && !(fl & 0x100000 && !(fl & 0x10))) s.fill = { type: 'solid', color: color(f.get(0x181) ?? 0xffffff), alpha: 1 };
+    if (!s.line && !(ln & 0x80000 && !(ln & 8))) s.line = { color: color(f.get(0x1c0) ?? 0), w: (f.get(0x1cb) ?? 9525) / EMU };
   }
 }
 const type136 = (t) => t >= 136 && t <= 175;
@@ -480,8 +483,8 @@ async function buildDoc(ctx) {
     if (ctx.masters.has(m)) p.master = 'pg' + m;
     doc.pages.push(p);
   }
-  // Publisher 2002 and later list a few never-used template slots (low record numbers, nothing on them).
-  if (ctx.version === '2002') { const real = doc.pages.filter((p) => p.objects.length || p.bg || p.pub.seq === 0x10a || p.pub.seq >= 0x11a); if (real.length) doc.pages = real; }
+  // Publisher 2002 and later list a few never-used slots, with nothing on them. They come after the real pages, from slot 0x10d on, and a real page always names its master.
+  if (ctx.version === '2002') { const end = ctx.pageOrder.indexOf(0x10d), ours = (s) => s === 0x10a || (ctx.masterOf.has(s) && (end < 0 ? s >= 0x11a : ctx.pageOrder.indexOf(s) < end)), real = doc.pages.filter((p) => p.objects.length || p.bg || ours(p.pub.seq)); if (real.length) doc.pages = real; }
   // Files keep unused template pages in the page table; when no page list exists drop the empty ones.
   if (!ctx.pageOrder.length) { const full = doc.pages.filter((p) => p.objects.length); if (full.length) doc.pages = full; }
   if (!doc.pages.length) doc.pages.push({ id: 'pg0', master: null, bg: null, objects: [] });

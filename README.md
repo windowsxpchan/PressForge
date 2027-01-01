@@ -7,7 +7,7 @@
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-1b3a57">
   <a href="https://github.com/windowsxpchan/PressForge/releases/tag/v0.16.0-mac-test2"><img alt="Test release for Macs" src="https://img.shields.io/badge/test%20release-Mac-f59e0b?logo=apple&logoColor=white"></a>
   <a href="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml?query=branch%3Amac"><img alt="Mac checks" src="https://github.com/windowsxpchan/PressForge/actions/workflows/mac.yml/badge.svg?branch=mac"></a>
-  <img alt="Opens .pub files from Publisher 97 to 2010" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932010-10b981">
+  <img alt="Opens .pub files from Publisher 97 to 2016" src="https://img.shields.io/badge/opens-.pub%2097%E2%80%932016-10b981">
   <img alt="Opens PowerPoint .pptx and .ppt files" src="https://img.shields.io/badge/opens-.pptx%20%7C%20.ppt-10b981">
   <img alt="Opens Illustrator .ai files" src="https://img.shields.io/badge/opens-.ai-10b981">
   <img alt="Opens PDF files" src="https://img.shields.io/badge/opens-.pdf-10b981">
@@ -186,9 +186,9 @@ Press F5 to present. If a second screen is connected, the slides go there and yo
 Microsoft never published the `.pub` format. PressForge builds on [libmspub](https://github.com/LibreOffice/libmspub) for reading. The writer is new, worked out by comparing real files.
 
 > [!NOTE]
-> Saved files were tested in Microsoft Publisher 2010: 1,939 of the templates all open there, and so do one of each layout of the 280 newer page designs with QR codes and charts, samples of the 57,000 profession designs and about 250 changed copies of real Publisher files. Other Publisher versions have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
+> Saved files were tested in Microsoft Publisher 2010: 1,939 of the templates all open there, and so do one of each layout of the 280 newer page designs with QR codes and charts, samples of the 57,000 profession designs and about 250 changed copies of real Publisher files. In Publisher 2016, 313 designs and 21 changed copies of real files opened too, and PressForge opened the files that Publisher 2016 saved. Publisher 2013, 2019 and 2021 have not been tried, so keep your originals. If something looks wrong in yours, [tell us](https://github.com/windowsxpchan/PressForge/issues).
 
-| | Publisher 2002 to 2010 | 98 and 2000 | 97 |
+| | Publisher 2002 to 2016 | 98 and 2000 | 97 |
 |---|---|---|---|
 | Open | Yes | Yes, simpler styling | Text and basic layout |
 | Save changes to text and positions | Yes | Yes | No |

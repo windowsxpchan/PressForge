@@ -36,7 +36,7 @@ export function charProps(bin, list) {
   return s;
 }
 
-const ALIGN = { 0: 'left', 1: 'right', 2: 'center', 6: 'justify' };
+const ALIGN = { 0: 'left', 1: 'right', 2: 'center', ...Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((v) => [v, 'justify'])) }; // 3 to 9 are kinds of justified text.
 export function paraProps(bin, list) {
   const s = {};
   let bullet = 0, isList = false, numType = 0, restart, delim;

@@ -10,12 +10,16 @@ It was tested on 22 real sample files from Apache POI. Changed files were read b
 
 | Publisher version | Opens | Edits can go back into a .pub |
 |---|---|---|
-| 2002 to 2010 (later versions use the same kind of file, but none were in the samples) | Text, styles, pictures, shapes, tables, WordArt, groups, linked boxes, master pages | Yes, including new objects, pages and pictures |
+| 2002 to 2016 (2019 and 2021 should use the same kind of file, but were not tried) | Text, styles, pictures, shapes, tables, WordArt, groups, linked boxes, master pages | Yes, including new objects, pages and pictures |
 | 98 and 2000 | Same, with simpler styling | Text and positions |
 | 97 | Text and basic layout | No |
 
+How it was checked in Publisher 2016: 313 PressForge designs and 21 changed copies of real files opened, with no text cut off in the designs. Publisher 2016 then saved 22 real files and 9 new ones, and PressForge opened them all.
+
 Known differences:
 
+- Lines of text stand a little further apart in PressForge than in Publisher, above all in big headings with tight spacing. Publisher takes the line height from other numbers in the font.
+- Slanted shadows and wide letter spacing in WordArt are not shown. The cloud balloon has evener puffs.
 - Straight and arched WordArt was matched against Publisher 2010. Other text shapes use PressForge's own curves and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
 - TIFF and Mac PICT pictures are not shown.
 - Fonts that are not installed are replaced, so lines can break in other places. PressForge names the missing fonts.
@@ -207,6 +211,8 @@ PressForge opens `.pptx`, `.pptm`, `.potx`, `.ppsx`, and the older `.ppt`, `.pot
 - **Charts and SmartArt** become groups of shapes and words. You can change how they look, but the numbers behind a chart are gone. In a `.ppt`, PowerPoint often stores them as a picture, and then they stay one.
 - **Left out:** videos and sounds (their picture stays), macros, comments, and animations that move, stress or remove something.
 - **Drawn more simply:** 3D effects, bevels, reflections, glows and pictures in perspective. SmartArt without a saved picture is arranged again. Slide changes and animations that PressForge does not have become the nearest one it has.
+
+In PowerPoint 2016, one deck in each of the 40 looks opened with its notes, slide changes and animations, and so did a deck with 144 shapes. 10 of them, saved there as `.pptx` and `.ppt`, opened in PressForge again. Up to version 0.16.1, circles and ovals were missing in PowerPoint 2016, and shapes of several parts had gaps. Export such a slideshow again.
 
 How it was checked: 10 PowerPoint 2010 templates, saved as both `.pptx` and `.ppt`, one deck with nearly every shape, table and text setting, and 40 decks that PressForge exported were compared slide by slide with PowerPoint 2010's own pictures. On a typical slide about 2% of the dots differ, mostly at the edges of letters. All those files were saved by PowerPoint 2010 or PressForge, except for two older `.ppt` files. Files from newer versions should open, but none were tried. The templates and the test deck were also exported from PressForge again, and PowerPoint 2010 opened all of them.
 

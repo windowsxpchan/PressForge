@@ -14,7 +14,7 @@ class Surface {
   p(x, y) {
     const { m, wo, we, vo, ve } = this.s; let a = m[0] * x + m[2] * y + m[4], b = m[1] * x + m[3] * y + m[5];
     if (ve) { a = (a - wo[0]) * (ve[0] / (we[0] || 1)) + vo[0]; b = (b - wo[1]) * (ve[1] / (we[1] || 1)) + vo[1]; }
-    return [n(a), n(b)];
+    const s = (this.seen ??= [a, b, a, b]); if (a < s[0]) s[0] = a; if (b < s[1]) s[1] = b; if (a > s[2]) s[2] = a; if (b > s[3]) s[3] = b; return [n(a), n(b)];
   }
   scale() { const { m, we, ve } = this.s; return Math.hypot(m[0], m[1]) * (ve ? Math.abs(ve[0] / (we[0] || 1)) : 1); }
   paint(fill = true) {
@@ -102,6 +102,8 @@ function wmf(u8) {
     }
     o += size;
   }
+  // Some drawings never state their size, or only as 1 by 1. Then it is as large as what they draw.
+  const all = g.seen; if (all && !placed && (!ext || Math.abs(ext[0]) <= 1 || Math.abs(ext[1]) <= 1)) { ext = [all[2] - all[0], all[3] - all[1]]; org = [all[0], all[1]]; }
   const b = ext ? [org?.[0] ?? 0, org?.[1] ?? 0, ext[0], ext[1]] : placed ? [placed[0], placed[1], placed[2] - placed[0], placed[3] - placed[1]] : null;
   if (!b) return null;
   const flip = b[2] < 0 || b[3] < 0;

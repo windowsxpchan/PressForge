@@ -152,6 +152,18 @@ workTests(T, { eq, ok });
 makeTests(T, { eq, ok });
 officeTests(T, { eq, ok });
 const extra = await import('./app-tests.js').then((m) => m.default, () => null); if (extra) extra(T, { load, eq, ok, texts, slim });
+// These were made in Publisher 2016 for this purpose.
+T('Publisher 2016: WordArt colours, balloons, alignment, blank pages', async () => {
+  const at = async (f) => (await importPub(await load(f))).doc, w = (await at('WordArt2016')).pages[0].objects;
+  eq([w[0].fill, w[0].line?.color, w[1].fill.color, w[5].fill.pattern], [{ type: 'solid', color: '#ffffff', alpha: 1 }, '#000000', '#000000', true], 'WordArt'); const d = await at('WordArt2016'), e = renderPage(d, d.pages[0], () => 'data:,x'); ok(e.querySelector('mask image') && e.querySelector('pattern image'), 'the pattern shows through the letters');
+  eq((await at('Align2016')).stories[(await at('Align2016')).pages[0].objects[0].story].paras.map((p) => p.align), ['center', 'right', ...Array(7).fill('justify')], 'alignment');
+  const b = (await at('Balloons2016')).pages[0].objects.map((o) => shapePath(o.shape, o.adj, null, o.w, o.h).d); eq(b.length, 16, 'balloons'); eq([0, 2].map((i) => b[i].split('L').length), [7, 4], 'a tail, and none when it points inside'); ok(b[12].split('\n').length === 4, 'three bubbles');
+  eq((await at('Blank2016')).pages.map((p) => p.objects.length), [2, 5, 0], 'the blank page is kept and the spare slot is not');
+});
+T('Pictures that do not state their size, and Symbol bullets', async () => {
+  const { doc } = await importPub(await load('SampleNewsletter')), img = Object.values(doc.images).filter((i) => /svg/.test(i.mime)).map((i) => new TextDecoder().decode(i.data).match(/viewBox="([^"]*)"/)[1].split(' ').map(Number)); ok(img.every((v) => v[2] > 1 && v[3] > 1), 'sizes ' + JSON.stringify(img));
+  const o = doc.pages[0].objects.find((o) => o.story && doc.stories[o.story].paras.some((p) => p.list?.bullet === '\u00b7')); ok(o && renderPage(doc, doc.pages[0], () => null).textContent.includes('\u2022'), 'bullet');
+});
 T('.pub: turned and mirrored shapes, points outside the box, very detailed outlines', async () => {
   const { makePub } = await import('../app/js/files.js'), { turnOf } = await import('../app/js/pub/build.js'), C = await import('../app/js/curves.js');
   eq([{ rot: 25 }, { rot: 25, flipH: true }, { rot: 25, flipV: true }, { rot: 25, flipH: true, flipV: true }, { flipH: true }].map(turnOf), [25, 335, 335, 25, 0], 'stored turn');
