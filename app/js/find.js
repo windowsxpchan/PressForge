@@ -2,14 +2,14 @@
 import { app, on, emit, select, commit, page, find, framesOf } from './state.js';
 import { h, btn, toast, icon } from './dom.js';
 import { elOf, glide, place, clear } from './canvas.js';
-import { findAll, finder, replaceAll } from './words.js';
+import { findAll, finder, replaceAll, expand } from './words.js';
 import { partOf } from './render.js';
 import { walk } from './model.js';
 import { growText } from './text.js';
 import { keeping } from './relate.js';
 
-let bar = null, finds = [], at = -1, due = 0, ask = { q: '', to: '', exact: false, word: false, replace: false };
-const opts = () => ({ exact: ask.exact, word: ask.word });
+let bar = null, finds = [], at = -1, due = 0, ask = { q: '', to: '', exact: false, word: false, wild: false, replace: false };
+const opts = () => ({ exact: ask.exact, word: ask.word, wild: ask.wild });
 const pageOf = (o) => { for (const [kind, l] of [['page', app.doc.pages], ['master', app.doc.masters]]) for (const [n, pg] of l.entries()) for (const x of walk(pg.objects)) if (x === o) return { kind, n, pg }; return null; };
 /** The box that shows a find, and its place among the paragraphs in that box. Text can run through several boxes. */
 function spot(f) {
@@ -28,7 +28,7 @@ function paint() {
 }
 function tell() {
   if (!bar) return; const f = finds[at], s = f && spot(f), word = app.doc.slides ? 'slide' : 'page', where = s && (s.kind === 'master' ? 'master page' : `${s.notes ? 'notes of ' : ''}${word} ${s.n + 1}`);
-  bar.said.textContent = !ask.q ? '' : !finds.length ? 'Nothing found' : `${at + 1} of ${finds.length}, ${where}${f.locked ? ', locked' : ''}`; bar.classList.toggle('none', !!ask.q && !finds.length); for (const b of bar.querySelectorAll('[data-needs]')) b.disabled = !finds.length;
+  bar.said.textContent = !ask.q ? '' : !finds.length ? (ask.wild && !finder(ask.q, opts()) ? 'Add some letters to search for' : 'Nothing found') : `${at + 1} of ${finds.length}, ${where}${f.locked ? ', locked' : ''}`; bar.classList.toggle('none', !!ask.q && !finds.length); for (const b of bar.querySelectorAll('[data-needs]')) b.disabled = !finds.length;
 }
 /** Shows a find: its page, its box and the words themselves, moving the view only when they are out of sight. */
 function go(i) {
@@ -41,16 +41,16 @@ function look(jump = true) { finds = app.doc ? findAll(app.doc, ask.q, opts()) :
 const later = () => { if (!bar || due) return; due = requestAnimationFrame(() => { due = 0; if (bar && !app.editor) look(false); }); };
 function grow(list) { const objs = [...new Set(list.filter((f) => f.o?.story).map((f) => f.o))].filter((o) => o.auto), here = objs.filter((o) => find(o.id)?.path.length === 0); keeping(here, () => here.forEach((o) => growText(app.doc, o))); objs.filter((o) => !here.includes(o)).forEach((o) => growText(app.doc, o)); }
 const many = (n) => (n ? [...(finder(ask.q, opts()) ? n.matchAll(finder(ask.q, opts())) : [])].length : 0);
-function one() { const f = finds[at]; if (!f) return; if (f.locked) return toast('That text is locked. Unlock it to change it.'); const done = replaceAll([f], ask.to); grow(done); const next = at + many(ask.to); commit(); emit('redraw'); finds = findAll(app.doc, ask.q, opts()); go(next < finds.length ? next : 0); }
+function one() { const f = finds[at]; if (!f) return; if (f.locked) return toast('That text is locked. Unlock it to change it.'); const done = replaceAll([f], ask.to); grow(done); const next = at + many(expand(ask.to, f.caps)); commit(); emit('redraw'); finds = findAll(app.doc, ask.q, opts()); go(next < finds.length ? next : 0); }
 function every() { const n = finds.length, done = replaceAll(finds, ask.to); if (done.length) { grow(done); commit(); emit('redraw'); } look(false); toast(`${done.length === 1 ? '1 place' : `${done.length} places`} changed.${n > done.length ? ` ${n - done.length} in locked items stayed as they were.` : ''}`); }
 export function closeFind() { if (!bar) return; const b = bar; bar = null; paint(); b.remove(); }
 /** Opens the bar, or brings it back into use. Marked words become the search. */
 export function openFind(replace = false) {
   if (!app.doc) return; const marked = app.editor ? String(getSelection()).trim() : ''; app.editor?.stop(); if (marked && marked.length <= 80 && !marked.includes('\n')) ask.q = marked; ask.replace = replace || (!!bar && ask.replace); if (app.entry !== null) { app.entry = null; emit('redraw'); emit('entry'); }
   bar?.remove(); const field = (k, label, run) => h('input', { type: 'text', value: ask[k], placeholder: label, 'aria-label': label, spellcheck: false, 'data-f': k, oninput: (e) => { ask[k] = e.target.value; if (k === 'q') look(); }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); run(e.shiftKey); } } });
-  const flag = (k, text, name) => h('button', { type: 'button', class: 'flag', title: name, 'aria-label': name, 'aria-pressed': String(ask[k]), onclick: (e) => { ask[k] = !ask[k]; e.currentTarget.setAttribute('aria-pressed', String(ask[k])); look(); } }, text), q = field('q', 'Find', (back) => go(at + (back ? -1 : 1))), said = h('span', { class: 'said', role: 'status' });
-  bar = h('div', { id: 'find', role: 'search', 'aria-label': 'Find and replace', onkeydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeFind(); } } }, h('div', { class: 'frow' }, icon('search', 18), q, flag('exact', 'Aa', 'Match capital letters'), flag('word', '\u201cab\u201d', 'Whole words only'), btn('chev-left', 'Previous (Shift+Enter)', () => go(at - 1)), btn('chev-right', 'Next (Enter)', () => go(at + 1)), btn('close', 'Close (Esc)', closeFind)),
-    ask.replace && h('div', { class: 'frow' }, icon('edit', 18), field('to', 'Replace with', () => one()), h('button', { type: 'button', class: 'plain', 'data-needs': '', onclick: one }, 'Replace'), h('button', { type: 'button', class: 'primary', 'data-needs': '', onclick: every }, 'Replace all')), h('div', { class: 'frow foot' }, said, !ask.replace && h('button', { type: 'button', class: 'link', onclick: () => openFind(true) }, 'Replace\u2026')));
+  const flag = (k, text, name) => h('button', { type: 'button', class: 'flag', title: name, 'aria-label': name, 'aria-pressed': String(ask[k]), onclick: (e) => { ask[k] = !ask[k]; e.currentTarget.setAttribute('aria-pressed', String(ask[k])); look(); hint.hidden = !ask.wild; } }, text), hint = h('p', { class: 'note', hidden: !ask.wild }, '? is any one character, * is any number of them. ', ask.replace ? 'Write \\1 to put back what the first one found, \\2 for the second.' : 'Write \\? to find a question mark.'), q = field('q', 'Find', (back) => go(at + (back ? -1 : 1))), said = h('span', { class: 'said', role: 'status' });
+  bar = h('div', { id: 'find', role: 'search', 'aria-label': 'Find and replace', onkeydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeFind(); } } }, h('div', { class: 'frow' }, icon('search', 18), q, flag('exact', 'Aa', 'Match capital letters'), flag('word', '\u201cab\u201d', 'Whole words only'), flag('wild', '*?', 'Wildcards: ? and *'), btn('chev-left', 'Previous (Shift+Enter)', () => go(at - 1)), btn('chev-right', 'Next (Enter)', () => go(at + 1)), btn('close', 'Close (Esc)', closeFind)),
+    ask.replace && h('div', { class: 'frow' }, icon('edit', 18), field('to', 'Replace with', () => one()), h('button', { type: 'button', class: 'plain', 'data-needs': '', onclick: one }, 'Replace'), h('button', { type: 'button', class: 'primary', 'data-needs': '', onclick: every }, 'Replace all')), hint, h('div', { class: 'frow foot' }, said, !ask.replace && h('button', { type: 'button', class: 'link', onclick: () => openFind(true) }, 'Replace\u2026')));
   bar.said = said; document.body.append(bar); q.focus(); q.select(); if (ask.q) look(); else { finds = []; at = -1; tell(); paint(); }
 }
 for (const n of ['change', 'page', 'redraw', 'edited', 'entry']) on(n, later); on('open', closeFind);

@@ -6,9 +6,13 @@ import { slider } from './lively.js';
 import { WORK } from './template-work.js';
 
 /** Raise this with the cards, so people who hid them see the next ones. */
-export const EDITION = '0.16';
+export const EDITION = '0.17';
 const KEY = 'pf-news';
 const CARDS = [
+  ['eyedropper', 'Pick any colour', 'Press I, click a colour anywhere, and what you selected takes it.', 'Add a shape', { panel: 'elements' }],
+  ['picture', 'A photo for every name', 'Mail merge can now put each person\u2019s own picture on badges, cards and certificates.', 'Choose a list', { panel: 'merge' }],
+  ['print', 'Spot colours', 'Add a Pantone ink or gold by name in CMYK mode, and it gets its own plate in the PDF.', 'Set the colour mode', { panel: 'design' }],
+  ['search', 'Wildcards in Find', 'Search for c?t or inv* to find words you only half remember. Press Ctrl+F in a design.', 'Pick a design', { panel: 'templates' }],
   ['convert', 'Convert many files at once', 'Choose a folder of Publisher files and turn them all into PDF, PowerPoint or pictures.', 'Choose a folder', { convert: true }],
   ['comment', 'Comments on a design', 'Pin a note to anything on the page. Share the design through Nextcloud and others can answer.', 'See the comments', { panel: 'comments' }],
   ['type', 'Text styles', 'Give your headings one style, then change every one of them in one go.', 'Set your styles', { panel: 'text' }],
@@ -24,13 +28,9 @@ const CARDS = [
   ['print', 'Work in CMYK', 'Mix colours as inks, see them the way they print, and export a CMYK PDF for your printing company.', 'Set the colour mode', { panel: 'design' }],
   ['idcard', `Designs for ${WORK.length} professions`, '1,000 for each, from dentists and lawyers to cleaners and magicians, with fitting words in place.', 'Find yours', { page: 'work' }],
   ['envelope', 'Mail merge', 'Bring a list from Excel or a text file, and every person gets a copy with their own name.', 'Choose a list', { panel: 'merge' }],
-  ['print', 'Booklets and labels', 'Print pages in the right order to fold, or fill a sheet with cards or Avery labels. Choose Print to start.', 'Pick a design', { panel: 'templates' }],
-  ['crop', 'Bleed and crop marks', 'Let colour run past the page edge and add marks, the way printing companies ask for it.', 'Set the bleed', { panel: 'design' }],
-  ['open', 'Open PowerPoint slideshows', 'Your .pptx and .ppt files open with words, shapes, tables, notes and animations you can change.', 'Open a file', { open: true }],
-  ['slides', 'Make a slideshow', 'Start from 192 ready decks, then present full screen with your notes beside you.', 'Browse the decks', { page: 'Slideshows' }],
-  ['open', 'Open a PDF and change it', 'Words, shapes and pictures become things you can edit. Locked files ask for their password.', 'Open a file', { open: true }],
-  ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
   ['type', 'Google Fonts', 'Pick from nearly 2,000 more fonts. The ones you use work offline.', 'See the text tools', { panel: 'text' }],
+  ['crop', 'Bleed and crop marks', 'Let colour run past the page edge and add marks, the way printing companies ask for it.', 'Set the bleed', { panel: 'design' }],
+  ['people', 'Work together', 'Share a design on your Nextcloud and change it at the same time.', 'Connect it', { page: 'cloud' }, () => !!window.pressforgeDesktop?.cloud],
 ];
 const hidden = () => { try { return localStorage.getItem(KEY) === EDITION; } catch { return false; } };
 /** The section, or null when it was hidden or the editor is built into another site. `act` gets what a card does. */
