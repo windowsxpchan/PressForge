@@ -68,6 +68,6 @@ export function mixer(kit, inks = {}, dark = true) {
   };
 }
 /** Files a mix under a screen colour. When another mix already looks the same, the colour moves by the smallest step. */
-export function keepInk(inks, hex, ink) {
-  const v = ink.map((x) => Math.round(x * 10) / 10), same = (o) => o.every((x, i) => x === v[i]), n = parseInt(hex.slice(1), 16); for (let d = 0; d < 128; d++) for (const s of d ? [d, -d] : [0]) { const b = (n & 255) + s; if (b < 0 || b > 255) continue; const h = '#' + ((n & 0xffff00) | b).toString(16).padStart(6, '0'); if (!inks[h] || same(inks[h])) { inks[h] = v; return h; } } inks[hex] = v; return hex;
+export function keepInk(inks, hex, ink, taken = {}) {
+  const v = ink.map((x) => Math.round(x * 10) / 10), same = (o) => o.every((x, i) => x === v[i]), n = parseInt(hex.slice(1), 16); for (let d = 0; d < 128; d++) for (const s of d ? [d, -d] : [0]) { const b = (n & 255) + s; if (b < 0 || b > 255) continue; const h = '#' + ((n & 0xffff00) | b).toString(16).padStart(6, '0'); if (!taken[h] && (!inks[h] || same(inks[h]))) { inks[h] = v; return h; } } inks[hex] = v; return hex;
 }

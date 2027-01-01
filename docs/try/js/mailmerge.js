@@ -1,7 +1,7 @@
 /* Mail merge: a list of people or things, fields in the text, and one filled-in design for each entry. SPDX-License-Identifier: AGPL-3.0-only */
 import { app, on, emit, selected, commit, touched, openDoc, page } from './state.js';
 import { h, btn, icon, modal, toast } from './dom.js';
-import { decode, parseCsv, makeList, entries, fieldsUsed, hasField, fillIn, MAX_ROWS } from './words.js';
+import { decode, parseCsv, makeList, entries, fieldsUsed, hasField, fillIn, MAX_ROWS, pictureBoxes, pictureFinder, missingPictures } from './words.js';
 import { readXlsx } from './xlsx.js';
 import { isZip } from './zip.js';
 import { isCfb } from './pub/cfb.js';
@@ -10,6 +10,7 @@ import { newText, para, plain, uid, walk, allPages } from './model.js';
 import { textHeight } from './render.js';
 import { growText } from './text.js';
 import { pickFile } from './files.js';
+import { pickPictures, importMedia, placeMedia } from './media.js';
 
 export const listOf = (doc = app.doc) => (doc?.merge?.rows?.length ? doc.merge : null);
 /** True when the design has a list and uses at least one of its fields. */
@@ -61,6 +62,21 @@ function checkFit(redraw) {
   const l = listOf(), key = JSON.stringify([l.time, app.doc.stories, allPages(app.doc).flatMap((p) => [...walk(p.objects)].filter((o) => o.story).map((o) => [o.story, o.w, o.h, o.auto, o.inset, o.columns, o.frame]))]); if (key === tightKey) return tight; tightKey = key; tight = null; const rows = entries(l).slice(0, 1000), doc = app.doc, bad = [];
   const step = (i) => { if (tightKey !== key || app.doc !== doc) return; const t0 = performance.now(); while (i < rows.length && performance.now() - t0 < 12) bad.push(...filled(doc, [rows[i++]], { keep: true }).tight); if (i < rows.length) return void setTimeout(step, 30, i); tight = bad; if (bad.length) redraw(); }; setTimeout(step, 300, 0); return null;
 }
+/** The column that most likely names picture files. */
+const likely = (l) => { const get = pictureFinder(app.doc.images), score = l.fields.map((f, c) => l.rows.slice(0, 50).reduce((n, r) => n + (/\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(r[c]) || get(r[c]) ? 1 : 0), 0) + (/photo|picture|image|logo|foto|bild/i.test(f) ? 0.5 : 0)), m = Math.max(...score); return m > 0 ? l.fields[score.indexOf(m)] : null; };
+const addPictures = (folder) => async () => { const f = await pickPictures(folder); if (!f.length) return; await importMedia(f); app.entry === null ? emit('redraw') : showEntry(app.entry); emit('entry'); };
+/** Ties a picture box to a column, or lets it go. */
+function tie(o, field) { if (field) o.field = field; else delete o.field; commit(); emit('redraw'); emit('entry'); }
+/** A new picture box on the page that takes its picture from a column. */
+function addBox(l) { const field = likely(l); if (!field) return toast('None of the columns seems to hold the names of pictures. Name the files in one, such as anna.jpg.', 7000); const c = l.fields.indexOf(field), get = pictureFinder(app.doc.images), id = l.rows.map((r) => get(r[c])).find(Boolean); if (!id) return toast('Add the pictures first, so there is one to show.', 5000); if (app.entry !== null) showEntry(null); placeMedia(id); const o = selected()[0]; if (o) tie(o, field); }
+function pictures(l) {
+  const boxes = pictureBoxes(app.doc), o = selected().length === 1 && selected()[0].type === 'image' && !selected()[0].locked ? selected()[0] : null, gone = boxes.length ? missingPictures(app.doc, l) : [], names = [...new Set(gone.map((g) => g.name))];
+  return [h('h3', {}, 'Pictures'), h('p', { class: 'note' }, 'One column of the list can hold the file name of a picture for each entry, such as anna.jpg.'),
+    h('div', { class: 'rowbtns' }, h('button', { type: 'button', class: 'plain', onclick: addPictures(false) }, 'Add the pictures'), h('button', { type: 'button', class: 'plain', onclick: addPictures(true) }, 'Add a folder')),
+    o ? h('label', { class: 'field' }, h('span', {}, 'The selected picture comes from'), h('select', { 'data-s': 'picfield', onchange: (e) => { e.target.blur(); tie(o, e.target.value); } }, h('option', { value: '' }, 'Always this picture'), l.fields.map((f) => h('option', { value: f, selected: o.field === f }, f)), o.field && !hasField(l, o.field) && h('option', { value: o.field, selected: true }, `${o.field} (not in this list)`))) : h('button', { type: 'button', class: 'plain wide', onclick: () => addBox(l) }, 'Put a picture box on the page'),
+    !o && h('p', { class: 'note' }, 'Or select a picture on the page to take it from the list. Its box keeps its size and shape.'),
+    names.length > 0 && h('p', { class: 'note warn' }, `${names.length === 1 ? 'One picture is' : `${names.length} pictures are`} missing: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' and more' : ''}. Those entries get no picture.`)];
+}
 export function mergePanel({ redraw, title }) {
   const l = listOf(), start = (t, cls) => [h('button', { type: 'button', class: cls + ' wide', onclick: fromFile }, t), h('button', { type: 'button', class: 'plain wide', onclick: typed }, 'Type or paste a list')];
   if (app.doc.page.infinite) return [title('Mail merge'), h('p', { class: 'note' }, 'Mail merge needs a design with pages. This one is an infinite canvas.')];
@@ -69,7 +85,8 @@ export function mergePanel({ redraw, title }) {
   return [title('Mail merge'), h('div', { class: 'listcard' }, icon('people', 22), h('span', {}, h('b', {}, l.name), h('small', {}, `${live.length === l.rows.length ? '' : `${live.length} of `}${l.rows.length} ${l.rows.length === 1 ? 'entry' : 'entries'}, ${l.fields.length} columns`))), h('button', { type: 'button', class: 'plain wide', onclick: openList }, 'See and change the list'), h('div', { class: 'rowbtns' }, h('button', { type: 'button', class: 'plain', onclick: fromFile }, 'Another list'), h('button', { type: 'button', class: 'plain', onclick: () => modal('Remove the list?', h('p', {}, 'The fields in your text stay. This cannot be undone.'), [{ label: 'Remove', primary: true, run: () => setList({ time: Date.now(), fields: [], rows: [], off: [] }) }, { label: 'Cancel' }]) }, 'Remove')),
     h('h3', {}, 'Fields'), h('p', { class: 'note' }, 'Click one to put it in your text.'), h('div', { class: 'chips fieldchips' }, l.fields.map((f) => h('button', { type: 'button', 'data-field': f, onmousedown: (e) => e.preventDefault(), onclick: () => putField(f) }, f))),
     strange.length > 0 && h('p', { class: 'note warn' }, `Not in this list: ${strange.slice(0, 5).join(', ')}. ${strange.length > 1 ? 'They stay' : 'It stays'} as written.`),
+    ...pictures(l),
     ready && live.length > 0 && [h('h3', {}, 'See the entries'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { e.target.blur(); showEntry(e.target.checked ? n : null); } }), 'Show them on the page'), h('div', { class: 'entrynav' }, btn('chev-left', 'Previous entry', () => move(-1), { disabled: !on }), h('span', {}, on ? `${n + 1}. ${nameOfRow(l, n)}` : `Entry 1 of ${live.length}`), btn('chev-right', 'Next entry', () => move(1), { disabled: !on }))],
     bad?.length > 0 && h('p', { class: 'note warn' }, `The text does not fit its box for ${bad.length === 1 ? 'one entry' : `${bad.length} entries`}: ${bad.slice(0, 4).map((x) => nameOfRow(l, x)).join('; ')}${bad.length > 4 ? ' and more' : ''}. Make the box larger or the text smaller.`),
-    h('h3', {}, 'Finish'), !ready && h('p', { class: 'note' }, 'Put at least one field in your text first.'), h('button', { type: 'button', class: 'primary wide', disabled: !ready || !live.length, onclick: () => emit('export') }, 'Print or export\u2026'), h('button', { type: 'button', class: 'plain wide', disabled: !ready || !live.length, onclick: spread }, 'Make a page for each entry')].flat().filter(Boolean);
+    h('h3', {}, 'Finish'), !ready && h('p', { class: 'note' }, 'Put at least one field in your text first, or take a picture from the list.'), h('button', { type: 'button', class: 'primary wide', disabled: !ready || !live.length, onclick: () => emit('export') }, 'Print or export\u2026'), h('button', { type: 'button', class: 'plain wide', disabled: !ready || !live.length, onclick: spread }, 'Make a page for each entry')].flat().filter(Boolean);
 }

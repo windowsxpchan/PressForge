@@ -32,11 +32,13 @@ import { newDoc, newPage, copyObject, UNITS, walk } from './model.js';
 import { formatRuns, currentStyle } from './text.js';
 import { exportDialog } from './export.js';
 import { openFind } from './find.js';
+import { pictureBoxes } from './words.js';
+import { eyedrop } from './eyedrop.js';
 import { listOf } from './mailmerge.js';
 import { cloudReady, loadCloud, saveToCloud } from './cloud.js';
 import { openBytes, openDialog, save, makePub, saveBytes, autosave, watchAutosave, packDoc, pagePng, recents, openRecent } from './files.js';
 
-export const VERSION = '0.16.3';
+export const VERSION = '0.17.0';
 const params = new URLSearchParams(location.search), desk = window.pressforgeDesktop;
 app.embed = params.has('embed') && window.parent !== window;
 let unit = null; try { unit = localStorage.getItem('pf-unit'); } catch { /* private mode */ }
@@ -65,7 +67,7 @@ function mayLeave() { if (!app.dirty || !app.doc) return true; return new Promis
 const savePub = tryIt(async () => {
   app.editor?.stop(); const { bytes, saved, lost } = await makePub(), idle = idleMedia(), name = app.doc.title.replace(/[\\/:*?"<>|]+/g, ' ') + (app.original ? ' (edited).pub' : '.pub'), go = async () => { if (await saveBytes(bytes, name, 'application/x-mspublisher', 'pub')) toast(app.original ? 'Saved a .pub copy. Your original file was not changed.' : 'Saved as .pub.'); };
   if (idle) lost.push(`Media gallery: ${idle} picture${idle > 1 ? 's' : ''} not on any page`);
-  if (listOf()) lost.push('Mail merge: the list. Fields stay in the text as you see them'); const said = app.doc.comments?.length; if (said) lost.push(`Comments: ${said === 1 ? 'the comment' : `all ${said}`}`); if (app.doc.styles?.length) lost.push('Text styles: their names. The text keeps its look'); if (app.doc.cmyk) lost.push('CMYK: the exact inks. Publisher gets the matching screen colours'); if (app.doc.bleed) lost.push('Bleed: its size. Things that reach over the page edge stay as they are');
+  if (listOf()) lost.push('Mail merge: the list. Fields stay in the text as you see them'); const said = app.doc.comments?.length; if (said) lost.push(`Comments: ${said === 1 ? 'the comment' : `all ${said}`}`); if (app.doc.styles?.length) lost.push('Text styles: their names. The text keeps its look'); if (app.doc.cmyk) lost.push('CMYK: the exact inks. Publisher gets the matching screen colours'); if (pictureBoxes(app.doc).length) lost.push('Mail merge: which column a picture box takes its picture from'); if (app.doc.bleed) lost.push('Bleed: its size. Things that reach over the page edge stay as they are');
   const carried = fontsIn(app.doc).filter((f) => keptFonts().includes(f)); if (carried.length) lost.push(`Fonts not installed in Windows: ${carried.join(', ')}. Publisher shows another font instead`);
   modal('Save as .pub', [h('p', {}, (app.original ? 'PressForge writes your changes into a copy of the original Publisher file.' : 'PressForge writes this design as a Publisher file.') + ' It has been read back and checked by PressForge, but not opened in Microsoft Publisher.'), saved.length ? h('p', {}, h('b', {}, 'Will be saved: '), saved.join(', ') + '.') : h('p', {}, 'Nothing has changed.'), lost.length > 0 && [h('p', {}, h('b', {}, `Will not be in the .pub (${lost.length}):`)), h('ul', {}, lost.slice(0, 40).map((l) => h('li', {}, l)), lost.length > 40 && h('li', {}, `and ${lost.length - 40} more`)), h('p', { class: 'note' }, 'Save as .pforge to keep everything.')]].flat(), [{ label: 'Save .pub', primary: true, run: go }, ...(lost.length ? [{ label: 'Save as .pforge', run: () => doSave(true) }] : []), { label: 'Cancel' }]);
 });
@@ -119,6 +121,7 @@ addEventListener('keydown', (e) => {
     if (e.shiftKey && ['>', '<', '.', ','].includes(k)) return stop(() => formatRuns(selected(), (r) => { r.size = Math.max(1, r.size + (k === '>' || k === '.' ? 1 : -1)); }));
     if (t) return; if (k === 'a') return stop(selectAll); if (k === 'd') return stop(duplicate); if (k === 'g') return stop(e.shiftKey ? ungroupSel : groupSel); if (e.code === 'BracketRight') return stop(() => order(e.shiftKey ? 'front' : 'forward')); if (e.code === 'BracketLeft') return stop(() => order(e.shiftKey ? 'back' : 'backward')); return;
   }
+  if (!t && k === 'i' && !c && !e.altKey && !e.repeat) return stop(eyedrop);
   if (t) return; const objs = selected().filter((o) => !o.locked), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (d && objs.length) return stop(() => { const s = e.shiftKey ? 10 : 1; keeping(objs, () => objs.forEach((o) => { o.x += d[0] * s; o.y += d[1] * s; })); commit(); emit('select'); });
   if (k === 'delete' || k === 'backspace') return stop(remove); if (k === 'escape') return stop(() => { app.cropping = null; select([]); }); if (k === 'pagedown') return stop(() => goPage(app.pageIdx + 1)); if (k === 'pageup') return stop(() => goPage(app.pageIdx - 1));

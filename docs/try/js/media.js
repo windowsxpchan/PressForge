@@ -6,6 +6,7 @@ import { insert, baseSize, viewCentre, measure } from './canvas.js';
 import { allPages, walk, uid, copyObject, framesOf, newShape, newText, para, plain, stripPub } from './model.js';
 import { textHeight } from './render.js';
 import { styled, styleBox } from './wordart.js';
+import { trim } from './words.js';
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', ico: 'image/x-icon' };
 const typeOf = (f) => (f.type.startsWith('image/') ? f.type : TYPES[/\.(\w+)$/.exec(f.name)?.[1].toLowerCase()] ?? null);
@@ -109,8 +110,6 @@ function swap(ids, make) {
   app.editor?.stop(); const out = []; for (const id of ids) { const f = find(id); if (!f || f.o.locked) continue; const n = make(f.o); f.list[f.list.indexOf(f.o)] = n; out.push(n.id); }
   if (!out.length) return toast('Unlock it first, then replace it.'); commit(); select(out);
 }
-/** Trims the sides that stick out, so a picture fills a box without being stretched: [top, bottom, left, right]. */
-function trim(im, b) { const a = im.w / im.h, c = b.w / b.h, over = a > c ? (1 - c / a) / 2 : (1 - a / c) / 2; return over < 0.002 ? null : a > c ? [0, 0, over, over] : [over, over, 0, 0]; }
 export async function swapPicture(ids, id, whole = null) {
   const im = await sized(id); swap(ids, (o) => {
     const frame = o.type === 'image' || (o.type === 'shape' && !isLine(o)), all = whole ?? !frame, was = app.doc.images[o.img]?.name, box = boxOf(o), b = all ? inside(box, im.w, im.h) : box, crop = all ? null : trim(im, b);

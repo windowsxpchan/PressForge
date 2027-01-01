@@ -19,12 +19,21 @@ function write(at, tail) {
 /**
  * kit: conversions of a press, from makeInks. inks: exact mixes in percent, by the screen colour that stands for them.
  * dark: letters in a very dark colour are printed with black ink only, so they stay crisp.
+ * spots: inks of their own, { name, tint } by screen colour. Each name becomes a plate of its own.
  * Gives back the new file and how many things could not be converted.
  */
-export async function inkPdf(u8, { kit, inks = {}, dark = true, title = '' }) {
+export async function inkPdf(u8, { kit, inks = {}, dark = true, title = '', spots = null }) {
   const pdf = await Pdf.open(u8), at = pdf.at, tail = pdf.tail, mix = mixer(kit, inks, dark), kept = new Set(); let left = 0, next = Math.max(...at.keys()) + 1; if (!pdf.root) throw new Error('This PDF could not be read again.');
   const hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
   const inkOf = (c, how) => mix(hex(c), how), ink = (c, how) => inkOf(c, how).map((v) => num(+v.toFixed(4))).join(' ');
+  const plates = new Map(), need = new Set();
+  /** The plate for a colour, and how strong it is there. Null for colours made of the four standard inks. */
+  const plate = (c) => {
+    const s = spots?.[hex(c)]; if (!s) return null; let p = plates.get(s.name);
+    if (!p) { const full = Object.keys(spots).find((k) => spots[k].name === s.name && spots[k].tint === 100), mixed = (inks[full] ?? inks[hex(c)].map((v) => (v * 100) / s.tint)).map((v) => +Math.min(1, v / 100).toFixed(4)); p = { key: 'PFSpot' + plates.size, ref: new Ref(next++) }; at.set(p.ref.r, [N('Separation'), new Name(unescape(encodeURIComponent(s.name))), N('DeviceCMYK'), M({ FunctionType: 2, Domain: [0, 1], N: 1, C0: [0, 0, 0, 0], C1: mixed })]); plates.set(s.name, p); }
+    need.add(p); return { key: p.key, t: num(s.tint / 100) };
+  };
+  const paints = (c, how, up) => { const p = plate(c); return p ? `/${p.key} ${up ? 'CS' : 'cs'} ${p.t} ${up ? 'SCN' : 'scn'}` : ink(c, how) + (up ? ' K' : ' k'); };
 
   // Masks work with brightness, not with ink. They get copies of their own that stay as they are.
   const all = (f) => { const seen = new Set(), go = (v) => { if (v?.dict) v = v.dict; if (v instanceof Map) { if (seen.has(v)) return; seen.add(v); f(v); for (const x of v.values()) go(x); } else if (Array.isArray(v)) v.forEach(go); }; for (const [n, v] of [...at]) if (!kept.has(n)) go(v); };
@@ -37,17 +46,20 @@ export async function inkPdf(u8, { kit, inks = {}, dark = true, title = '' }) {
     for (;;) {
       lx.skip(); const p = lx.p, t = lx.next(); if (t === END) break; if (!(t instanceof Op)) { if (!a.length) st = p; a.push(t); continue; } if (!a.length) st = p;
       switch (t.o) {
-        case 'q': stack.push({ ...g }); break; case 'Q': if (stack.length) g = stack.pop(); break; case 'rg': { const c = three(); if (c) { g.f = c; g.fs = null; swap(ink(c, inText ? 'text' : '') + ' k'); } break; } case 'RG': { const c = three(); if (c) swap(ink(c) + ' K'); break; } case 'g': g.f = null; break;
-        case 'cs': case 'CS': { const k = t.o === 'cs' ? 'fs' : 'ss'; g[k] = a[0]?.n; if (k === 'fs') g.f = null; if (isRgb(a[0])) swap(`/DeviceCMYK ${t.o}`); break; } case 'sc': case 'scn': case 'SC': case 'SCN': { const c = three(); if (c && g[t.o[0] === 's' ? 'fs' : 'ss'] === 'DeviceRGB') swap(`${ink(c)} ${t.o}`); break; }
+        case 'q': stack.push({ ...g }); break; case 'Q': if (stack.length) g = stack.pop(); break; case 'rg': { const c = three(); if (c) { g.f = c; g.fs = null; swap(paints(c, inText ? 'text' : '', false)); } break; } case 'RG': { const c = three(); if (c) swap(paints(c, '', true)); break; } case 'g': g.f = null; break;
+        case 'cs': case 'CS': { const k = t.o === 'cs' ? 'fs' : 'ss'; g[k] = a[0]?.n; if (k === 'fs') g.f = null; if (isRgb(a[0])) swap(`/DeviceCMYK ${t.o}`); break; } case 'sc': case 'scn': case 'SC': case 'SCN': { const c = three(); if (c && g[t.o[0] === 's' ? 'fs' : 'ss'] === 'DeviceRGB') { const up = t.o[0] === 'S', p = plate(c); swap(p ? paints(c, '', up) : spots ? `/DeviceCMYK ${up ? 'CS' : 'cs'} ${ink(c)} ${t.o}` : `${ink(c)} ${t.o}`); } break; }
         case 'BT': inText = true; if (g.f && ink(g.f, 'text') !== ink(g.f)) add(`\n${ink(g.f, 'text')} k`); break; case 'ET': inText = false; if (g.f && ink(g.f, 'text') !== ink(g.f)) add(`\n${ink(g.f)} k`); break;
         case 'BI': { for (;;) { const k = lx.next(); if (k === END || k instanceof Op) break; if (isRgb(k)) left++; } let e = lx.p; for (;;) { e = u.indexOf(69, e); if (e < 0) { e = u.length; break; } if (u[e + 1] === 73 && u[e - 1] <= 32 && !(u[e + 2] > 32)) break; e++; } lx.p = Math.min(u.length, e + 2); break; } default:
       } a = [];
     } out.push(u.subarray(from)); const o = new Uint8Array(out.reduce((n, x) => n + x.length, 0)); let q = 0; for (const x of out) { o.set(x, q); q += x.length; } return o;
   }
   const repack = async (s, u) => { s.raw = await deflate(u); s.done = null; s.image = null; s.dict.set('Filter', N('FlateDecode')); s.dict.delete('DecodeParms'); s.dict.delete('DP'); };
-  const draws = new Set(), notes = []; all((d) => { const add = (v) => { for (const x of [pdf.is(v)].flat()) { const s = pdf.is(x); if (s?.raw) draws.add(s); } }; if (d.get('Type')?.n === 'Page') { add(d.get('Contents')); notes.push(d); } if (d.get('CharProcs')) for (const v of pdf.is(d.get('CharProcs')).values()) add(v); });
-  for (const [n, v] of at) if (!kept.has(n) && v?.raw && (v.dict.get('Subtype')?.n === 'Form' || v.dict.get('PatternType') === 1)) draws.add(v);
-  for (const s of draws) await repack(s, recolour(await pdf.data(s)));
+  const draws = new Set(), notes = [], holders = new Map(), holds = (s, d) => { if (!holders.has(s)) holders.set(s, new Set()); holders.get(s).add(d); };
+  /** Names the plates in the resources of what draws with them. */
+  const equip = (d) => { let o = d; while (o && !o.has('Resources') && o.has('Parent')) o = pdf.is(o.get('Parent')); if (!o?.has('Resources')) { o = d; o.set('Resources', new Map()); } const r = pdf.is(o.get('Resources')); let cs = pdf.is(r.get('ColorSpace')); if (!cs) r.set('ColorSpace', (cs = new Map())); for (const p of need) cs.set(p.key, p.ref); };
+  all((d) => { const add = (v) => { for (const x of [pdf.is(v)].flat()) { const s = pdf.is(x); if (s?.raw) draws.add(s); } }; if (d.get('Type')?.n === 'Page') { add(d.get('Contents')); notes.push(d); for (const x of [pdf.is(d.get('Contents'))].flat()) holds(pdf.is(x), d); } if (d.get('CharProcs')) for (const v of pdf.is(d.get('CharProcs')).values()) add(v); });
+  for (const [n, v] of at) if (!kept.has(n) && v?.raw && (v.dict.get('Subtype')?.n === 'Form' || v.dict.get('PatternType') === 1)) { draws.add(v); holds(v, v.dict); }
+  for (const s of draws) { need.clear(); await repack(s, recolour(await pdf.data(s))); if (need.size) for (const d of holders.get(s) ?? []) equip(d); }
 
   async function picture(s) {
     const w = pdf.get(s, 'Width'), h = pdf.get(s, 'Height'), cs = pdf.is(s.dict.get('ColorSpace')), icc = Array.isArray(cs) && pdf.is(cs[0])?.n === 'ICCBased' && pdf.get(cs[1], 'N') === 3; if (!isRgb(cs) && !icc) { if (Array.isArray(cs) && cs.some((x) => isRgb(pdf.is(x)))) left++; return; }
@@ -71,6 +83,6 @@ export async function inkPdf(u8, { kit, inks = {}, dark = true, title = '' }) {
   all((d) => { if (isRgb(pdf.is(d.get('ColorSpace')))) left++; });
 
   if (kit.profile) { const p = next++, i = M({ Type: N('OutputIntent'), S: N('GTS_PDFX'), OutputConditionIdentifier: enc(kit.id ?? 'Custom'), Info: enc((title || kit.name).replace(/[^ -~]/g, '')), RegistryName: enc('http://www.color.org'), DestOutputProfile: new Ref(p) }); at.set(p, { dict: M({ N: 4, Filter: N('FlateDecode') }), raw: await deflate(kit.profile) }); pdf.root.set('OutputIntents', [i]); }
-  return { bytes: write(at, tail), left };
+  return { bytes: write(at, tail), left, plates: [...plates.keys()] };
 }
 

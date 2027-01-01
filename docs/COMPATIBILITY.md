@@ -75,7 +75,7 @@ What a .pub does not get yet. The save window lists each case before you save:
 - outlines with more than 65,535 points lose their finest detail
 - SVG and WebP pictures are saved as PNG, and page backgrounds as a rectangle at the back
 - the mail merge list (the fields stay in the text as written) and the size of the bleed
-- exact CMYK inks. Publisher gets the matching screen colours
+- exact CMYK inks and spot colours. Publisher gets the matching screen colours
 - slide changes, animations, timing and notes of a slideshow. The slides themselves are saved as pages
 - an infinite canvas cannot be saved as .pub, because Publisher pages have a size
 
@@ -163,6 +163,7 @@ Choose **Print (CMYK)** under Design, Colour mode. Settings, Canvas has a switch
 - **Mixing.** The colour window gets a slider for each ink, and warns above 300% ink in total. The mix you set is written into the PDF exactly as it is.
 - **Seeing it.** The canvas shows roughly how the colours will print. How close that is depends on your screen, so it does not replace a proof from the printing company. You can switch it off.
 - **Press profile.** Colours and pictures without a mix of their own are converted with an ICC profile. Windows brings one for American web presses (SWOP), which is the standard here. If Adobe programs are installed, their profiles are in the list too. Printing companies in Europe often want a FOGRA profile: load the `.icc` or `.icm` file they give you. The profile stays on your computer and goes into the PDF, but not into the `.pforge` file.
+- **Spot colours.** Add an ink of its own by name, such as a Pantone colour or gold, under Design or in the colour window. It can be used in lighter tints, and each name becomes a plate of its own in the PDF. When you export, you can also have them mixed from CMYK.
 - **The PDF.** Shapes, text, gradients and pictures are all written as inks. Greys use black ink only, and so does dark text unless you switch that off. Colours beyond what inks can do, such as neon green, come out duller.
 
 What is limited:
@@ -170,7 +171,7 @@ What is limited:
 - The PDFs were checked by reading them back and comparing them on screen, not in a print shop. They are not certified as PDF/X, so ask for a proof before a large print run.
 - Transparency stays in the file and is not flattened. Overprint and trapping are left to the printing company.
 - The **Print** button sends screen colours, because printer drivers expect them. PNG, JPG, SVG and PowerPoint use screen colours too.
-- There are no spot colours, such as Pantone.
+- Spot colours work for shapes, lines, text and tables. In gradients, shadows and pictures they are mixed from the four standard inks. There is no Pantone library, because Pantone sells it: type the name of the ink from your colour guide. The plates were checked by reading the PDFs back, not on a press.
 - Things copied into another design keep their screen colour, but not their exact mix.
 - CMYK PDFs need the PressForge program and cannot be made inside another web page.
 
@@ -180,17 +181,16 @@ A list can come from Excel (`.xlsx`), a text file with commas, semicolons or tab
 
 - Fields work in text boxes, tables, WordArt and master pages, but not in notes or links. A line that ends up empty, such as a missing second address line, is left out.
 - A list holds up to 5,000 entries and 100 columns. One export makes up to 3,000 pages, and a new design with a page for each entry up to 500.
-- Pictures cannot change from entry to entry, and there are no conditions or calculations.
+- A picture can change with every entry. Add the pictures, select one on the page and choose the column that holds the file names, such as `anna.jpg`. The box keeps its size, and the sides that stick out are trimmed. An entry without its picture gets none, and the panel names the missing files. The pictures are kept inside the `.pforge` file.
+- There are no conditions or calculations.
 - Dates and numbers are written the way Excel shows them as far as possible, in the style of your Windows region. Older `.xls` files and locked workbooks have to be saved as `.xlsx` or `.csv` first.
 - The list is kept inside the `.pforge` file, so everyone who gets the file can read it. Undo does not cover changes to the list.
 
 ## Find and replace
 
-It looks through all pages, master pages, table cells, WordArt and notes, and through text that runs across several boxes. New words take the style of the ones they replace. Things that are locked are found but not changed, and hidden ones are skipped. A search stays within one paragraph, and there are no wildcards.
+It looks through all pages, master pages, table cells, WordArt and notes, and through text that runs across several boxes. New words take the style of the ones they replace. Things that are locked are found but not changed, and hidden ones are skipped. A search stays within one paragraph.
 
-## Not in PressForge yet
-
-Spot colours, pictures from a mail merge list, and wildcards in a search.
+The `*?` button switches on wildcards: `?` stands for one character and `*` for any number of them, so `c?t` finds cat and cut, and `inv*` finds invoice and invite. Put a backslash before one to search for the sign itself. In the replacement, `\1` puts back what the first wildcard found, and `\2` what the second one found.
 
 ## Slideshows
 
@@ -265,7 +265,7 @@ What is different:
 - all pages get the size of the largest artboard
 - complicated masks and repeating patterns become pictures
 - blend modes, see-through masks and gradient meshes are left out. PressForge says so when it opens such a file
-- a file made mostly with CMYK opens in CMYK mode and keeps the exact inks of its shapes and text. CMYK pictures and spot colours become screen colours, so shades can differ a little
+- a file made mostly with CMYK opens in CMYK mode and keeps the exact inks of its shapes and text. CMYK pictures and spot colours from such files become screen colours, so shades can differ a little
 - Illustrator's own live effects, symbols and brushes arrive as plain shapes
 
 What does not open: files saved without "Create PDF Compatible File", files from before Illustrator 9, and files locked with a certificate. PressForge explains why. For a file with a password, it asks you to type it.

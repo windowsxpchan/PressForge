@@ -320,3 +320,6 @@ progress::-moz-progress-bar{background:var(--bright);border-radius:9px}
 /* The window buttons of a Mac sit at the left. */
 .desktop.mac #top{padding:0 var(--gap) 0 90px}
 .desktop.mac .startdlg.modal{margin-top:64px;height:min(900px,calc(100vh - 84px))}
+/* spot colours and the eyedropper */
+.spots{display:grid;gap:8px;margin-bottom:14px}.spots h4{margin:0}button.sw.spot{border-radius:7px}button.sw.addspot{display:grid;place-items:center;border-radius:7px;color:var(--text2)}.spotinks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.spotinks label{display:grid;gap:4px;font-size:12px;color:var(--text2)}.spotinks input{width:100%;min-width:0}.spotrow .inkdot{flex:none;border-radius:7px}.spotrow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dropping,html.dropping *{cursor:crosshair!important}

@@ -58,10 +58,11 @@ Make flyers, cards, calendars, posters and slideshows, with free tools that run 
 - **One design, many sizes.** Turn a poster into a square post, a story, a banner and more in one go. PressForge arranges it again for each shape, and you get new designs or picture files.
 - **Favourite templates.** Press the heart on a template and it waits for you on the first screen.
 - **Recolour clipart.** Change the colours of a clipart picture to your own.
-- **Mail merge.** Bring in a list from Excel or a text file and make letters, labels, badges or certificates with a name on each. Look at every entry before you print, or get a separate PDF for each one.
-- **Find and replace.** Look through every page at once, and change a word everywhere without losing its style.
+- **Mail merge.** Bring in a list from Excel or a text file and make letters, labels, badges or certificates with a name on each, and a photo too if your list names one. Look at every entry before you print, or get a separate PDF for each one.
+- **Find and replace.** Look through every page at once, and change a word everywhere without losing its style. Wildcards find what you only half remember.
+- **Eyedropper.** Press I and click a colour anywhere on the screen to use it on what you selected.
 - **Ready for printing.** Bleed and crop marks, booklets with the pages in folding order, and sheets full of cards or Avery labels. The PDFs were checked, but the Print button has not been tried on real paper yet. See [what works](docs/COMPATIBILITY.md#printing).
-- **CMYK for printing companies.** Switch a design to CMYK, mix colours as inks, see them the way they print, and export a CMYK PDF that keeps your exact values. Load the press profile your printing company gives you, or use the standard one that comes with Windows. Spot colours are missing. See [what works](docs/COMPATIBILITY.md#cmyk).
+- **CMYK for printing companies.** Switch a design to CMYK, mix colours as inks, see them the way they print, and export a CMYK PDF that keeps your exact values. Load the press profile your printing company gives you, or use the standard one that comes with Windows. Add spot colours, such as Pantone inks, by name, and each gets a plate of its own. See [what works](docs/COMPATIBILITY.md#cmyk).
 - **Brand kits.** Keep logos, colours and fonts together and put them on any design with one click. Shades are kept, so text stays readable.
 - **Background remover and effects.** Cut the subject out of a picture, or blur, darken or recolour what is behind it. Add an outline or a shadow. It all runs on your own computer, brushes fix what it misses, and the original can always come back.
 - **Pictures into outlines.** Trace turns a logo or drawing into shapes with smooth edges. Pick the parts you want, keep the holes or only the outer edge, and make one shape or several. You can also cut the picture to its outline. Save outlines as SVG or DXF for other programs.
