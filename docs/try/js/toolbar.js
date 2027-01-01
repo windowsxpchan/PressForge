@@ -8,7 +8,8 @@ import { worldBox, refit } from './canvas.js';
 import { traceDialog } from './trace.js';
 import { hasOutline, editPoints, simplifyPanel, pointTools } from './points.js';
 import { brand } from './brand.js';
-import { inkMode, inksOf, inkSliders, colorField } from './inks.js';
+import { inkMode, inksOf, inkSliders, colorField, spotPicker, spotOf } from './inks.js';
+import { eyedrop, pickColor } from './eyedrop.js';
 import { keeping, closing, ties, followers } from './relate.js';
 import { googleReady, catalogue, getFont, sampleOf, keptFonts } from './gfonts.js';
 import { removeBackground, putBack } from './cutout.js';
@@ -35,7 +36,7 @@ const sep = () => h('span', { class: 'sep' });
 function refresh() {
   if (!app.doc) return; if (app.nodes) { bar.replaceChildren(...pointTools()); return; } if (bar.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return;
   const objs = selected(), o = objs[0], one = objs.length === 1, made = one && makerOf(o), st = made ? null : currentStyle(objs), all = [...walk(objs)], out = [];
-  if (!o) { bar.replaceChildren(colorBtn('Page background', page().bg, (f) => { page().bg = f; commit(); }, { fill: true, none: true, live: (f) => { page().bg = f; emit('redraw'); } }), h('span', { class: 'hint' }, app.masterId ? 'You are editing a master page' : 'Select something to change it'), app.doc.slides && !app.masterId ? btn('slides', 'How this slide arrives', (e) => transPop(e.currentTarget), { text: 'Slide change', class: 'txt hot', on: transOf(page()).type !== 'none' }) : '', app.masterId ? btn(null, 'Finish editing the master page', () => emit('leave-master'), { text: 'Done', class: 'txt' }) : ''); return; }
+  if (!o) { bar.replaceChildren(colorBtn('Page background', page().bg, (f) => { page().bg = f; commit(); }, { fill: true, none: true, live: (f) => { page().bg = f; emit('redraw'); } }), dropBtn(), h('span', { class: 'hint' }, app.masterId ? 'You are editing a master page' : 'Select something to change it'), app.doc.slides && !app.masterId ? btn('slides', 'How this slide arrives', (e) => transPop(e.currentTarget), { text: 'Slide change', class: 'txt hot', on: transOf(page()).type !== 'none' }) : '', app.masterId ? btn(null, 'Finish editing the master page', () => emit('leave-master'), { text: 'Done', class: 'txt' }) : ''); return; }
   if (all.some((x) => x.locked)) { bar.replaceChildren(h('span', { class: 'hint' }, 'This is locked'), btn('lock', 'Unlock', () => each((x) => delete x.locked), { text: 'Unlock', class: 'txt' })); return; }
   const shapes = made ? [] : all.filter((x) => x.type === 'shape' || (x.type === 'text' && x.fill) || x.type === 'wordart'), pic = one && o.type === 'image', table = one && o.type === 'table';
   if (made) out.push(btn(iconOf(o), made, () => openMaker(o), { text: made, class: 'txt' }));
@@ -50,8 +51,10 @@ function refresh() {
   out.push(sep(), btn(null, 'Position', (e) => pop(e.currentTarget, positionPanel(objs)), { text: 'Position', class: 'txt' }), btn(null, 'Effects', (e) => pop(e.currentTarget, effectsPanel(objs)), { text: 'Effects', class: 'txt' }));
   if (animatable().length) out.unshift(btn('animate', 'How this appears in the show', (e) => animPop(e.currentTarget), { text: 'Animate', class: 'txt hot', on: !!o.anim }), sep());
   if (objs.length > 1) out.unshift(btn('shape-group', 'Group (Ctrl+G)', groupSel, { text: 'Group', class: 'txt' })); else if (o.type === 'group') out.push(btn('shape-ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSel, { text: 'Ungroup', class: 'txt' }));
+  const at = out.findLastIndex((x) => x?.classList?.contains('colorbtn')); if (at >= 0) out.splice(at + 1, 0, dropBtn());
   bar.replaceChildren(...out.filter(Boolean));
 }
+const dropBtn = () => btn('eyedropper', 'Pick a colour and use it here (I)', eyedrop);
 
 function textTools(st, objs) {
   const r = st.run, p = st.para, R = (fn) => () => formatRuns(selected(), fn), P = (fn) => () => formatParas(selected(), fn), size = h('input', { type: 'text', class: 'size', value: String(Math.round(r.size * 10) / 10), 'aria-label': 'Font size', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => { const v = parseFloat(e.target.value); if (v > 0) formatRuns(objs, (x) => { x.size = Math.min(2000, v); }); } });
@@ -96,9 +99,9 @@ function spacingPanel({ run: r, para: p }, objs) { const F = (fn) => (v) => form
 const BASIC = ['#000000', '#4d4d4d', '#808080', '#bfbfbf', '#ffffff', '#b3261e', '#8ecae6', '#ffc53d', '#ffd166', '#fff3c4', '#1f3a6e', '#2f5fd0', '#6ea8d9', '#cfe3f5', '#5c2a80', '#2563eb', '#d98cbf', '#fff1e6', '#6b4226', '#c49a6c'];
 const usedColors = () => { const m = new Map(); JSON.stringify([app.doc.pages, app.doc.stories], (k, v) => { if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) m.set(v.toLowerCase(), (m.get(v.toLowerCase()) ?? 0) + 1); return v; }); return [...m].sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 10); };
 export function swatches(now, pick, input) {
-  const sw = (c) => h('button', { type: 'button', class: 'sw' + (c.toLowerCase() === now?.toLowerCase() ? ' on' : ''), style: `background:${c}`, title: inkMode() ? inksOf(c).map((v, i) => 'CMYK'[i] + Math.round(v)).join(' ') : c, 'aria-label': 'Colour ' + c, onmousedown: (e) => { e.preventDefault(); pick(c); } }), row = (t, l) => l.length > 0 && [h('h4', {}, t), h('div', { class: 'sws' }, l.map(sw))];
+  const sw = (c) => h('button', { type: 'button', class: 'sw' + (c.toLowerCase() === now?.toLowerCase() ? ' on' : ''), style: `background:${c}`, title: spotOf(c) ? `${spotOf(c).name}${spotOf(c).tint < 100 ? `, ${spotOf(c).tint}%` : ''}` : inkMode() ? inksOf(c).map((v, i) => 'CMYK'[i] + Math.round(v)).join(' ') : c, 'aria-label': 'Colour ' + c, onmousedown: (e) => { e.preventDefault(); pick(c); } }), row = (t, l) => l.length > 0 && [h('h4', {}, t), h('div', { class: 'sws' }, l.map(sw))];
   const custom = h('input', { type: 'color', value: now ?? '#2563eb', 'aria-label': 'Custom colour', oninput: () => input?.(custom.value), onchange: () => pick(custom.value) });
-  return h('div', { class: 'colors' }, inkMode() && inkSliders(now, pick, input), row('Brand', brand()?.colors ?? []), row('This design', usedColors()), row('Colour scheme', [...new Set(app.doc.palette)]), row('Standard', BASIC), h('div', { class: 'customrow' }, h('label', {}, custom, inkMode() ? 'From a screen colour' : 'Custom'), window.EyeDropper && h('button', { type: 'button', class: 'plain', onclick: async () => { try { pick((await new EyeDropper().open()).sRGBHex); } catch { /* cancelled */ } } }, icon('eyedropper'), 'Pick from screen')));
+  return h('div', { class: 'colors' }, inkMode() && inkSliders(now, pick, input), inkMode() && spotPicker(now, pick, input), row('Picked', app.picked ?? []), row('Brand', brand()?.colors ?? []), row('This design', usedColors()), row('Colour scheme', [...new Set(app.doc.palette)]), row('Standard', BASIC), h('div', { class: 'customrow' }, h('label', {}, custom, inkMode() ? 'From a screen colour' : 'Custom'), h('button', { type: 'button', class: 'plain', onclick: async () => { const c = await pickColor(); if (c) pick(c); } }, icon('eyedropper'), window.EyeDropper ? 'Pick from screen' : 'Pick from the design')));
 }
 function colorBtn(title, fill, apply, o = {}) {
   const c = fill?.type === 'gradient' ? `linear-gradient(135deg,${fill.stops.map((s) => s.color).join(',')})` : fill?.type === 'image' ? 'repeating-linear-gradient(45deg,#bbb 0 3px,#eee 3px 6px)' : fill?.color;
