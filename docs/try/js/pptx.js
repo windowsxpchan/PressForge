@@ -13,19 +13,22 @@ const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmln
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
 const clr = (hex, a = 1) => `<a:srgbClr val="${hex.slice(1, 7)}">${a < 1 ? `<a:alpha val="${Math.round(a * 100000)}"/>` : ''}</a:srgbClr>`;
 
-/** SVG path data (M L H V C A Z, absolute) -> DrawingML custom geometry. */
+/** SVG path data (M L H V C A Z, absolute) -> DrawingML custom geometry. Each line of it is a part that is painted on its own, or one part would cut holes in the next. */
 function geometry(d, w, h) {
-  const t = d.match(/[MLHVCAZ]|-?[\d.]+(?:e-?\d+)?/gi) ?? [], paths = []; let i = 0, c = '', x = 0, y = 0, sx = 0, sy = 0, out = '';
+  const size = `w="${Math.max(1, E(w))}" h="${Math.max(1, E(h))}"`, parts = d.split('\n').filter((x) => x.trim()).map(outline);
+  return `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>${(parts.length ? parts : ['']).map((p) => `<a:path ${size}>${p}</a:path>`).join('')}</a:pathLst></a:custGeom>`;
+}
+function outline(d) {
+  const t = d.match(/[MLHVCAZ]|-?[\d.]+(?:e-?\d+)?/gi) ?? []; let i = 0, c = '', x = 0, y = 0, sx = 0, sy = 0, out = '';
   const pt = (a, b) => `<a:pt x="${E(a)}" y="${E(b)}"/>`, n = () => parseFloat(t[i++]);
   while (i < t.length) {
     if (/[a-z]/i.test(t[i])) c = t[i++];
     if (c === 'M') { x = sx = n(); y = sy = n(); out += `<a:moveTo>${pt(x, y)}</a:moveTo>`; c = 'L'; } else if (c === 'L') { x = n(); y = n(); out += `<a:lnTo>${pt(x, y)}</a:lnTo>`; } else if (c === 'H') { x = n(); out += `<a:lnTo>${pt(x, y)}</a:lnTo>`; } else if (c === 'V') { y = n(); out += `<a:lnTo>${pt(x, y)}</a:lnTo>`; }
     else if (c === 'C') { const q = [n(), n(), n(), n(), n(), n()]; out += `<a:cubicBezTo>${pt(q[0], q[1])}${pt(q[2], q[3])}${pt(q[4], q[5])}</a:cubicBezTo>`; x = q[4]; y = q[5]; }
     else if (c === 'A') { const rx = n(), ry = n(); n(); const big = n(), sweep = n(), ex = n(), ey = n(); for (const q of arc(x, y, rx, ry, big, sweep, ex, ey)) out += `<a:cubicBezTo>${pt(q[0], q[1])}${pt(q[2], q[3])}${pt(q[4], q[5])}</a:cubicBezTo>`; x = ex; y = ey; }
-    else if (c === 'Z') { out += '<a:close/>'; x = sx; y = sy; c = 'M'; } else i++;
+    else if (c === 'Z') { if (!out.endsWith('<a:close/>')) out += '<a:close/>'; /* PowerPoint 2016 draws nothing when an outline is closed twice. */ x = sx; y = sy; c = 'M'; } else i++;
   }
-  paths.push(`<a:path w="${Math.max(1, E(w))}" h="${Math.max(1, E(h))}">${out}</a:path>`);
-  return `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>${paths.join('')}</a:pathLst></a:custGeom>`;
+  return out;
 }
 export function arc(x1, y1, rx, ry, big, sweep, x2, y2) {
   if (!rx || !ry || (x1 === x2 && y1 === y2)) return [[x1, y1, x2, y2, x2, y2]];

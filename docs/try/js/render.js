@@ -26,7 +26,7 @@ export function runStyle(r) {
 }
 const roman = (n) => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
 const WRAP = { ')': (s) => s + ')', '()': (s) => '(' + s + ')', '': (s) => s };
-const marker = (list, i) => (list.bullet ? (/[\uf000-\uf0ff]/.test(list.bullet) ? '•' : list.bullet) : (WRAP[list.wrap] ?? ((s) => s + '.'))({ 1: roman(i), 2: roman(i).toLowerCase(), 3: String.fromCharCode(64 + ((i - 1) % 26) + 1), 4: String.fromCharCode(96 + ((i - 1) % 26) + 1) }[list.num] ?? String(i)));
+const marker = (list, i) => (list.bullet ? (/[\uf000-\uf0ff\u00b7]/.test(list.bullet) ? '•' : list.bullet) : (WRAP[list.wrap] ?? ((s) => s + '.'))({ 1: roman(i), 2: roman(i).toLowerCase(), 3: String.fromCharCode(64 + ((i - 1) % 26) + 1), 4: String.fromCharCode(96 + ((i - 1) % 26) + 1) }[list.num] ?? String(i)));
 
 /** Paragraphs as block elements. data-r / data-p carry the model so edits can be read back. */
 export function renderParas(paras, host, { edit = false } = {}) {
@@ -211,10 +211,13 @@ function drawWordArt(o, host, urls) {
   // A see-through outline and fill of one strength are one see-through picture, so the overlap is not drawn twice.
   if (o.veil === undefined && o.line?.alpha < 1 && Math.abs((o.fill?.alpha ?? 1) - o.line.alpha) < 0.01) o = { ...o, veil: o.line.alpha, fill: o.fill && { ...o.fill, alpha: 1 }, line: { ...o.line, alpha: 1 } };
   if (o.wordArt.layers?.length) for (const l of artLayers(o)) drawWordArt(l, host, urls);
-  const bent = warped(o, FALLBACK);
+  const bent = warped(o.fill?.type === 'image' ? { ...o, fill: o.line ? null : { type: 'solid', color: '#ffffff' } } : o, FALLBACK);
   if (bent) {
     const svg = S('svg', { width: o.w, height: o.h }), p = bent.pad; svg.style.cssText = `position:absolute;left:${o.dx ?? 0}px;top:${o.dy ?? 0}px;overflow:visible;opacity:${o.veil ?? o.line?.alpha ?? 1};transform:scale(${o.flipH ? -1 : 1},${o.flipV ? -1 : 1})`;
-    S('image', { href: bent.url, x: -p, y: -p, width: o.w + 2 * p, height: o.h + 2 * p, preserveAspectRatio: 'none' }, svg);
+    const lay = (b, to) => S('image', { href: b.url, x: -b.pad, y: -b.pad, width: o.w + 2 * b.pad, height: o.h + 2 * b.pad, preserveAspectRatio: 'none' }, to);
+    // A picture or pattern shows through the shape of the letters.
+    if (o.fill?.type === 'image') { const id = 'pf' + ++ids, all = { x: -p, y: -p, width: o.w + 2 * p, height: o.h + 2 * p }; lay(warped({ ...o, line: null, fill: { type: 'solid', color: '#ffffff' } }, FALLBACK), S('mask', { id, maskUnits: 'userSpaceOnUse', ...all }, svg)); S('rect', { ...all, fill: paint(svg, o.fill, o.w, o.h, urls), mask: `url(#${id})` }, svg); }
+    if (o.fill?.type !== 'image' || o.line) lay(bent, svg);
     if (o.shadow) svg.style.filter = shadowOf(o.shadow); host.append(svg); return;
   }
   const w = o.wordArt, svg = S('svg', { width: o.w, height: o.h, viewBox: '0 0 1000 1000', preserveAspectRatio: 'none' });

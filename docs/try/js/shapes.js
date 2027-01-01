@@ -66,6 +66,28 @@ const TAIL = { 1: [-8280, 24300, -1800, 4050], 2: [-10080, 24300, -3600, 4050, -
 for (const [first, bar] of [[41, 0], [44, 1], [47, 0], [50, 1]]) for (const n of [1, 2, 3]) MORE[first + n - 1] = (a, P, w, h) => { const q = TAIL[n].map((v, i) => a(i, v)), l = []; for (let i = 0; i < q.length; i += 2) l.push(P(q[i], q[i + 1])); return { d: `M0 0H${w}V${h}H0Z\nM${l.join('L')}` + (bar ? `M${P(q.at(-2), 0)}L${P(q.at(-2), M)}` : ''), open: false, text: null }; };
 for (const [type, like] of [[178, 41], [179, 44], [180, 47], [181, 50]]) MORE[type] = MORE[like];
 
+/** Speech and thought balloons: a body whose tail points at a movable spot. */
+const balloon = (body) => (a, P, w, h) => {
+  const tx = a(0, 1350), ty = a(1, 25920), x = tx - M / 2, y = ty - M / 2; return { d: body(tx, ty, x, y, P, w, h), open: false, text: null };
+};
+const tailed = (r) => balloon((tx, ty, x, y, P, w, h) => {
+  // Each side runs clockwise, and the tail leaves the side that it points to.
+  const side = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : y > 0 ? 2 : 0, late = (side % 2 ? y : x) > 0, span = late ? [7, 10] : [2, 5], k = r * Math.min(w, h), rx = (k / w) * M, ry = (k / h) * M, p = [];
+  const on = (s, t) => [[t, 0], [M, t], [M - t, M], [0, M - t]][s], mid = [[M - rx, ry, -90], [M - rx, M - ry, 0], [rx, M - ry, 90], [rx, ry, 180]];
+  for (let s = 0; s < 4; s++) {
+    if (s === side && !(Math.abs(x) < M / 2 && Math.abs(y) < M / 2)) { const back = s > 1, t = back ? [12 - span[1], 12 - span[0]] : span; p.push(on(s, (t[0] * M) / 12), [tx, ty], on(s, (t[1] * M) / 12)); }
+    if (!r) p.push(on((s + 1) % 4, 0)); else for (let i = 0; i <= 8; i++) { const q = ((mid[s][2] + i * 11.25) * Math.PI) / 180; p.push([mid[s][0] + rx * Math.cos(q), mid[s][1] + ry * Math.sin(q)]); }
+  }
+  return ring(p, P);
+});
+MORE[61] = tailed(0); MORE[62] = tailed(0.1667);
+MORE[63] = balloon((tx, ty, x, y, P) => { const at = Math.atan2(y, x), out = Math.hypot(x, y) > M / 2, p = out ? [[tx, ty]] : []; for (let i = 0; i <= 72; i++) { const q = at + ((11 + (i * (out ? 338 : 360)) / 72) * Math.PI) / 180; p.push([M / 2 + (M / 2) * Math.cos(q), M / 2 + (M / 2) * Math.sin(q)]); } return ring(p, P); });
+MORE[106] = balloon((tx, ty, x, y, P) => {
+  const puffs = 11, p = []; for (let i = 0; i < puffs; i++) for (let j = 0; j < 8; j++) { const q = ((i + j / 8) / puffs) * 2 * Math.PI, out = 0.86 + 0.14 * Math.sin((j / 8) * Math.PI); p.push([M / 2 + (M / 2) * out * Math.cos(q), M / 2 + (M / 2) * out * Math.sin(q)]); }
+  const at = Math.atan2(y, x), ex = M / 2 + (M / 2) * Math.cos(at), ey = M / 2 + (M / 2) * Math.sin(at), dot = (f, size) => ring(Array.from({ length: 20 }, (_, i) => [ex + (tx - ex) * f + size * Math.cos((i * Math.PI) / 10), ey + (ty - ey) * f + size * Math.sin((i * Math.PI) / 10)]), P);
+  return [ring(p, P), dot(0.25, 1800), dot(0.65, 1200), dot(1, 600)].join('\n');
+});
+
 const COUNT = { 0xa2: 3, 0xa3: 4, 0xa4: 4, 0xa5: 4, 0xa6: 4 };
 /** Returns {d (one line per separately painted part), open, text:[l,t,r,b]|null} for an object of size w x h (points). */
 export function shapePath(type, adj, custom, w, h) {
