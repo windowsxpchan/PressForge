@@ -171,7 +171,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
     else if (o.type === 'wordart') seq = C.add(0x20, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 0x3003), ...zero]);
     else if (text !== undefined) { seq = C.add(1, home, [B(2, 0x08), B(3, 0x08), B(4, 0x10, 3), ...zero, B(0x27, 0x20, text), B(0x2b, 0x08), B(0x2c, 0x08), ...area], 3); freshFrames.add(o.story); }
     else seq = C.add(1, home, [B(2, 0x08), B(3, 0x08), ...zero, B(0x34, 0x20, 0), ...area]);
-    if (FLOWS(o)) setWrap(seq, o);
+    setWrap(seq, o);
     if (['middle', 'bottom'].includes(o.valign) && text !== undefined && o.type !== 'table') put(C.list(seq), B(0x35, 0x20, o.valign === 'middle' ? 1 : 2));
     const p = new Map(), t = new Map(), set = (m, l) => l.forEach(([id, v]) => m.set(id, { id, v }));
     set(p, [...(text !== undefined ? [[0x80, text]] : []), ...[0x81, 0x82, 0x83, 0x84].map((i) => [i, 0x8ee0]), [0x181, 0x8000007], [0x183, 0x8000007], [0x1bf, 0x100000], [0x1c0, 0x8000000], [0x1c2, 0x8000007], [0x1ff, 0x80000], [0x201, 0x8000004], [0x384, 0x8ee0], [0x385, 0x8ee0], [0x386, 0x8ee0], [0x387, 0x8ee0]]);
@@ -183,7 +183,7 @@ export async function buildStructure({ cfb, raw, base, doc, saved, miss, labelOf
   };
 
   /** Whether other text makes room for this object: block 4 holds how, and block 5 with a 4 says that it does not. */
-  const FLOWS = (o) => !!o.story || ['image', 'wordart', 'table'].includes(o.type), setWrap = (seq, o) => { const l = C.list(seq), on = o.wrap === 'square'; put(l, on ? B(4, 0x10, 0) : null, 4); put(l, on ? null : B(5, 0x10, 4), 5); };
+  const FLOWS = (o) => !!o.story || ['image', 'wordart', 'table'].includes(o.type), setWrap = (seq, o) => { const l = C.list(seq), on = o.wrap === 'square'; put(l, on ? null : B(4, 0x10, 256), 4); put(l, null, 5); };
   const update = async (o, b, at, inGroup, label) => {
     const seq = o.pub.seq, n = D.map.get(seq), keys = new Set(GROUPS.filter((k) => !same(o[k] || null, b[k] || null) && !(k === 'rot' && near(o.rot, b.rot))));
     if (keys.size) {

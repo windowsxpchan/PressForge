@@ -16,6 +16,7 @@ import recolourTests from './recolour-tests.js';
 import workTests from './work-tests.js';
 import makeTests from './make-tests.js';
 import { renderPage, splitAt } from '../app/js/render.js';
+import { leadingFromPub, leadingToPub } from '../app/js/pub/lines.js';
 
 const GOOD = ['51318', '60685', 'LinkAt0And10', 'LinkAt10', 'LinkAt10And20And30', 'LinkAt10And20And30And40', 'LinkAt10Longer', 'LinkAt20', 'Sample', 'Sample2', 'Sample2000', 'Sample2_2010', 'Sample3', 'Sample3_2010', 'Sample4', 'Sample4_2010', 'Sample98', 'SampleBrochure', 'SampleNewsletter', 'Sample_2010', 'Simple', 'fdo59355-1'];
 const MODERN = GOOD.filter((f) => !['Sample2000', 'Sample98', 'fdo59355-1'].includes(f));
@@ -159,6 +160,21 @@ T('Publisher 2016: WordArt colours, balloons, alignment, blank pages', async () 
   eq((await at('Align2016')).stories[(await at('Align2016')).pages[0].objects[0].story].paras.map((p) => p.align), ['center', 'right', ...Array(7).fill('justify')], 'alignment');
   const b = (await at('Balloons2016')).pages[0].objects.map((o) => shapePath(o.shape, o.adj, null, o.w, o.h).d); eq(b.length, 16, 'balloons'); eq([0, 2].map((i) => b[i].split('L').length), [7, 4], 'a tail, and none when it points inside'); ok(b[12].split('\n').length === 4, 'three bubbles');
   eq((await at('Blank2016')).pages.map((p) => p.objects.length), [2, 5, 0], 'the blank page is kept and the spare slot is not');
+});
+T('.pub: lines stand as far apart as in Publisher', async () => {
+  const p = (font, leading, size = 20) => ({ runs: [{ t: 'Hxg', font, size }], ...(leading && { leading }) }), drawn = (l) => (l?.sp ? Math.round(l.sp * 120) : 'own'), F = ['Arial', 'Georgia', 'Segoe UI', 'Trebuchet MS', 'Calibri', 'Century Gothic', 'Rockwell', 'Some Unknown Font'];
+  eq([leadingToPub(p('Georgia', { sp: 0.88 })), leadingToPub(p('Segoe UI')), leadingToPub(p('Calibri')), leadingToPub(p('Arial', { pt: 14 }))], [{ sp: 0.9907 }, { sp: 1.243 }, null, { pt: 14 }].map((v) => v ?? undefined), 'to Publisher');
+  eq([leadingFromPub(p('Calibri')), leadingFromPub(p('Arial')), leadingFromPub(p('Georgia'), { sp: 1 }).sp], [undefined, { sp: 0.91 }, 0.89], 'from Publisher');
+  for (const f of F) for (const sp of [null, 0.7, 0.88, 0.95, 1.1, 1.2, 1.5, 2]) { const l = sp && { sp }, there = leadingToPub(p(f, l)), back = leadingFromPub(p(f), there); if (sp) { const a = drawn(l), b = back ? drawn(back) : a; ok(Math.abs(a - b) <= 1, f + ' ' + sp + ': ' + a + ' ' + b); } else eq(back, undefined, f); }
+  ok(Math.abs(leadingToPub({ runs: [{ t: 'big', font: 'Calibri', size: 40 }, { t: 'small', font: 'Segoe UI', size: 10 }], leading: { sp: 0.9 } }).sp - 1.08 / 1.221) < 1e-3, 'the largest letters set the height');
+  const { makePub, readFile } = await import('../app/js/files.js'), d = M.newDoc({ w: 400, h: 600 }); F.slice(0, 7).forEach((f, i) => d.pages[0].objects.push(M.newText(d, [{ ...M.para('One', { font: f, size: 18 }), ...(i % 2 && { leading: { sp: 0.9 } }) }], { x: 20, y: 20 + i * 70, w: 300, h: 50 }, { auto: false })));
+  const first = await makePub(d, null), r = await readFile(first.bytes, 'x.pub'), get = (x) => x.pages[0].objects.map((o) => drawn(x.stories[o.story].paras[0].leading)); eq(get(r.doc), get(d), 'saved and opened');
+  const { raw } = await importPub(first.bytes), at = raw.quill.paras.map((x) => [...x.blob]).filter((b) => b.includes(0x34)).map((b) => b[b.indexOf(0x34) + 2] & 7); ok(at.length && at.every((v) => v === 2), 'numbers Publisher accepts ' + at);
+});
+T('.pub: what wraps in Publisher', async () => {
+  const wraps = async (f) => (await importPub(await load(f))).raw, r = await wraps('60685'), kinds = [...r.shapes.values()].filter((s) => s.blocks).map((s) => [s.blocks.find((b) => b.id === 4)?.value, !!s.noWrap]); ok(kinds.some(([v, n]) => v === 0 && n) && kinds.every(([v, n]) => n === (v === 0)), 'old file');
+  const { makePub } = await import('../app/js/files.js'), d = M.newDoc({ w: 400, h: 300 }); d.pages[0].objects = [M.newText(d, [M.para('One')], { x: 10, y: 10, w: 200, h: 90 }), { ...M.newText(d, [M.para('Two')], { x: 90, y: 10, w: 90, h: 40 }), wrap: 'square' }, M.newShape(1, { x: 50, y: 50, w: 50, h: 50 })];
+  const { raw } = await importPub((await makePub(d, null)).bytes), got = [...raw.shapes.values()].filter((s) => s.blocks).slice(-3).map((s) => [4, 5].map((i) => s.blocks.find((b) => b.id === i)?.value ?? null)); eq(got, [[256, null], [null, null], [256, null]], 'new file');
 });
 T('Pictures that do not state their size, and Symbol bullets', async () => {
   const { doc } = await importPub(await load('SampleNewsletter')), img = Object.values(doc.images).filter((i) => /svg/.test(i.mime)).map((i) => new TextDecoder().decode(i.data).match(/viewBox="([^"]*)"/)[1].split(' ').map(Number)); ok(img.every((v) => v[2] > 1 && v[3] > 1), 'sizes ' + JSON.stringify(img));

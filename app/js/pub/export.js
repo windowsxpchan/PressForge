@@ -3,6 +3,7 @@
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { trackingOf } from './tracking.js';
+import { leadingToPub } from './lines.js';
 import { importPub, EMU } from './import.js';
 import { writeCfb, readCfb } from './cfb.js';
 import { buildStructure, turnOf } from './build.js';
@@ -135,7 +136,8 @@ export async function exportPub(original, doc) {
       const k = q.paras[p.k] ? p.k : fallback, b = basePs.get(k) ?? (k < 0 ? q.paraDefaults[0] : null) ?? {}, blob = q.paras[k]?.blob ?? none, set = {}, len = (id, key) => { if (!near(p[key], b[key])) set[id] = [id, 0x22, ...u32le(Math.round((p[key] ?? 0) * EMU))]; };
       if (p.align !== (b.align ?? 'left')) set[0x04] = [0x04, 0x12, { left: 0, right: 1, center: 2, justify: 6 }[p.align] ?? 0, 0];
       len(0x12, 'before'); len(0x13, 'after'); len(0x0c, 'first'); len(0x0d, 'left'); len(0x0e, 'right');
-      if (!same(p.leading, b.leading)) set[0x34] = p.leading ? [0x34, 0x22, ...u32le(p.leading.pt ? Math.round(p.leading.pt * EMU) * 8 + 1 : Math.round(p.leading.sp * 304800) * 4 + 2)] : null;
+      const lead = leadingToPub(p), was = leadingToPub(b); // An opened paragraph that was not changed gives the same number twice.
+      if (!near(lead?.pt, was?.pt, 1e-6) || !near(lead?.sp ?? 1, was?.sp ?? 1, 0.0002)) set[0x34] = [0x34, 0x22, ...u32le(lead?.pt ? Math.round(lead.pt * EMU) * 8 + 1 : Math.round((lead?.sp ?? 1) * 152400) * 8 + 2)]; // Publisher ignores a spacing whose third bit is set.
       if (!same(p.list, b.list)) {
         const l = p.list, kind = l ? (l.bullet ? 0x17 : l.num ?? 0) : 0xff, body = [[0, kind], [1, l?.bullet?.codePointAt(0) ?? 0], [2, 0]].flatMap(([id, v]) => [id, 0x22, ...u32le(v)]); set[0x57] = [0x57, 0x8a, ...u32le(body.length + 4), ...body];
         if (l && !l.bullet && (l.start !== undefined || l.delim !== undefined)) say.add('the start number or brackets of a numbered list');

@@ -2,6 +2,7 @@
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { spacingOf } from './tracking.js';
+import { leadingFromPub } from './lines.js';
 import { readCfb, isCfb } from './cfb.js';
 import { Bin, block, blocks, kids, record, CONTAINER } from './blocks.js';
 import { readQuill } from './quill.js';
@@ -91,7 +92,9 @@ function readContents(ctx) {
     s.chunk = c.type; s.stretchArt = true;
     const get = (id) => list.find((b) => b.id === id);
     s.sizeAt = [get(0xaa)?.at, get(0xab)?.at];
-    if (get(5)?.value === 4) s.noWrap = true; // text runs straight through it
+    // Field 4 says how text wraps, in its low byte: 0 not at all, 2 tight, 3 through; without it, square. Field 5 with 260 is top and bottom.
+    // PressForge 0.16.0 to 0.16.2 wrote a plain 4 into field 5 for no wrapping.
+    if (get(5) ? get(5).value === 4 : get(4) && (get(4).value & 255) === 0) s.noWrap = true;
     if (c.type === T.TABLE) { readTable(ctx, bin, s, get); if (get(0x27)) s.textId = get(0x27).value; continue; }
     for (const b of list) {
       if (b.id === 0x27 && c.type !== T.GROUP && c.type !== T.LOGO) s.textId = b.value;
@@ -532,6 +535,7 @@ function buildStories(ctx, col) {
         if (!para.runs.length) para.runs.push({ t: '', ...style });
         pos = ce;
       }
+      { const l = leadingFromPub(para, para.leading); if (l) para.leading = l; else delete para.leading; }
       paras.push(para); bounds.push([pstart - st.start, pe - st.start]);
       if (pe <= pstart) break;
     }

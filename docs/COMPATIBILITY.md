@@ -18,7 +18,8 @@ How it was checked in Publisher 2016: 313 PressForge designs and 21 changed copi
 
 Known differences:
 
-- Lines of text stand a little further apart in PressForge than in Publisher, above all in big headings with tight spacing. Publisher takes the line height from other numbers in the font.
+- Publisher has its own line height for many fonts, such as Arial, Georgia and Segoe UI. PressForge converts the line spacing when it opens and saves a `.pub`, so the lines stand about equally far apart in both programs, and the number under **Spacing** differs from Publisher's. The heights of about 240 Windows and Office fonts were measured in Publisher 2016. Other fonts use their own line height. In `.pub` files saved up to version 0.16.2, Publisher still shows the older, usually tighter spacing until you save them again from the design.
+- Text in a `.pub` saved by version 0.16.0 to 0.16.2 may skip past a text box or picture that overlaps it, and pictures with text around them may cover the text instead. Save it again from the design to correct that.
 - Slanted shadows and wide letter spacing in WordArt are not shown. The cloud balloon has evener puffs.
 - Straight and arched WordArt was matched against Publisher 2010. Other text shapes use PressForge's own curves and can differ a little. A few rare shapes (the ring, button and double-pinch ones) use a similar shape.
 - TIFF and Mac PICT pictures are not shown.
